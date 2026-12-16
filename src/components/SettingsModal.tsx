@@ -1,0 +1,204 @@
+import React from 'react';
+import { X } from 'lucide-react';
+import type { GameSettings, GraphicsQuality, TouchControlMode } from '../game/types';
+
+interface SettingsModalProps {
+  settings: GameSettings;
+  onChange: (next: GameSettings) => void;
+  onClose: () => void;
+}
+
+export const SettingsModal: React.FC<SettingsModalProps> = ({
+  settings,
+  onChange,
+  onClose,
+}) => {
+  const update = <K extends keyof GameSettings>(key: K, value: GameSettings[K]) => {
+    onChange({ ...settings, [key]: value });
+  };
+
+  const qualities: GraphicsQuality[] = ['low', 'medium', 'high'];
+  const touchModes: { value: TouchControlMode; label: string }[] = [
+    { value: 'auto', label: 'Auto' },
+    { value: 'on', label: 'Always On' },
+    { value: 'off', label: 'Off' },
+  ];
+
+  return (
+    <div
+      className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/70"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-title"
+    >
+      <div className="hud-panel rounded-xl w-full max-w-md p-6 animate-modal-enter">
+        <div className="flex items-center justify-between gap-4 mb-5">
+          <h2 id="settings-title" className="font-display text-xl font-bold text-white">
+            Settings
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close Settings"
+            className="w-9 h-9 rounded-lg bg-slate-800/80 hover:bg-slate-700 flex items-center justify-center text-slate-200 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="space-y-4 text-sm">
+          {/* Audio Mute */}
+          <div className="flex items-center justify-between">
+            <label htmlFor="mute-toggle" className="text-slate-200 font-medium">
+              Sound Output
+            </label>
+            <button
+              id="mute-toggle"
+              type="button"
+              onClick={() => update('muted', !settings.muted)}
+              className={`px-3.5 py-1.5 rounded-md font-medium text-xs cursor-pointer ${
+                settings.muted
+                  ? 'bg-rose-500/25 text-rose-200 border border-rose-400/40'
+                  : 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/40'
+              }`}
+            >
+              {settings.muted ? 'Muted' : 'Active'}
+            </button>
+          </div>
+
+          {/* Master Volume */}
+          <div>
+            <div className="flex justify-between text-slate-200 mb-1">
+              <label htmlFor="vol-master">Master Volume</label>
+              <span className="font-mono-num text-xs text-slate-300">
+                {Math.round(settings.masterVolume * 100)}%
+              </span>
+            </div>
+            <input
+              id="vol-master"
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={settings.masterVolume}
+              onChange={(e) => update('masterVolume', Number(e.target.value))}
+              className="w-full accent-amber-400"
+            />
+          </div>
+
+          {/* Music Volume */}
+          <div>
+            <div className="flex justify-between text-slate-200 mb-1">
+              <label htmlFor="vol-music">Music Volume</label>
+              <span className="font-mono-num text-xs text-slate-300">
+                {Math.round(settings.musicVolume * 100)}%
+              </span>
+            </div>
+            <input
+              id="vol-music"
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={settings.musicVolume}
+              onChange={(e) => update('musicVolume', Number(e.target.value))}
+              className="w-full accent-amber-400"
+            />
+          </div>
+
+          {/* SFX Volume */}
+          <div>
+            <div className="flex justify-between text-slate-200 mb-1">
+              <label htmlFor="vol-sfx">Effects Volume</label>
+              <span className="font-mono-num text-xs text-slate-300">
+                {Math.round(settings.sfxVolume * 100)}%
+              </span>
+            </div>
+            <input
+              id="vol-sfx"
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={settings.sfxVolume}
+              onChange={(e) => update('sfxVolume', Number(e.target.value))}
+              className="w-full accent-amber-400"
+            />
+          </div>
+
+          {/* Camera Sensitivity */}
+          <div>
+            <div className="flex justify-between text-slate-200 mb-1">
+              <label htmlFor="cam-sens">Camera Sensitivity</label>
+              <span className="font-mono-num text-xs text-slate-300">
+                {settings.cameraSensitivity.toFixed(1)}x
+              </span>
+            </div>
+            <input
+              id="cam-sens"
+              type="range"
+              min={0.5}
+              max={2.0}
+              step={0.1}
+              value={settings.cameraSensitivity}
+              onChange={(e) => update('cameraSensitivity', Number(e.target.value))}
+              className="w-full accent-sky-400"
+            />
+          </div>
+
+          {/* Graphics Quality */}
+          <div>
+            <div className="text-slate-200 mb-1.5 font-medium">Graphics Quality</div>
+            <div className="grid grid-cols-3 gap-1.5 bg-slate-900/90 p-1 rounded-lg">
+              {qualities.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => update('graphicsQuality', q)}
+                  className={`py-1.5 rounded-md text-xs font-semibold capitalize cursor-pointer transition-colors ${
+                    settings.graphicsQuality === q
+                      ? 'bg-sky-500 text-slate-950'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Touch Controls */}
+          <div>
+            <div className="text-slate-200 mb-1.5 font-medium">Touch Controls</div>
+            <div className="grid grid-cols-3 gap-1.5 bg-slate-900/90 p-1 rounded-lg">
+              {touchModes.map((m) => (
+                <button
+                  key={m.value}
+                  type="button"
+                  onClick={() => update('touchControls', m.value)}
+                  className={`py-1.5 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+                    settings.touchControls === m.value
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-6 flex justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-5 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm cursor-pointer"
+          >
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

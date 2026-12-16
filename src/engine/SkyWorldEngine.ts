@@ -1,0 +1,1251 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Sky } from 'three/addons/objects/Sky.js';
+import {
+  calculateFinalScore,
+  checkCheckpointActivation,
+  checkCrystalCollection,
+  checkPortalEntry,
+  createInitialPlayerState,
+  evaluateMovingPlatforms,
+  respawnAtCheckpoint,
+  stepPlayerPhysics,
+} from '../game/physics';
+import {
+  createEnemyStates,
+  createStormBoltPool,
+  stepEnemiesAndBolts,
+} from '../game/enemyAi';
+import {
+  BOX_PLATFORMS,
+  CHECKPOINTS,
+  CRYSTALS,
+  ENEMY_SPAWNS,
+  ISLANDS,
+  MOVING_PLATFORMS,
+  PORTAL_DEF,
+  TOTAL_CRYSTALS,
+  TOTAL_ISLANDS,
+} from '../game/worldData';
+import type {
+  EnemyState,
+  GamePhase,
+  GameSettings,
+  HudSnapshot,
+  PlayerState,
+  RunSummary,
+  StormBolt,
+} from '../game/types';
+import { loadBestScore, saveBestScore, saveBestTime } from '../game/storage';
+import { AudioManager } from './audio';
+import {
+  buildIslandGroup,
+  createBoxPlatformMesh,
+  createCheckpointVisual,
+  createCrystalVisual,
+  createPlayerRig,
+  createPortalVisual,
+  createSentinelVisual,
+  type CheckpointVisual,
+  type CrystalVisual,
+  type PlayerRig,
+  type PortalVisual,
+  type SentinelVisual,
+} from './models';
+import { createProceduralTextures, type ProceduralTextureSet } from './textures';
+
+export interface EngineCallbacks {
+  onHudUpdate: (hud: HudSnapshot) => void;
+  onRunComplete: (summary: RunSummary) => void;
+  onPhaseChange: (phase: GamePhase) => void;
+  onContextLost: (lost: boolean) => void;
+  onReady: () => void;
+}
+
+interface ParticleSlot {
+  active: boolean;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  life: number;
+  maxLife: number;
+  scale: number;
+  color: THREE.Color;
+}
+
+interface CloudInstanceData {
+  x: number;
+  y: number;
+  z: number;
+  sx: number;
+  sy: number;
+  sz: number;
+  speed: number;
+  phase: number;
+}
+
+// Pre-allocated scratch math helpers (zero GC inside render loop)
+const _vec3 = new THREE.Vector3();
+const _vec3B = new THREE.Vector3();
+const _camTarget = new THREE.Vector3();
+const _camDesired = new THREE.Vector3();
+const _mat4 = new THREE.Matrix4();
+const _quat = new THREE.Quaternion();
+const _euler = new THREE.Euler();
+const _scaleVec = new THREE.Vector3();
+const _rayDir = new THREE.Vector3();
+
+const PARTICLE_POOL_SIZE = 140;
+const BOLT_POOL_SIZE = 16;
+
+export class SkyWorldEngine {
+  private container: HTMLElement;
+  private callbacks: EngineCallbacks;
+  private audio: AudioManager;
+  private settings: GameSettings;
+
+  private isSoftwareGl: boolean;
+  private renderer: THREE.WebGLRenderer;
+  private scene: THREE.Scene;
+  private camera: THREE.PerspectiveCamera;
+  private sunLight: THREE.DirectionalLight;
+  private textures: ProceduralTextureSet;
+  private envRenderTarget: THREE.WebGLRenderTarget;
+
+  private playerRig: PlayerRig;
+  private crystalVisuals: CrystalVisual[] = [];
+  private checkpointVisuals: CheckpointVisual[] = [];
+  private sentinelVisuals: SentinelVisual[] = [];
+  private portalVisual: PortalVisual;
+  private movingPlatformMeshes: Map<string, THREE.Group> = new Map();
+  private collidableMeshes: THREE.Object3D[] = [];
+
+  private cloudMesh!: THREE.InstancedMesh;
+  private cloudData: CloudInstanceData[] = [];
+  private particleMesh!: THREE.InstancedMesh;
+  private particlePool: ParticleSlot[] = [];
+  private particleCursor = 0;
+  private boltMesh!: THREE.InstancedMesh;
+
+  private player: PlayerState = createInitialPlayerState();
+  private enemies: EnemyState[] = createEnemyStates(ENEMY_SPAWNS);
+  private bolts: StormBolt[] = createStormBoltPool(BOLT_POOL_SIZE);
+  private crystalsCollected: boolean[] = CRYSTALS.map(() => false);
+  private portalUnlocked = false;
+
+  private phase: GamePhase = 'title';
+  private elapsedRunSeconds = 0;
+  private worldTime = 0;
+  private damageTaken = 0;
+  private bestScore: number;
+  private bannerText: string | null = null;
+  private bannerTimer = 0;
+  private stepDistAccum = 0;
+  private hitstopTimer = 0;
+  private cameraTrauma = 0;
+  private hudEmitAccum = 0;
+
+  // Input state
+  private keysDown = new Set<string>();
+  private jumpJustPressed = false;
+  private joyX = 0;
+  private joyY = 0;
+  private touchJumpHeld = false;
+  private touchSprintHeld = false;
+  private cameraYaw = 0;
+  private cameraPitch = 0.34;
+  private pointerDragging = false;
+  private lastPointerX = 0;
+  private lastPointerY = 0;
+
+  private raycaster = new THREE.Raycaster();
+  private frameId = 0;
+  private lastFrameMs = 0;
+  private disposed = false;
+
+  constructor(
+    container: HTMLElement,
+    settings: GameSettings,
+    audio: AudioManager,
+    callbacks: EngineCallbacks,
+  ) {
+    this.container = container;
+    this.settings = { ...settings };
+    this.audio = audio;
+    this.callbacks = callbacks;
+    this.bestScore = loadBestScore();
+
+    // Detect Software WebGL (SwiftShader / llvmpipe / WARP) from GPU renderer string
+    this.isSoftwareGl = (() => {
+      const probe = document.createElement('canvas').getContext('webgl2');
+      if (!probe) return true;
+      const ext = probe.getExtension('WEBGL_debug_renderer_info');
+      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : probe.RENDERER;
+      const gpu = String(probe.getParameter(param));
+      probe.getExtension('WEBGL_lose_context')?.loseContext();
+      return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+    })();
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: !this.isSoftwareGl && settings.graphicsQuality !== 'low',
+      powerPreference: 'high-performance',
+    });
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.shadowMap.enabled = !this.isSoftwareGl && settings.graphicsQuality !== 'low';
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const width = Math.max(1, container.clientWidth);
+    const height = Math.max(1, container.clientHeight);
+    const aspect = width / height;
+    this.renderer.setSize(width, height);
+    this.applyQualitySettings();
+
+    this.renderer.domElement.style.display = 'block';
+    this.renderer.domElement.style.width = '100%';
+    this.renderer.domElement.style.height = '100%';
+    container.appendChild(this.renderer.domElement);
+
+    this.scene = new THREE.Scene();
+    this.scene.fog = new THREE.FogExp2(0x9bc8eb, 0.0052);
+
+    this.camera = new THREE.PerspectiveCamera(aspect < 0.8 ? 68 : 58, aspect, 0.25, 420);
+
+    // Studio PBR environment reflection via RoomEnvironment (mandatory on all devices)
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.envRenderTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    this.scene.environment = this.envRenderTarget.texture;
+    pmrem.dispose();
+
+    // Atmospheric Sky Dome
+    const sky = new Sky();
+    sky.scale.setScalar(4500);
+    const skyUniforms = sky.material.uniforms;
+    skyUniforms['turbidity'].value = 4.2;
+    skyUniforms['rayleigh'].value = 1.35;
+    skyUniforms['mieCoefficient'].value = 0.0045;
+    skyUniforms['mieDirectionalG'].value = 0.82;
+    const sunVec = new THREE.Vector3();
+    sunVec.setFromSphericalCoords(1, THREE.MathUtils.degToRad(62), THREE.MathUtils.degToRad(142));
+    skyUniforms['sunPosition'].value.copy(sunVec);
+    this.scene.add(sky);
+
+    // Warm/Cool Lighting Contrast (<= 1 shadow caster)
+    const hemi = new THREE.HemisphereLight(0xbbe6ff, 0x3b4d3b, 0.92);
+    this.scene.add(hemi);
+
+    this.sunLight = new THREE.DirectionalLight(0xfff1d6, 2.25);
+    this.sunLight.position.set(45, 72, 35);
+    this.sunLight.castShadow = !this.isSoftwareGl && settings.graphicsQuality !== 'low';
+    this.sunLight.shadow.mapSize.set(
+      settings.graphicsQuality === 'high' ? 1024 : 512,
+      settings.graphicsQuality === 'high' ? 1024 : 512,
+    );
+    const d = 26;
+    this.sunLight.shadow.camera.left = -d;
+    this.sunLight.shadow.camera.right = d;
+    this.sunLight.shadow.camera.top = d;
+    this.sunLight.shadow.camera.bottom = -d;
+    this.sunLight.shadow.camera.near = 10;
+    this.sunLight.shadow.camera.far = 160;
+    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.normalBias = 0.025;
+    this.scene.add(this.sunLight);
+    this.scene.add(this.sunLight.target);
+
+    // Procedural textures
+    this.textures = createProceduralTextures(this.renderer.capabilities.getMaxAnisotropy());
+
+    // Build 5 Floating Islands
+    for (const isl of ISLANDS) {
+      const grp = buildIslandGroup(isl, this.textures, this.isSoftwareGl);
+      this.scene.add(grp);
+      this.collidableMeshes.push(grp);
+    }
+
+    // Build Bridges & Stone Platforms
+    for (const box of BOX_PLATFORMS) {
+      const mesh = createBoxPlatformMesh(box, this.textures, this.isSoftwareGl);
+      this.scene.add(mesh);
+      this.collidableMeshes.push(mesh);
+    }
+
+    // Build Moving Floating Rafts
+    for (const mp of MOVING_PLATFORMS) {
+      const mesh = createBoxPlatformMesh(
+        {
+          id: mp.id,
+          islandId: mp.islandId,
+          x: mp.baseX,
+          yTop: mp.baseYTop,
+          z: mp.baseZ,
+          width: mp.width,
+          depth: mp.depth,
+          height: mp.height,
+          kind: 'altar',
+        },
+        this.textures,
+        this.isSoftwareGl,
+      );
+      this.scene.add(mesh);
+      this.movingPlatformMeshes.set(mp.id, mesh);
+    }
+
+    // Build Crystals (point lights on first 4 to stay within budget)
+    CRYSTALS.forEach((c, idx) => {
+      const vis = createCrystalVisual(c, this.isSoftwareGl, idx < 4);
+      this.scene.add(vis.group);
+      this.crystalVisuals.push(vis);
+    });
+
+    // Build Checkpoints
+    for (const cp of CHECKPOINTS) {
+      const vis = createCheckpointVisual(cp);
+      this.scene.add(vis.group);
+      this.checkpointVisuals.push(vis);
+    }
+
+    // Build Enemies
+    for (const sp of ENEMY_SPAWNS) {
+      const vis = createSentinelVisual(sp);
+      this.scene.add(vis.group);
+      this.sentinelVisuals.push(vis);
+    }
+
+    // Build Ancient Sky Portal
+    this.portalVisual = createPortalVisual(PORTAL_DEF);
+    this.scene.add(this.portalVisual.group);
+
+    // Build Hero Explorer
+    this.playerRig = createPlayerRig(this.textures);
+    this.scene.add(this.playerRig.root);
+
+    // Build Drifting Cloud Sea & Pooled Particles / Storm Bolts
+    this.initCloudSea();
+    this.initParticlePool();
+    this.initBoltPoolMesh();
+
+    // Pre-warm shaders on GPU
+    if (!this.isSoftwareGl) {
+      this.renderer.compile(this.scene, this.camera);
+    }
+
+    // Bind events
+    this.bindEvents();
+    this.syncVisualsFromState(0.016);
+    this.updateParticlesAndClouds(0.016);
+    this.updateCamera(0.016);
+    this.renderer.render(this.scene, this.camera);
+    this.emitHudSnapshot();
+    this.callbacks.onReady();
+
+    this.lastFrameMs = performance.now();
+    this.scheduleNextTick();
+  }
+
+  private initCloudSea(): void {
+    const count = 96;
+    const puffGeo = new THREE.IcosahedronGeometry(1, 1);
+    const puffMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xdbeafe,
+      emissiveIntensity: 0.3,
+      roughness: 0.96,
+      metalness: 0.0,
+      transparent: true,
+      opacity: 0.88,
+    });
+    this.cloudMesh = new THREE.InstancedMesh(puffGeo, puffMat, count);
+    this.cloudMesh.frustumCulled = false;
+
+    for (let i = 0; i < count; i++) {
+      const isHorizon = i % 3 === 2;
+      const clusterAngle = (i / count) * Math.PI * 2;
+      const radius = isHorizon ? 72 + (i % 5) * 16 : 16 + (i % 7) * 16;
+      const yBase = isHorizon ? -4 + (i % 4) * 2.5 : -22 + (i % 4) * 3.5;
+      const baseScale = isHorizon ? 6.5 + (i % 4) * 2.2 : 4.2 + (i % 5) * 1.6;
+      this.cloudData.push({
+        x: Math.cos(clusterAngle) * radius + 16,
+        y: yBase,
+        z: Math.sin(clusterAngle) * radius - 48,
+        sx: baseScale * 1.35,
+        sy: baseScale * 0.52,
+        sz: baseScale * 1.15,
+        speed: 0.55 + (i % 4) * 0.25,
+        phase: i * 0.6,
+      });
+    }
+    this.scene.add(this.cloudMesh);
+  }
+
+  private initParticlePool(): void {
+    const geo = new THREE.OctahedronGeometry(0.14, 0);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    this.particleMesh = new THREE.InstancedMesh(geo, mat, PARTICLE_POOL_SIZE);
+    this.particleMesh.frustumCulled = false;
+
+    for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
+      this.particlePool.push({
+        active: false,
+        x: 0,
+        y: -999,
+        z: 0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        life: 0,
+        maxLife: 1,
+        scale: 0,
+        color: new THREE.Color(0xffffff),
+      });
+      _mat4.makeScale(0, 0, 0);
+      this.particleMesh.setMatrixAt(i, _mat4);
+      this.particleMesh.setColorAt(i, this.particlePool[i].color);
+    }
+    this.particleMesh.instanceMatrix.needsUpdate = true;
+    if (this.particleMesh.instanceColor) this.particleMesh.instanceColor.needsUpdate = true;
+    this.scene.add(this.particleMesh);
+  }
+
+  private initBoltPoolMesh(): void {
+    const geo = new THREE.OctahedronGeometry(0.32, 0);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+    this.boltMesh = new THREE.InstancedMesh(geo, mat, BOLT_POOL_SIZE);
+    this.boltMesh.frustumCulled = false;
+    for (let i = 0; i < BOLT_POOL_SIZE; i++) {
+      _mat4.makeScale(0, 0, 0);
+      this.boltMesh.setMatrixAt(i, _mat4);
+    }
+    this.boltMesh.instanceMatrix.needsUpdate = true;
+    this.scene.add(this.boltMesh);
+  }
+
+  private spawnBurst(
+    x: number,
+    y: number,
+    z: number,
+    count: number,
+    colorHex: number,
+    speed = 4.2,
+    scale = 1.0,
+  ): void {
+    for (let i = 0; i < count; i++) {
+      const slot = this.particlePool[this.particleCursor];
+      this.particleCursor = (this.particleCursor + 1) % PARTICLE_POOL_SIZE;
+      const a = Math.random() * Math.PI * 2;
+      const up = 0.35 + Math.random() * 0.95;
+      slot.active = true;
+      slot.x = x;
+      slot.y = y;
+      slot.z = z;
+      slot.vx = Math.cos(a) * speed * (0.4 + Math.random() * 0.7);
+      slot.vy = up * speed;
+      slot.vz = Math.sin(a) * speed * (0.4 + Math.random() * 0.7);
+      slot.maxLife = 0.35 + Math.random() * 0.35;
+      slot.life = slot.maxLife;
+      slot.scale = scale * (0.7 + Math.random() * 0.7);
+      slot.color.setHex(colorHex);
+    }
+  }
+
+  public updateSettings(next: GameSettings): void {
+    this.settings = { ...next };
+    this.applyQualitySettings();
+    this.audio.updateSettings(next);
+  }
+
+  private applyQualitySettings(): void {
+    if (this.isSoftwareGl) {
+      this.renderer.setPixelRatio(1);
+      this.renderer.shadowMap.enabled = false;
+      return;
+    }
+    const maxDpr =
+      this.settings.graphicsQuality === 'high'
+        ? Math.min(window.devicePixelRatio, 2)
+        : this.settings.graphicsQuality === 'medium'
+          ? Math.min(window.devicePixelRatio, 1.5)
+          : 1;
+    this.renderer.setPixelRatio(maxDpr);
+    const shadowsOn = this.settings.graphicsQuality !== 'low';
+    this.renderer.shadowMap.enabled = shadowsOn;
+    if (this.sunLight) {
+      this.sunLight.castShadow = shadowsOn;
+    }
+  }
+
+  public startNewGame(fromUserGesture = true): void {
+    if (fromUserGesture) {
+      this.audio.unlock();
+    }
+    this.audio.setPaused(false);
+    this.player = createInitialPlayerState();
+    this.enemies = createEnemyStates(ENEMY_SPAWNS);
+    this.bolts = createStormBoltPool(BOLT_POOL_SIZE);
+    this.crystalsCollected = CRYSTALS.map(() => false);
+    this.portalUnlocked = false;
+    this.elapsedRunSeconds = 0;
+    this.damageTaken = 0;
+    this.hitstopTimer = 0;
+    this.cameraTrauma = 0;
+    this.cameraYaw = 0;
+    this.cameraPitch = 0.34;
+    this.keysDown.clear();
+    this.jumpJustPressed = false;
+    this.showBanner('Island 1 · Dawn Meadow Haven');
+    this.setPhase('playing');
+    const dist = this.camera.aspect < 0.8 ? 10.2 : 7.8;
+    this.camera.fov = this.camera.aspect < 0.8 ? 68 : 58;
+    this.camera.updateProjectionMatrix();
+    this.camera.position.set(
+      this.player.x,
+      this.player.y + 1.45 + Math.sin(this.cameraPitch) * dist + 1.8,
+      this.player.z + Math.cos(this.cameraPitch) * dist,
+    );
+    this.camera.lookAt(this.player.x, this.player.y + 1.45, this.player.z);
+    this.emitHudSnapshot();
+  }
+
+  public pauseGame(): void {
+    if (this.phase !== 'playing') return;
+    this.keysDown.clear();
+    this.jumpJustPressed = false;
+    this.audio.setPaused(true);
+    this.setPhase('paused');
+    this.emitHudSnapshot();
+  }
+
+  public resumeGame(): void {
+    if (this.phase !== 'paused') return;
+    this.audio.unlock();
+    this.audio.setPaused(false);
+    this.keysDown.clear();
+    this.setPhase('playing');
+    this.emitHudSnapshot();
+  }
+
+  public returnToTitle(): void {
+    this.keysDown.clear();
+    this.audio.setPaused(false);
+    this.player = createInitialPlayerState();
+    this.enemies = createEnemyStates(ENEMY_SPAWNS);
+    this.crystalsCollected = CRYSTALS.map(() => false);
+    this.portalUnlocked = false;
+    this.setPhase('title');
+    this.emitHudSnapshot();
+  }
+
+  public setTouchInput(joyX: number, joyY: number, jumpHeld: boolean, sprintHeld: boolean): void {
+    if (jumpHeld && !this.touchJumpHeld) {
+      this.jumpJustPressed = true;
+    }
+    this.joyX = joyX;
+    this.joyY = joyY;
+    this.touchJumpHeld = jumpHeld;
+    this.touchSprintHeld = sprintHeld;
+  }
+
+  public rotateCameraByDelta(dx: number, dy: number): void {
+    const sens = 0.0045 * this.settings.cameraSensitivity;
+    this.cameraYaw -= dx * sens;
+    this.cameraPitch = THREE.MathUtils.clamp(this.cameraPitch + dy * sens, 0.12, 0.88);
+  }
+
+  private setPhase(next: GamePhase): void {
+    this.phase = next;
+    document.body.dataset.state =
+      next === 'victory' || next === 'defeat' ? 'gameover' : next;
+    this.callbacks.onPhaseChange(next);
+  }
+
+  private showBanner(text: string): void {
+    this.bannerText = text;
+    this.bannerTimer = 2.8;
+  }
+
+  private handleKeyDown = (e: KeyboardEvent) => {
+    if (e.code === 'Escape' || e.code === 'KeyP') {
+      if (this.phase === 'playing') {
+        e.preventDefault();
+        this.pauseGame();
+      } else if (this.phase === 'paused') {
+        e.preventDefault();
+        this.resumeGame();
+      }
+      return;
+    }
+
+    if (e.code === 'KeyR' && (this.phase === 'playing' || this.phase === 'paused')) {
+      e.preventDefault();
+      this.startNewGame();
+      return;
+    }
+
+    if (e.code === 'Space' && this.phase === 'playing') {
+      e.preventDefault();
+      if (!this.keysDown.has('Space')) {
+        this.jumpJustPressed = true;
+      }
+    }
+
+    this.keysDown.add(e.code);
+  };
+
+  private handleKeyUp = (e: KeyboardEvent) => {
+    this.keysDown.delete(e.code);
+  };
+
+  private handleBlur = () => {
+    this.keysDown.clear();
+    this.jumpJustPressed = false;
+    this.touchJumpHeld = false;
+    this.touchSprintHeld = false;
+    this.joyX = 0;
+    this.joyY = 0;
+    this.pointerDragging = false;
+  };
+
+  private handlePointerDown = (e: PointerEvent) => {
+    if (e.target !== this.renderer.domElement) return;
+    this.audio.unlock();
+    this.pointerDragging = true;
+    this.lastPointerX = e.clientX;
+    this.lastPointerY = e.clientY;
+  };
+
+  private handlePointerMove = (e: PointerEvent) => {
+    if (!this.pointerDragging || this.phase !== 'playing') return;
+    const dx = e.clientX - this.lastPointerX;
+    const dy = e.clientY - this.lastPointerY;
+    this.lastPointerX = e.clientX;
+    this.lastPointerY = e.clientY;
+    this.rotateCameraByDelta(dx, dy);
+  };
+
+  private handlePointerUp = () => {
+    this.pointerDragging = false;
+  };
+
+  private handleResize = () => {
+    const w = Math.max(1, this.container.clientWidth);
+    const h = Math.max(1, this.container.clientHeight);
+    const aspect = w / h;
+    this.camera.aspect = aspect;
+    this.camera.fov = aspect < 0.8 ? 68 : 58;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h);
+  };
+
+  private handleContextLost = (e: Event) => {
+    e.preventDefault();
+    this.callbacks.onContextLost(true);
+  };
+
+  private handleContextRestored = () => {
+    this.callbacks.onContextLost(false);
+  };
+
+  private bindEvents(): void {
+    window.addEventListener('keydown', this.handleKeyDown);
+    window.addEventListener('keyup', this.handleKeyUp);
+    window.addEventListener('blur', this.handleBlur);
+    window.addEventListener('resize', this.handleResize);
+    this.renderer.domElement.addEventListener('pointerdown', this.handlePointerDown);
+    window.addEventListener('pointermove', this.handlePointerMove);
+    window.addEventListener('pointerup', this.handlePointerUp);
+    this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this.handleContextRestored);
+  }
+
+  private scheduleNextTick(): void {
+    if (this.disposed) return;
+    if (this.isSoftwareGl) {
+      this.afterDraw(() => {
+        if (!this.disposed) this.tick();
+      });
+    } else {
+      this.frameId = requestAnimationFrame(() => this.tick());
+    }
+  }
+
+  private afterDraw(cb: () => void): void {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    if (!gl || typeof gl.fenceSync !== 'function') {
+      this.frameId = window.setTimeout(cb, 80);
+      return;
+    }
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    const poll = () => {
+      if (this.disposed) {
+        if (sync) gl.deleteSync(sync);
+        return;
+      }
+      const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+      if (state === gl.UNSIGNALED) {
+        this.frameId = window.setTimeout(poll, 5);
+      } else {
+        if (sync) gl.deleteSync(sync);
+        this.frameId = window.setTimeout(cb, 80);
+      }
+    };
+    this.frameId = window.setTimeout(poll, 5);
+  }
+
+  private tick(): void {
+    if (this.disposed) return;
+    const nowMs = performance.now();
+    const rawDt = (nowMs - this.lastFrameMs) / 1000;
+    this.lastFrameMs = nowMs;
+    const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
+
+    this.worldTime += dt;
+
+    if (this.bannerTimer > 0) {
+      this.bannerTimer -= dt;
+      if (this.bannerTimer <= 0) this.bannerText = null;
+    }
+
+    if (this.phase === 'playing') {
+      this.stepGameplay(dt);
+    }
+
+    this.syncVisualsFromState(dt);
+    this.updateParticlesAndClouds(dt);
+    this.updateCamera(dt);
+
+    // Move sun shadow frustum around player/camera focus
+    const focusX = this.phase === 'title' ? 12 : this.player.x;
+    const focusY = this.phase === 'title' ? 2 : this.player.y;
+    const focusZ = this.phase === 'title' ? -35 : this.player.z;
+    this.sunLight.target.position.set(focusX, focusY, focusZ);
+    this.sunLight.position.set(focusX + 35, focusY + 55, focusZ + 28);
+
+    this.renderer.render(this.scene, this.camera);
+
+    if (this.phase === 'playing') {
+      this.hudEmitAccum += dt;
+      if (this.hudEmitAccum >= 0.1) {
+        this.hudEmitAccum = 0;
+        this.emitHudSnapshot();
+      }
+    }
+
+    this.scheduleNextTick();
+  }
+
+  private stepGameplay(dt: number): void {
+    if (this.hitstopTimer > 0) {
+      this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
+      return;
+    }
+
+    this.elapsedRunSeconds += dt;
+
+    // Keyboard + touch movement input
+    let moveX = this.joyX;
+    let moveZ = this.joyY;
+    if (this.keysDown.has('KeyA') || this.keysDown.has('ArrowLeft')) moveX -= 1;
+    if (this.keysDown.has('KeyD') || this.keysDown.has('ArrowRight')) moveX += 1;
+    if (this.keysDown.has('KeyW') || this.keysDown.has('ArrowUp')) moveZ += 1;
+    if (this.keysDown.has('KeyS') || this.keysDown.has('ArrowDown')) moveZ -= 1;
+
+    // Optional Q / E camera yaw rotate
+    if (this.keysDown.has('KeyQ')) this.cameraYaw += 1.9 * dt;
+    if (this.keysDown.has('KeyE')) this.cameraYaw -= 1.9 * dt;
+
+    const jumpHeld = this.keysDown.has('Space') || this.touchJumpHeld;
+    const sprintHeld =
+      this.keysDown.has('ShiftLeft') ||
+      this.keysDown.has('ShiftRight') ||
+      this.touchSprintHeld;
+
+    const movingSnaps = evaluateMovingPlatforms(MOVING_PLATFORMS, this.worldTime, dt);
+    for (const snap of movingSnaps) {
+      const m = this.movingPlatformMeshes.get(snap.id);
+      if (m) m.position.set(snap.x, snap.yTop - snap.height * 0.5, snap.z);
+    }
+
+    const prevIsland = this.player.currentIslandId;
+    const physEvents = stepPlayerPhysics(
+      this.player,
+      {
+        moveX: THREE.MathUtils.clamp(moveX, -1, 1),
+        moveZ: THREE.MathUtils.clamp(moveZ, -1, 1),
+        cameraYaw: this.cameraYaw,
+        jumpJustPressed: this.jumpJustPressed,
+        jumpHeld,
+        sprintHeld,
+      },
+      dt,
+      movingSnaps,
+    );
+    this.jumpJustPressed = false;
+
+    if (physEvents.jumped) {
+      this.audio.playJump();
+      this.spawnBurst(this.player.x, this.player.y + 0.1, this.player.z, 7, 0xe2e8f0, 2.8, 0.85);
+    }
+    if (physEvents.landed) {
+      this.audio.playLand(physEvents.landImpactSpeed);
+      this.spawnBurst(this.player.x, this.player.y + 0.1, this.player.z, 6, 0xcbd5e1, 2.4, 0.7);
+    }
+
+    this.stepDistAccum += physEvents.steppedDistance;
+    if (this.stepDistAccum >= 2.1) {
+      this.stepDistAccum = 0;
+      this.audio.playFootstep();
+    }
+
+    if (this.player.currentIslandId !== prevIsland) {
+      const isl = ISLANDS.find((i) => i.id === this.player.currentIslandId);
+      if (isl) this.showBanner(`Island ${isl.id} · ${isl.name}`);
+    }
+
+    // Checkpoints
+    const cp = checkCheckpointActivation(this.player, CHECKPOINTS);
+    if (cp) {
+      this.audio.playCheckpoint();
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + 15);
+      this.spawnBurst(cp.x, cp.y + 0.9, cp.z, 14, 0x38bdf8, 4.4, 1.0);
+      this.showBanner(`Checkpoint ${cp.id} Activated (+15 HP)`);
+      this.emitHudSnapshot();
+    }
+
+    // Crystal collection
+    const newlyCollected = checkCrystalCollection(this.player, CRYSTALS, this.crystalsCollected);
+    if (newlyCollected.length > 0) {
+      this.audio.playCrystalCollect();
+      this.hitstopTimer = 0.04;
+      for (const id of newlyCollected) {
+        const c = CRYSTALS.find((cr) => cr.id === id);
+        if (c) {
+          this.spawnBurst(c.x, c.y + 1.2, c.z, 22, c.colorHex, 5.8, 1.2);
+        }
+      }
+      const count = this.crystalsCollected.filter(Boolean).length;
+      if (count === TOTAL_CRYSTALS && !this.portalUnlocked) {
+        this.portalUnlocked = true;
+        this.audio.playPortalActivate();
+        this.cameraTrauma = Math.min(1, this.cameraTrauma + 0.35);
+        this.showBanner('All 5 Crystals Gathered! Enter the Ancient Portal!');
+      } else {
+        this.showBanner(`Sky Crystal ${count} / ${TOTAL_CRYSTALS} Collected`);
+      }
+      this.emitHudSnapshot();
+    }
+
+    // Void fall handling
+    if (physEvents.fellInVoid) {
+      this.applyPlayerDamage(30, 0, 0, true);
+      if (this.phase === 'playing') {
+        respawnAtCheckpoint(this.player, CHECKPOINTS);
+        this.showBanner('Returned to Checkpoint');
+      }
+    }
+
+    // Enemy AI & Storm Bolts
+    const aiEvents = stepEnemiesAndBolts(this.enemies, this.bolts, this.player, dt, this.worldTime);
+    if (aiEvents.telegraphsStarted.length > 0) {
+      this.audio.playEnemyWarning();
+    }
+    if (aiEvents.playerHitDamage > 0) {
+      this.applyPlayerDamage(
+        aiEvents.playerHitDamage,
+        aiEvents.knockbackX,
+        aiEvents.knockbackZ,
+        false,
+      );
+    }
+
+    // Portal Victory Check
+    if (checkPortalEntry(this.player, PORTAL_DEF, this.portalUnlocked)) {
+      this.finishRun('victory');
+    }
+  }
+
+  private applyPlayerDamage(
+    damage: number,
+    kbX: number,
+    kbZ: number,
+    fromVoid: boolean,
+  ): void {
+    if (this.phase !== 'playing') return;
+    if (!fromVoid && this.player.invulnTimer > 0) return;
+
+    this.player.hp = Math.max(0, this.player.hp - damage);
+    this.damageTaken += damage;
+    this.player.invulnTimer = 1.25;
+    this.hitstopTimer = 0.05;
+    this.cameraTrauma = Math.min(1, this.cameraTrauma + 0.55);
+    this.audio.playDamageHit();
+    this.spawnBurst(this.player.x, this.player.y + 0.9, this.player.z, 16, 0xf43f5e, 5.0, 1.0);
+
+    if (!fromVoid) {
+      this.player.vx = kbX;
+      this.player.vz = kbZ;
+      this.player.vy = 5.4;
+      this.player.grounded = false;
+    }
+
+    this.emitHudSnapshot();
+
+    if (this.player.hp <= 0) {
+      this.finishRun('defeat');
+    }
+  }
+
+  private finishRun(outcome: 'victory' | 'defeat'): void {
+    const count = this.crystalsCollected.filter(Boolean).length;
+    const finalScore = calculateFinalScore(
+      count,
+      this.player.hp,
+      this.elapsedRunSeconds,
+      this.damageTaken,
+      outcome === 'victory',
+      this.player.activeCheckpointId,
+    );
+    const prevBest = this.bestScore;
+    this.bestScore = saveBestScore(finalScore);
+    if (outcome === 'victory') {
+      saveBestTime(this.elapsedRunSeconds);
+      this.audio.playVictory();
+    } else {
+      this.audio.playDefeat();
+    }
+    this.keysDown.clear();
+    this.setPhase(outcome);
+    this.emitHudSnapshot();
+
+    const isl = ISLANDS.find((i) => i.id === this.player.currentIslandId) ?? ISLANDS[0];
+    this.callbacks.onRunComplete({
+      outcome,
+      score: finalScore,
+      bestScore: this.bestScore,
+      crystalsCount: count,
+      totalCrystals: TOTAL_CRYSTALS,
+      islandReached: isl.id,
+      islandName: isl.name,
+      elapsedSeconds: this.elapsedRunSeconds,
+      damageTaken: this.damageTaken,
+      isNewBest: finalScore > prevBest,
+    });
+  }
+
+  private syncVisualsFromState(dt: number): void {
+    // Update Player Rig position, rotation, squash-and-stretch, and procedural gait
+    this.playerRig.root.position.set(this.player.x, this.player.y, this.player.z);
+    this.playerRig.bodyPivot.rotation.y = this.player.yaw;
+    this.playerRig.bodyPivot.scale.set(
+      this.player.squashX,
+      this.player.squashY,
+      this.player.squashX,
+    );
+
+    const flashHidden =
+      this.player.invulnTimer > 0 && Math.floor(this.player.invulnTimer * 18) % 2 === 1;
+    this.playerRig.bodyPivot.visible = !flashHidden;
+
+    // Contact shadow scale shrinks as player jumps higher
+    this.playerRig.contactShadow.visible = this.player.grounded;
+
+    const p = this.player.gaitPhase;
+    const anim = this.player.animState;
+    if (anim === 'walk' || anim === 'run') {
+      const amp = anim === 'run' ? 0.85 : 0.55;
+      this.playerRig.leftLeg.rotation.x = Math.sin(p) * amp;
+      this.playerRig.rightLeg.rotation.x = -Math.sin(p) * amp;
+      this.playerRig.leftArm.rotation.x = -Math.sin(p) * amp * 0.85;
+      this.playerRig.rightArm.rotation.x = Math.sin(p) * amp * 0.85;
+      this.playerRig.torso.position.y = 0.72 + Math.abs(Math.cos(p)) * 0.06;
+      this.playerRig.torso.rotation.x = anim === 'run' ? -0.16 : -0.07;
+      this.playerRig.cape.rotation.x = 0.32 + Math.sin(this.worldTime * 11) * 0.12;
+    } else if (anim === 'jump' || anim === 'fall') {
+      const tuck = anim === 'jump' ? 0.55 : -0.25;
+      this.playerRig.leftLeg.rotation.x = tuck;
+      this.playerRig.rightLeg.rotation.x = -tuck * 0.6;
+      this.playerRig.leftArm.rotation.x = -0.95;
+      this.playerRig.rightArm.rotation.x = -0.95;
+      this.playerRig.torso.rotation.x = anim === 'jump' ? -0.1 : 0.1;
+      this.playerRig.cape.rotation.x = 0.55 + Math.sin(this.worldTime * 14) * 0.16;
+    } else {
+      // Idle breathing
+      const breath = Math.sin(this.worldTime * 2.4);
+      this.playerRig.leftLeg.rotation.x *= 1 - Math.exp(-12 * dt);
+      this.playerRig.rightLeg.rotation.x *= 1 - Math.exp(-12 * dt);
+      this.playerRig.leftArm.rotation.x = breath * 0.05;
+      this.playerRig.rightArm.rotation.x = -breath * 0.05;
+      this.playerRig.torso.position.y = 0.72 + breath * 0.02;
+      this.playerRig.torso.rotation.x *= 1 - Math.exp(-10 * dt);
+      this.playerRig.cape.rotation.x = 0.16 + Math.sin(this.worldTime * 3.1) * 0.04;
+    }
+
+    // Crystals rotation & visibility
+    for (let i = 0; i < this.crystalVisuals.length; i++) {
+      const cv = this.crystalVisuals[i];
+      const collected = this.crystalsCollected[i];
+      cv.gem.visible = !collected;
+      cv.ring.visible = !collected;
+      cv.beam.visible = !collected;
+      if (cv.light) cv.light.intensity = collected ? 0 : 2.5;
+      if (!collected) {
+        cv.gem.rotation.y += dt * 1.4;
+        cv.gem.position.y = 1.25 + Math.sin(this.worldTime * 2.4 + i) * 0.18;
+        cv.ring.rotation.z += dt * 1.8;
+        cv.ring.position.y = cv.gem.position.y;
+      }
+    }
+
+    // Checkpoints glow
+    for (let i = 0; i < this.checkpointVisuals.length; i++) {
+      const cp = CHECKPOINTS[i];
+      const vis = this.checkpointVisuals[i];
+      const active = cp.id <= this.player.activeCheckpointId;
+      vis.ringMat.emissiveIntensity = active ? 1.15 : 0.12;
+      (vis.flame.material as THREE.MeshBasicMaterial).color.setHex(
+        active ? 0x38bdf8 : 0x64748b,
+      );
+      vis.flame.rotation.y += dt * (active ? 2.2 : 0.6);
+      vis.flame.position.y = 1.78 + Math.sin(this.worldTime * 3 + i) * 0.09;
+    }
+
+    // Storm Sentinels + telegraph warning rings
+    for (let i = 0; i < this.enemies.length; i++) {
+      const e = this.enemies[i];
+      const vis = this.sentinelVisuals[i];
+      vis.group.position.set(e.x, e.y, e.z);
+      vis.group.rotation.y = e.yaw;
+      vis.wings.rotation.y += dt * (e.phase === 'windup' || e.phase === 'attack' ? 7.5 : 2.6);
+      vis.outerRing.rotation.z += dt * 2.2;
+
+      if (e.phase === 'windup') {
+        const pulse = 0.5 + 0.5 * Math.sin(this.worldTime * 24);
+        vis.coreMat.emissive.setHex(0xffb703);
+        vis.coreMat.emissiveIntensity = 2.4;
+        vis.telegraphMat.opacity = 0.45 + pulse * 0.4;
+        vis.telegraphRing.scale.setScalar(1.0 + pulse * 0.25);
+      } else if (e.phase === 'attack') {
+        vis.coreMat.emissive.setHex(0xff2a55);
+        vis.coreMat.emissiveIntensity = 2.6;
+        vis.telegraphMat.opacity = 0.65;
+      } else {
+        const baseHex =
+          e.def.archetype === 'patrol_sentinel'
+            ? 0x6366f1
+            : e.def.archetype === 'seeker_storm'
+              ? 0xe11d48
+              : 0xf59e0b;
+        vis.coreMat.emissive.setHex(baseHex);
+        vis.coreMat.emissiveIntensity = 1.3;
+        vis.telegraphMat.opacity = 0;
+      }
+    }
+
+    // Storm bolts instanced mesh
+    for (let i = 0; i < BOLT_POOL_SIZE; i++) {
+      const b = this.bolts[i];
+      if (b.active) {
+        _vec3.set(b.x, b.y, b.z);
+        _euler.set(this.worldTime * 7, this.worldTime * 9, 0);
+        _quat.setFromEuler(_euler);
+        _scaleVec.setScalar(1.1);
+        _mat4.compose(_vec3, _quat, _scaleVec);
+      } else {
+        _vec3.set(0, -999, 0);
+        _quat.identity();
+        _scaleVec.setScalar(0);
+        _mat4.compose(_vec3, _quat, _scaleVec);
+      }
+      this.boltMesh.setMatrixAt(i, _mat4);
+    }
+    this.boltMesh.instanceMatrix.needsUpdate = true;
+
+    // Ancient Sky Portal animation
+    this.portalVisual.outerRing.rotation.z += dt * (this.portalUnlocked ? 1.4 : 0.25);
+    this.portalVisual.innerRing.rotation.z -= dt * (this.portalUnlocked ? 2.1 : 0.4);
+    if (this.portalUnlocked) {
+      this.portalVisual.vortexMat.color.setHex(0x38bdf8);
+      this.portalVisual.vortexMat.opacity = 0.68 + Math.sin(this.worldTime * 5) * 0.12;
+      this.portalVisual.ringMat.emissiveIntensity = 2.0;
+    } else {
+      this.portalVisual.vortexMat.color.setHex(0x1e293b);
+      this.portalVisual.vortexMat.opacity = 0.28;
+      this.portalVisual.ringMat.emissiveIntensity = 0.3;
+    }
+  }
+
+  private updateParticlesAndClouds(dt: number): void {
+    // Drift clouds gently
+    for (let i = 0; i < this.cloudData.length; i++) {
+      const c = this.cloudData[i];
+      c.x += c.speed * dt;
+      if (c.x > 130) c.x = -110;
+      _vec3.set(c.x, c.y + Math.sin(this.worldTime * 0.4 + c.phase) * 0.45, c.z);
+      _quat.identity();
+      _scaleVec.set(c.sx, c.sy, c.sz);
+      _mat4.compose(_vec3, _quat, _scaleVec);
+      this.cloudMesh.setMatrixAt(i, _mat4);
+    }
+    this.cloudMesh.instanceMatrix.needsUpdate = true;
+
+    // Step particle ring buffer
+    let dirty = false;
+    for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
+      const p = this.particlePool[i];
+      if (!p.active) continue;
+      dirty = true;
+      p.life -= dt;
+      if (p.life <= 0) {
+        p.active = false;
+        _mat4.makeScale(0, 0, 0);
+        this.particleMesh.setMatrixAt(i, _mat4);
+        continue;
+      }
+      p.vy -= 9.5 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      const frac = p.life / p.maxLife;
+      _vec3.set(p.x, p.y, p.z);
+      _euler.set(p.life * 6, p.life * 4, 0);
+      _quat.setFromEuler(_euler);
+      _scaleVec.setScalar(p.scale * frac);
+      _mat4.compose(_vec3, _quat, _scaleVec);
+      this.particleMesh.setMatrixAt(i, _mat4);
+      this.particleMesh.setColorAt(i, p.color);
+    }
+    if (dirty) {
+      this.particleMesh.instanceMatrix.needsUpdate = true;
+      if (this.particleMesh.instanceColor) this.particleMesh.instanceColor.needsUpdate = true;
+    }
+  }
+
+  private updateCamera(dt: number): void {
+    if (this.phase === 'title') {
+      // Live world flyover showcasing Island 1, bridges, floating crystals, and distant Sanctum
+      const t = this.worldTime * 0.14;
+      const camX = Math.sin(t) * 22 + 10;
+      const camY = 12.5 + Math.sin(t * 1.4) * 2.2;
+      const camZ = 18 + Math.cos(t) * 10;
+      this.camera.position.set(camX, camY, camZ);
+      this.camera.lookAt(6, 2.2, -32);
+      return;
+    }
+
+    // Third-person smooth damped follow rig (adapts distance for portrait viewports)
+    const dist = this.camera.aspect < 0.8 ? 10.2 : 7.8;
+    const horizDist = Math.cos(this.cameraPitch) * dist;
+    const vertOffset = Math.sin(this.cameraPitch) * dist + 1.8;
+
+    _camTarget.set(this.player.x, this.player.y + 1.45, this.player.z);
+    _camDesired.set(
+      _camTarget.x + Math.sin(this.cameraYaw) * horizDist,
+      _camTarget.y + vertOffset,
+      _camTarget.z + Math.cos(this.cameraYaw) * horizDist,
+    );
+
+    // Raycast camera pull-in so terrain/pillars never block line of sight
+    _rayDir.subVectors(_camDesired, _camTarget);
+    const fullDist = _rayDir.length();
+    if (fullDist > 0.5) {
+      _rayDir.divideScalar(fullDist);
+      this.raycaster.set(_camTarget, _rayDir);
+      this.raycaster.far = fullDist;
+      const hits = this.raycaster.intersectObjects(this.collidableMeshes, true);
+      if (hits.length > 0 && hits[0].distance < fullDist - 0.35) {
+        const pull = Math.max(2.2, hits[0].distance - 0.35);
+        _camDesired.copy(_camTarget).addScaledVector(_rayDir, pull);
+      }
+    }
+
+    const damp = 1 - Math.exp(-10.5 * dt);
+    this.camera.position.lerp(_camDesired, damp);
+
+    // Subtle decaying trauma shake
+    if (this.cameraTrauma > 0) {
+      const shake = this.cameraTrauma * this.cameraTrauma * 0.32;
+      _vec3B.set(
+        (Math.random() * 2 - 1) * shake,
+        (Math.random() * 2 - 1) * shake,
+        (Math.random() * 2 - 1) * shake,
+      );
+      this.camera.position.add(_vec3B);
+      this.cameraTrauma = Math.max(0, this.cameraTrauma - dt * 1.9);
+    }
+
+    this.camera.lookAt(_camTarget);
+  }
+
+  private emitHudSnapshot(): void {
+    const count = this.crystalsCollected.filter(Boolean).length;
+    const isl = ISLANDS.find((i) => i.id === this.player.currentIslandId) ?? ISLANDS[0];
+    const liveScore =
+      this.phase === 'title'
+        ? 0
+        : calculateFinalScore(
+            count,
+            this.player.hp,
+            this.elapsedRunSeconds,
+            this.damageTaken,
+            this.portalUnlocked && this.phase === 'victory',
+            this.player.activeCheckpointId,
+          );
+    this.callbacks.onHudUpdate({
+      phase: this.phase,
+      hp: Math.round(this.player.hp),
+      maxHp: this.player.maxHp,
+      crystalsCollected: [...this.crystalsCollected],
+      crystalCount: count,
+      totalCrystals: TOTAL_CRYSTALS,
+      score: liveScore,
+      bestScore: Math.max(this.bestScore, liveScore),
+      islandId: isl.id,
+      islandName: isl.name,
+      totalIslands: TOTAL_ISLANDS,
+      portalUnlocked: this.portalUnlocked,
+      elapsedSeconds: this.elapsedRunSeconds,
+      checkpointId: this.player.activeCheckpointId,
+      damageTaken: this.damageTaken,
+      bannerText: this.bannerText,
+    });
+  }
+
+  public dispose(): void {
+    this.disposed = true;
+    cancelAnimationFrame(this.frameId);
+    window.clearTimeout(this.frameId);
+
+    window.removeEventListener('keydown', this.handleKeyDown);
+    window.removeEventListener('keyup', this.handleKeyUp);
+    window.removeEventListener('blur', this.handleBlur);
+    window.removeEventListener('resize', this.handleResize);
+    this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDown);
+    window.removeEventListener('pointermove', this.handlePointerMove);
+    window.removeEventListener('pointerup', this.handlePointerUp);
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
+
+    this.scene.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        mesh.geometry?.dispose();
+        if (Array.isArray(mesh.material)) {
+          mesh.material.forEach((m) => m.dispose());
+        } else {
+          mesh.material?.dispose();
+        }
+      }
+    });
+
+    this.textures.dispose();
+    this.envRenderTarget.dispose();
+    this.renderer.dispose();
+    if (this.renderer.domElement.parentNode === this.container) {
+      this.container.removeChild(this.renderer.domElement);
+    }
+  }
+}

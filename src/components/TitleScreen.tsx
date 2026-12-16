@@ -1,0 +1,130 @@
+import React, { useEffect } from 'react';
+import { Play, Settings } from 'lucide-react';
+
+interface TitleScreenProps {
+  bestScore: number;
+  onStart: () => void;
+  onOpenSettings: () => void;
+}
+
+export const TitleScreen: React.FC<TitleScreenProps> = ({
+  bestScore,
+  onStart,
+  onOpenSettings,
+}) => {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === 'Enter' || e.code === 'Space') {
+        e.preventDefault();
+        onStart();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onStart]);
+
+  return (
+    <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-6 sm:p-10 md:p-14">
+      {/* Subtle atmospheric top-left scrim for crisp legibility over bright sky */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(circle at 22% 35%, rgba(8, 16, 32, 0.62) 0%, rgba(8, 16, 32, 0.22) 48%, rgba(8, 16, 32, 0.1) 100%)',
+        }}
+      />
+
+      {/* Top/Left Asymmetric Title Lockup */}
+      <div className="relative z-10 max-w-xl my-auto pointer-events-auto">
+        <div className="flex items-center gap-3.5 mb-4">
+          <svg
+            viewBox="0 0 64 64"
+            className="w-12 h-12 sm:w-14 sm:h-14 shrink-0 drop-shadow"
+            aria-hidden="true"
+          >
+            <path
+              d="M32 6 L44 26 L32 58 L20 26 Z"
+              fill="#38bdf8"
+              stroke="#082f49"
+              strokeWidth="2.5"
+            />
+            <path d="M32 6 L44 26 L32 34 Z" fill="#bae6fd" opacity="0.7" />
+            <path
+              d="M6 28 Q16 20 23 27 Q16 32 8 34 Z"
+              fill="#fbbf24"
+              stroke="#451a03"
+              strokeWidth="1.8"
+            />
+            <path
+              d="M58 28 Q48 20 41 27 Q48 32 56 34 Z"
+              fill="#fbbf24"
+              stroke="#451a03"
+              strokeWidth="1.8"
+            />
+          </svg>
+          <div className="text-xs font-medium tracking-widest uppercase text-amber-200/95 hud-stroke">
+            Floating World Survival Adventure
+          </div>
+        </div>
+
+        <h1 className="font-display text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight text-white hud-stroke leading-[1.08] mb-4">
+          Sky Island Survivor
+        </h1>
+
+        <p className="text-sm sm:text-base text-slate-100/90 max-w-md leading-relaxed hud-stroke mb-7">
+          Traverse five suspended sanctuaries above the clouds, gather five sky crystals, evade
+          Storm Sentinels, and awaken the ancient escape portal.
+        </p>
+
+        <div className="flex flex-wrap items-center gap-3.5">
+          <button
+            type="button"
+            data-start="true"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onStart();
+            }}
+            className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-lg bg-amber-500 hover:bg-amber-400 active:translate-y-px text-slate-950 font-semibold text-base transition-colors shadow-lg cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+          >
+            <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+            <span>Play Adventure</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onOpenSettings();
+            }}
+            className="inline-flex items-center gap-2 px-5 py-3.5 rounded-lg hud-panel hover:bg-slate-800/90 text-slate-100 font-medium text-sm transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
+          >
+            <Settings className="w-4 h-4" aria-hidden="true" />
+            <span>Settings</span>
+          </button>
+        </div>
+
+        {bestScore > 0 && (
+          <div className="mt-5 text-sm text-sky-100/90 hud-stroke flex items-center gap-2">
+            <span>Personal Best</span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono-num font-semibold text-amber-300">{bestScore}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Safe-Margin Control Hint Line */}
+      <div className="relative z-10 text-xs sm:text-sm text-slate-200/85 hud-stroke tracking-wide">
+        <span>WASD / Arrows Move</span>
+        <span className="mx-2" aria-hidden="true">·</span>
+        <span>Space Jump</span>
+        <span className="mx-2" aria-hidden="true">·</span>
+        <span>Shift Sprint</span>
+        <span className="mx-2" aria-hidden="true">·</span>
+        <span>Drag Camera</span>
+        <span className="mx-2" aria-hidden="true">·</span>
+        <span>Esc Pause</span>
+      </div>
+    </div>
+  );
+};

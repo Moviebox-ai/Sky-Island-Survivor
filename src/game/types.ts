@@ -1,0 +1,191 @@
+export type GamePhase = 'title' | 'playing' | 'paused' | 'victory' | 'defeat';
+
+export type GraphicsQuality = 'low' | 'medium' | 'high';
+
+export type TouchControlMode = 'auto' | 'on' | 'off';
+
+export interface GameSettings {
+  masterVolume: number;
+  musicVolume: number;
+  sfxVolume: number;
+  muted: boolean;
+  graphicsQuality: GraphicsQuality;
+  cameraSensitivity: number;
+  touchControls: TouchControlMode;
+}
+
+export interface IslandDef {
+  id: number;
+  name: string;
+  subtitle: string;
+  x: number;
+  yTop: number;
+  z: number;
+  radius: number;
+  depth: number;
+  theme: 'meadow' | 'crags' | 'azure' | 'tempest' | 'sanctum';
+}
+
+export interface BoxPlatformDef {
+  id: string;
+  islandId: number;
+  x: number;
+  yTop: number;
+  z: number;
+  width: number;
+  depth: number;
+  height: number;
+  kind: 'stone' | 'wood' | 'ruin' | 'altar';
+}
+
+export interface MovingPlatformDef {
+  id: string;
+  islandId: number;
+  baseX: number;
+  baseYTop: number;
+  baseZ: number;
+  width: number;
+  depth: number;
+  height: number;
+  ampX: number;
+  ampY: number;
+  ampZ: number;
+  speed: number;
+  phase: number;
+}
+
+export interface CrystalDef {
+  id: number;
+  islandId: number;
+  name: string;
+  x: number;
+  y: number;
+  z: number;
+  colorHex: number;
+}
+
+export interface CheckpointDef {
+  id: number;
+  islandId: number;
+  x: number;
+  y: number;
+  z: number;
+}
+
+export type EnemyArchetype = 'patrol_sentinel' | 'seeker_storm' | 'tempest_orbiter';
+
+export interface EnemySpawnDef {
+  id: string;
+  islandId: number;
+  archetype: EnemyArchetype;
+  homeX: number;
+  homeY: number;
+  homeZ: number;
+  patrolEndX: number;
+  patrolEndZ: number;
+  orbitRadius: number;
+  detectRange: number;
+  speed: number;
+  damage: number;
+}
+
+export interface PortalDef {
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  facingYaw: number;
+}
+
+export type PlayerAnimState = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'land';
+
+export interface PlayerState {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  yaw: number;
+  grounded: boolean;
+  wasGrounded: boolean;
+  coyoteTimer: number;
+  jumpBufferTimer: number;
+  landTimer: number;
+  invulnTimer: number;
+  hp: number;
+  maxHp: number;
+  animState: PlayerAnimState;
+  gaitPhase: number;
+  squashX: number;
+  squashY: number;
+  currentIslandId: number;
+  activeCheckpointId: number;
+  standingMovingPlatformId: string | null;
+}
+
+export type EnemyStatePhase = 'patrol' | 'windup' | 'attack' | 'recover';
+
+export interface EnemyState {
+  def: EnemySpawnDef;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  yaw: number;
+  phase: EnemyStatePhase;
+  phaseTimer: number;
+  patrolDir: 1 | -1;
+  orbitAngle: number;
+  targetX: number;
+  targetY: number;
+  targetZ: number;
+  hitFlashTimer: number;
+  hoverPhase: number;
+}
+
+export interface StormBolt {
+  active: boolean;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  life: number;
+  damage: number;
+}
+
+export interface HudSnapshot {
+  phase: GamePhase;
+  hp: number;
+  maxHp: number;
+  crystalsCollected: boolean[];
+  crystalCount: number;
+  totalCrystals: number;
+  score: number;
+  bestScore: number;
+  islandId: number;
+  islandName: string;
+  totalIslands: number;
+  portalUnlocked: boolean;
+  elapsedSeconds: number;
+  checkpointId: number;
+  damageTaken: number;
+  bannerText: string | null;
+}
+
+export interface RunSummary {
+  outcome: 'victory' | 'defeat';
+  score: number;
+  bestScore: number;
+  crystalsCount: number;
+  totalCrystals: number;
+  islandReached: number;
+  islandName: string;
+  elapsedSeconds: number;
+  damageTaken: number;
+  isNewBest: boolean;
+}
