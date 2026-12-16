@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Sky } from 'three/addons/objects/Sky.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {
   calculateFinalScore,
   checkCheckpointActivation,
@@ -87,6 +90,16 @@ interface CloudInstanceData {
   phase: number;
 }
 
+interface MoteInstanceData {
+  baseX: number;
+  baseY: number;
+  baseZ: number;
+  radius: number;
+  speed: number;
+  phase: number;
+  scale: number;
+}
+
 // Pre-allocated scratch math helpers (zero GC inside render loop)
 const _vec3 = new THREE.Vector3();
 const _vec3B = new THREE.Vector3();
@@ -109,6 +122,8 @@ export class SkyWorldEngine {
 
   private isSoftwareGl: boolean;
   private renderer: THREE.WebGLRenderer;
+  private composer: EffectComposer | null = null;
+  private bloomPass: UnrealBloomPass | null = null;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private sunLight: THREE.DirectionalLight;
@@ -125,6 +140,8 @@ export class SkyWorldEngine {
 
   private cloudMesh!: THREE.InstancedMesh;
   private cloudData: CloudInstanceData[] = [];
+  private moteMesh!: THREE.InstancedMesh;
+  private moteData: MoteInstanceData[] = [];
   private particleMesh!: THREE.InstancedMesh;
   private particlePool: ParticleSlot[] = [];
   private particleCursor = 0;
@@ -195,7 +212,7 @@ export class SkyWorldEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.02;
     this.renderer.shadowMap.enabled = !this.isSoftwareGl && settings.graphicsQuality !== 'low';
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -211,7 +228,8 @@ export class SkyWorldEngine {
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0x9bc8eb, 0.0052);
+    this.scene.background = new THREE.Color(0x5ea9f0);
+    this.scene.fog = new THREE.FogExp2(0x8bc7f7, 0.0022);
 
     this.camera = new THREE.PerspectiveCamera(aspect < 0.8 ? 68 : 58, aspect, 0.25, 420);
 
@@ -221,29 +239,61 @@ export class SkyWorldEngine {
     this.scene.environment = this.envRenderTarget.texture;
     pmrem.dispose();
 
-    // Atmospheric Sky Dome
-    const sky = new Sky();
-    sky.scale.setScalar(4500);
-    const skyUniforms = sky.material.uniforms;
-    skyUniforms['turbidity'].value = 4.2;
-    skyUniforms['rayleigh'].value = 1.35;
-    skyUniforms['mieCoefficient'].value = 0.0045;
-    skyUniforms['mieDirectionalG'].value = 0.82;
-    const sunVec = new THREE.Vector3();
-    sunVec.setFromSphericalCoords(1, THREE.MathUtils.degToRad(62), THREE.MathUtils.degToRad(142));
-    skyUniforms['sunPosition'].value.copy(sunVec);
-    this.scene.add(sky);
+    // Atmospheric Gradient Sky Dome with Sun Halo (calibrated for ACESFilmic exposure 1.02)
+    const sunDir = new THREE.Vector3().setFromSphericalCoords(
+      1,
+      THREE.MathUtils.degToRad(52),
+      THREE.MathUtils.degToRad(26),
+    );
+    const skyGeo = new THREE.SphereGeometry(350, 32, 20);
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        uSunDir: { value: sunDir },
+        uZenith: { value: new THREE.Color(0x1659c2) },
+        uMidSky: { value: new THREE.Color(0x4ba1f2) },
+        uHorizon: { value: new THREE.Color(0xcceaff) },
+        uSunGlow: { value: new THREE.Color(0xfff1c9) },
+      },
+      vertexShader: `
+        varying vec3 vWorldDir;
+        void main() {
+          vWorldDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uSunDir;
+        uniform vec3 uZenith;
+        uniform vec3 uMidSky;
+        uniform vec3 uHorizon;
+        uniform vec3 uSunGlow;
+        varying vec3 vWorldDir;
+        void main() {
+          vec3 dir = normalize(vWorldDir);
+          float h = clamp(dir.y, 0.0, 1.0);
+          vec3 skyCol = mix(uHorizon, uMidSky, pow(h, 0.42));
+          skyCol = mix(skyCol, uZenith, smoothstep(0.18, 0.88, h));
+          float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
+          skyCol += uSunGlow * (pow(sunDot, 12.0) * 0.28 + pow(sunDot, 180.0) * 0.75);
+          gl_FragColor = vec4(skyCol, 1.0);
+        }
+      `,
+    });
+    this.scene.add(new THREE.Mesh(skyGeo, skyMat));
 
     // Warm/Cool Lighting Contrast (<= 1 shadow caster)
-    const hemi = new THREE.HemisphereLight(0xbbe6ff, 0x3b4d3b, 0.92);
+    const hemi = new THREE.HemisphereLight(0xc2e9ff, 0x3b4d3b, 0.98);
     this.scene.add(hemi);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff1d6, 2.25);
+    this.sunLight = new THREE.DirectionalLight(0xffe9c4, 2.45);
     this.sunLight.position.set(45, 72, 35);
     this.sunLight.castShadow = !this.isSoftwareGl && settings.graphicsQuality !== 'low';
     this.sunLight.shadow.mapSize.set(
-      settings.graphicsQuality === 'high' ? 1024 : 512,
-      settings.graphicsQuality === 'high' ? 1024 : 512,
+      settings.graphicsQuality === 'high' ? 2048 : 1024,
+      settings.graphicsQuality === 'high' ? 2048 : 1024,
     );
     const d = 26;
     this.sunLight.shadow.camera.left = -d;
@@ -324,13 +374,25 @@ export class SkyWorldEngine {
     this.playerRig = createPlayerRig(this.textures);
     this.scene.add(this.playerRig.root);
 
-    // Build Drifting Cloud Sea & Pooled Particles / Storm Bolts
+    // Build Drifting Cloud Sea, Sky Motes & Pooled Particles / Storm Bolts
     this.initCloudSea();
+    this.initSkyMotes();
     this.initParticlePool();
     this.initBoltPoolMesh();
 
-    // Pre-warm shaders on GPU
+    // Post-processing bloom on hardware GPU (skipped on software WebGL for steady frame timing)
     if (!this.isSoftwareGl) {
+      this.composer = new EffectComposer(this.renderer);
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(width, height),
+        0.36,
+        0.55,
+        0.84,
+      );
+      this.composer.addPass(this.bloomPass);
+      this.composer.addPass(new OutputPass());
+      this.applyQualitySettings();
       this.renderer.compile(this.scene, this.camera);
     }
 
@@ -339,7 +401,7 @@ export class SkyWorldEngine {
     this.syncVisualsFromState(0.016);
     this.updateParticlesAndClouds(0.016);
     this.updateCamera(0.016);
-    this.renderer.render(this.scene, this.camera);
+    this.renderFrame();
     this.emitHudSnapshot();
     this.callbacks.onReady();
 
@@ -347,39 +409,106 @@ export class SkyWorldEngine {
     this.scheduleNextTick();
   }
 
+  private renderFrame(): void {
+    if (this.composer && !this.isSoftwareGl && this.settings.graphicsQuality !== 'low') {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
+  }
+
   private initCloudSea(): void {
-    const count = 96;
-    const puffGeo = new THREE.IcosahedronGeometry(1, 1);
+    const clusters = 70;
+    const count = clusters * 3;
+    const puffGeo = new THREE.IcosahedronGeometry(1, 2);
     const puffMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       emissive: 0xdbeafe,
-      emissiveIntensity: 0.3,
-      roughness: 0.96,
+      emissiveIntensity: 0.22,
+      roughness: 0.94,
       metalness: 0.0,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.9,
     });
     this.cloudMesh = new THREE.InstancedMesh(puffGeo, puffMat, count);
     this.cloudMesh.frustumCulled = false;
 
-    for (let i = 0; i < count; i++) {
-      const isHorizon = i % 3 === 2;
-      const clusterAngle = (i / count) * Math.PI * 2;
-      const radius = isHorizon ? 72 + (i % 5) * 16 : 16 + (i % 7) * 16;
-      const yBase = isHorizon ? -4 + (i % 4) * 2.5 : -22 + (i % 4) * 3.5;
-      const baseScale = isHorizon ? 6.5 + (i % 4) * 2.2 : 4.2 + (i % 5) * 1.6;
+    for (let c = 0; c < clusters; c++) {
+      const isHorizon = c % 3 === 2;
+      const clusterAngle = (c / clusters) * Math.PI * 2 + (c % 5) * 0.16;
+      const radius = isHorizon ? 72 + (c % 5) * 16 : 18 + (c % 7) * 15;
+      const yBase = isHorizon ? -8 + (c % 4) * 2.2 : -24 + (c % 4) * 3.6;
+      const cx = Math.cos(clusterAngle) * radius + 14;
+      const cz = Math.sin(clusterAngle) * radius - 48;
+      const baseScale = isHorizon ? 6.2 + (c % 4) * 2.0 : 4.2 + (c % 5) * 1.5;
+      const speed = 0.5 + (c % 4) * 0.22;
+      const phase = c * 0.65;
+
+      // Center crown lobe
       this.cloudData.push({
-        x: Math.cos(clusterAngle) * radius + 16,
-        y: yBase,
-        z: Math.sin(clusterAngle) * radius - 48,
-        sx: baseScale * 1.35,
-        sy: baseScale * 0.52,
-        sz: baseScale * 1.15,
-        speed: 0.55 + (i % 4) * 0.25,
-        phase: i * 0.6,
+        x: cx,
+        y: yBase + baseScale * 0.2,
+        z: cz,
+        sx: baseScale * 1.25,
+        sy: baseScale * 0.62,
+        sz: baseScale * 1.1,
+        speed,
+        phase,
+      });
+      // Left shoulder lobe
+      this.cloudData.push({
+        x: cx - baseScale * 0.85,
+        y: yBase - baseScale * 0.08,
+        z: cz + baseScale * 0.18,
+        sx: baseScale * 0.92,
+        sy: baseScale * 0.46,
+        sz: baseScale * 0.88,
+        speed,
+        phase: phase + 0.3,
+      });
+      // Right shoulder lobe
+      this.cloudData.push({
+        x: cx + baseScale * 0.9,
+        y: yBase - baseScale * 0.1,
+        z: cz - baseScale * 0.22,
+        sx: baseScale * 0.96,
+        sy: baseScale * 0.46,
+        sz: baseScale * 0.86,
+        speed,
+        phase: phase + 0.6,
       });
     }
     this.scene.add(this.cloudMesh);
+  }
+
+  private initSkyMotes(): void {
+    const count = 80;
+    const geo = new THREE.OctahedronGeometry(0.11, 0);
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.78,
+    });
+    this.moteMesh = new THREE.InstancedMesh(geo, mat, count);
+    this.moteMesh.frustumCulled = false;
+
+    const color = new THREE.Color();
+    for (let i = 0; i < count; i++) {
+      const t = i / count;
+      this.moteData.push({
+        baseX: -24 + ((i * 37) % 88),
+        baseY: -2 + ((i * 19) % 18),
+        baseZ: -102 + t * 116,
+        radius: 1.1 + (i % 4) * 0.65,
+        speed: 0.55 + (i % 5) * 0.22,
+        phase: i * 0.85,
+        scale: 0.75 + (i % 3) * 0.35,
+      });
+      color.setHex(i % 2 === 0 ? 0xfde68a : 0x7dd3fc);
+      this.moteMesh.setColorAt(i, color);
+    }
+    if (this.moteMesh.instanceColor) this.moteMesh.instanceColor.needsUpdate = true;
+    this.scene.add(this.moteMesh);
   }
 
   private initParticlePool(): void {
@@ -462,6 +591,7 @@ export class SkyWorldEngine {
     if (this.isSoftwareGl) {
       this.renderer.setPixelRatio(1);
       this.renderer.shadowMap.enabled = false;
+      if (this.bloomPass) this.bloomPass.enabled = false;
       return;
     }
     const maxDpr =
@@ -471,10 +601,14 @@ export class SkyWorldEngine {
           ? Math.min(window.devicePixelRatio, 1.5)
           : 1;
     this.renderer.setPixelRatio(maxDpr);
+    this.composer?.setPixelRatio(maxDpr);
     const shadowsOn = this.settings.graphicsQuality !== 'low';
     this.renderer.shadowMap.enabled = shadowsOn;
     if (this.sunLight) {
       this.sunLight.castShadow = shadowsOn;
+    }
+    if (this.bloomPass) {
+      this.bloomPass.enabled = shadowsOn;
     }
   }
 
@@ -638,6 +772,8 @@ export class SkyWorldEngine {
     this.camera.fov = aspect < 0.8 ? 68 : 58;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this.composer?.setSize(w, h);
+    this.bloomPass?.resolution.set(w, h);
   };
 
   private handleContextLost = (e: Event) => {
@@ -725,7 +861,7 @@ export class SkyWorldEngine {
     this.sunLight.target.position.set(focusX, focusY, focusZ);
     this.sunLight.position.set(focusX + 35, focusY + 55, focusZ + 28);
 
-    this.renderer.render(this.scene, this.camera);
+    this.renderFrame();
 
     if (this.phase === 'playing') {
       this.hudEmitAccum += dt;
@@ -1079,11 +1215,11 @@ export class SkyWorldEngine {
   }
 
   private updateParticlesAndClouds(dt: number): void {
-    // Drift clouds gently
+    // Drift clustered cumulus clouds gently
     for (let i = 0; i < this.cloudData.length; i++) {
       const c = this.cloudData[i];
       c.x += c.speed * dt;
-      if (c.x > 130) c.x = -110;
+      if (c.x > 135) c.x -= 250;
       _vec3.set(c.x, c.y + Math.sin(this.worldTime * 0.4 + c.phase) * 0.45, c.z);
       _quat.identity();
       _scaleVec.set(c.sx, c.sy, c.sz);
@@ -1091,6 +1227,24 @@ export class SkyWorldEngine {
       this.cloudMesh.setMatrixAt(i, _mat4);
     }
     this.cloudMesh.instanceMatrix.needsUpdate = true;
+
+    // Gentle floating golden & cyan ambient sky motes
+    for (let i = 0; i < this.moteData.length; i++) {
+      const m = this.moteData[i];
+      const t = this.worldTime * m.speed + m.phase;
+      _vec3.set(
+        m.baseX + Math.cos(t * 0.7) * m.radius,
+        m.baseY + Math.sin(t) * 0.85,
+        m.baseZ + Math.sin(t * 0.6) * m.radius,
+      );
+      _euler.set(t, t * 1.3, 0);
+      _quat.setFromEuler(_euler);
+      const pulseScale = m.scale * (0.75 + 0.35 * Math.sin(t * 1.9));
+      _scaleVec.setScalar(pulseScale);
+      _mat4.compose(_vec3, _quat, _scaleVec);
+      this.moteMesh.setMatrixAt(i, _mat4);
+    }
+    this.moteMesh.instanceMatrix.needsUpdate = true;
 
     // Step particle ring buffer
     let dirty = false;
@@ -1243,6 +1397,8 @@ export class SkyWorldEngine {
 
     this.textures.dispose();
     this.envRenderTarget.dispose();
+    this.bloomPass?.dispose();
+    this.composer?.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);
