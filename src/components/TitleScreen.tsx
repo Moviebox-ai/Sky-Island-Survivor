@@ -1,16 +1,24 @@
 import React, { useEffect } from 'react';
-import { Play, Settings } from 'lucide-react';
+import { Play, RotateCcw, Settings } from 'lucide-react';
+import type { SavedJourney } from '../game/types';
+import { TOTAL_ISLANDS } from '../game/worldData';
 
 interface TitleScreenProps {
   bestScore: number;
+  savedJourney?: SavedJourney | null;
+  unlockedLands?: number;
   onStart: () => void;
+  onContinue?: () => void;
   onOpenSettings: () => void;
   compact?: boolean;
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   bestScore,
+  savedJourney = null,
+  unlockedLands = 1,
   onStart,
+  onContinue,
   onOpenSettings,
   compact = false,
 }) => {
@@ -18,12 +26,16 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'Enter' || e.code === 'Space') {
         e.preventDefault();
-        onStart();
+        if (savedJourney && onContinue) {
+          onContinue();
+        } else {
+          onStart();
+        }
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onStart]);
+  }, [onStart, onContinue, savedJourney]);
 
   return (
     <div
@@ -87,25 +99,58 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             compact ? 'text-xs mb-3.5' : 'text-sm sm:text-base mb-7'
           }`}
         >
-          Soar across eight suspended sanctuaries above the clouds, ride wind updrafts with your
-          Sky Glider, gather eight sky crystals &amp; golden relics, and open the summit portal.
+          Explore ten varied sky lands—from Sakura Blossom Isles &amp; Golden Dune Oases to
+          Frostpeak Glaciers &amp; Emberforge Calderas—with your Sky Glider to unlock the Summit Portal.
         </p>
 
         <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            data-start="true"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onStart();
-            }}
-            className={`inline-flex items-center gap-2 rounded-lg bg-amber-500 hover:bg-amber-400 active:translate-y-px text-slate-950 font-semibold transition-colors shadow-lg cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 ${
-              compact ? 'px-5 py-2.5 text-sm' : 'px-7 py-3.5 text-base'
-            }`}
-          >
-            <Play className="w-4 h-4 fill-current" aria-hidden="true" />
-            <span>Play Adventure</span>
-          </button>
+          {savedJourney && onContinue ? (
+            <>
+              <button
+                type="button"
+                data-start="true"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onContinue();
+                }}
+                className={`inline-flex items-center gap-2 rounded-lg bg-amber-500 hover:bg-amber-400 active:translate-y-px text-slate-950 font-semibold transition-colors shadow-lg cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 ${
+                  compact ? 'px-5 py-2.5 text-sm' : 'px-6 py-3.5 text-base'
+                }`}
+              >
+                <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+                <span>Continue · Sky Land {savedJourney.islandId}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onStart();
+                }}
+                className={`inline-flex items-center gap-2 rounded-lg hud-panel hover:bg-slate-800/90 text-slate-100 font-medium text-sm transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 ${
+                  compact ? 'px-4 py-2.5' : 'px-5 py-3.5'
+                }`}
+              >
+                <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                <span>New Adventure</span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              data-start="true"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onStart();
+              }}
+              className={`inline-flex items-center gap-2 rounded-lg bg-amber-500 hover:bg-amber-400 active:translate-y-px text-slate-950 font-semibold transition-colors shadow-lg cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 ${
+                compact ? 'px-5 py-2.5 text-sm' : 'px-7 py-3.5 text-base'
+              }`}
+            >
+              <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+              <span>Play Adventure</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -122,13 +167,20 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           </button>
         </div>
 
-        {bestScore > 0 && (
-          <div className={`${compact ? 'mt-2.5 text-xs' : 'mt-5 text-sm'} text-sky-100/90 hud-stroke flex items-center gap-2`}>
-            <span>Personal Best</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono-num font-semibold text-amber-300">{bestScore}</span>
-          </div>
-        )}
+        <div className={`${compact ? 'mt-2.5 text-xs' : 'mt-5 text-sm'} text-sky-100/90 hud-stroke flex flex-wrap items-center gap-2`}>
+          <span>Sky Lands Explored</span>
+          <span aria-hidden="true">·</span>
+          <span className="font-mono-num font-semibold text-sky-300">
+            {Math.min(TOTAL_ISLANDS, unlockedLands)}/{TOTAL_ISLANDS}
+          </span>
+          {bestScore > 0 && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>Personal Best</span>
+              <span className="font-mono-num font-semibold text-amber-300">{bestScore}</span>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Bottom Safe-Margin Control Hint Line */}

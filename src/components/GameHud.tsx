@@ -17,10 +17,12 @@ interface GameHudProps {
 const CRYSTAL_COLORS = [
   '#38bdf8',
   '#34d399',
+  '#f472b6',
   '#60a5fa',
   '#fbbf24',
-  '#4ade80',
+  '#22d3ee',
   '#f43f5e',
+  '#facc15',
   '#818cf8',
   '#a78bfa',
 ];
@@ -165,7 +167,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   <svg
                     key={idx}
                     viewBox="0 0 24 24"
-                    className={compact ? 'w-4 h-4' : 'w-5 h-5'}
+                    className={compact ? 'w-3.5 h-3.5' : 'w-4 h-4 sm:w-[18px] sm:h-[18px]'}
                     aria-hidden="true"
                   >
                     <path

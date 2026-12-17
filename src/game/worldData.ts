@@ -11,15 +11,15 @@ import type {
   WindUpdraftDef,
 } from './types';
 
-export const TOTAL_ISLANDS = 8;
-export const TOTAL_CRYSTALS = 8;
-export const TOTAL_RELICS = 6;
+export const TOTAL_ISLANDS = 10;
+export const TOTAL_CRYSTALS = 10;
+export const TOTAL_RELICS = 8;
 
 export const ISLANDS: IslandDef[] = [
   {
     id: 1,
     name: 'Dawn Meadow Haven',
-    subtitle: 'Tranquil emerald plateau above the sunlit clouds',
+    subtitle: 'Emerald plateau gleaming above the sunlit clouds',
     x: 0,
     yTop: 0,
     z: 0,
@@ -30,7 +30,7 @@ export const ISLANDS: IslandDef[] = [
   {
     id: 2,
     name: 'Whispering Crags',
-    subtitle: 'Granite sky-terraces patrolled by ancient sentinels',
+    subtitle: 'Granite sky-terraces & ancient alpine pine monoliths',
     x: 0,
     yTop: 1.5,
     z: -42,
@@ -40,122 +40,156 @@ export const ISLANDS: IslandDef[] = [
   },
   {
     id: 3,
-    name: 'Azure Spire Terrace',
-    subtitle: 'Shattered sky-temple overlooking the eastern drift',
+    name: 'Sakura Blossom Isle',
+    subtitle: 'Cherry-blossom sanctuary swept by petal breezes',
     x: 41.5,
     yTop: 3.2,
     z: -50,
     radius: 11.5,
     depth: 16,
-    theme: 'azure',
+    theme: 'blossom',
   },
   {
     id: 4,
-    name: 'Tempest Ridge',
-    subtitle: 'Storm-charged slate cliff where lightning wakes',
+    name: 'Azure Spire Terrace',
+    subtitle: 'Turquoise crystal ruins perched above the eastern sky',
     x: 41.5,
     yTop: 5.0,
     z: -93.5,
     radius: 12.0,
     depth: 17,
-    theme: 'tempest',
+    theme: 'azure',
   },
   {
     id: 5,
-    name: 'Sunlit Canopy Bastion',
-    subtitle: 'Wind-swept sanctuary overlooking the western abyss',
+    name: 'Golden Dune Oasis',
+    subtitle: 'Sun-baked sandstone plateau & gilded wind obelisks',
     x: -5.5,
     yTop: 7.0,
     z: -93.5,
     radius: 12.5,
     depth: 17,
-    theme: 'meadow',
+    theme: 'desert',
   },
   {
     id: 6,
-    name: 'Obsidian Drift',
-    subtitle: 'Volcanic sky-fortress swept by gale-force updrafts',
+    name: 'Frostpeak Glacier',
+    subtitle: 'Snow-capped sky glacier ringed by shimmering ice spires',
     x: -44.0,
     yTop: 9.2,
     z: -85.0,
     radius: 11.5,
     depth: 18,
-    theme: 'obsidian',
+    theme: 'frost',
   },
   {
     id: 7,
-    name: 'Starfall Citadel',
-    subtitle: 'High-altitude twilight bastion guarding the final ascent',
+    name: 'Emberforge Caldera',
+    subtitle: 'Volcanic basalt fortress aglow with molten vents',
     x: -44.0,
     yTop: 11.5,
     z: -129.0,
     radius: 12.0,
     depth: 18,
-    theme: 'starfall',
+    theme: 'obsidian',
   },
   {
     id: 8,
+    name: 'Tempest Ridge',
+    subtitle: 'Storm-charged slate cliff bristling with lightning rods',
+    x: -2.0,
+    yTop: 13.8,
+    z: -132.0,
+    radius: 12.0,
+    depth: 18,
+    theme: 'tempest',
+  },
+  {
+    id: 9,
+    name: 'Starfall Citadel',
+    subtitle: 'Twilight amethyst bastion beneath astral monoliths',
+    x: 36.0,
+    yTop: 16.2,
+    z: -144.0,
+    radius: 12.0,
+    depth: 19,
+    theme: 'starfall',
+  },
+  {
+    id: 10,
     name: 'Sanctum of the Sky Gate',
-    subtitle: 'Summit citadel housing the Ancient Portal',
-    x: 0,
-    yTop: 14.0,
-    z: -145.0,
+    subtitle: 'Gilded summit marble citadel guarding the Escape Portal',
+    x: 12.0,
+    yTop: 18.8,
+    z: -182.0,
     radius: 14.5,
-    depth: 20,
+    depth: 21,
     theme: 'sanctum',
   },
 ];
 
 export const BOX_PLATFORMS: BoxPlatformDef[] = [
-  // Island 1 dais & bridge to Island 2
+  // Island 1 dais & bridge to Island 2 (Meadow -> Crags)
   { id: 'i1_step', islandId: 1, x: 0, yTop: 0.55, z: -1.0, width: 4.4, depth: 2.2, height: 0.6, kind: 'stone' },
   { id: 'i1_dais', islandId: 1, x: 0, yTop: 1.1, z: -4.2, width: 4.6, depth: 4.6, height: 1.1, kind: 'altar' },
   { id: 'b1_start', islandId: 1, x: 0, yTop: 0.3, z: -15.2, width: 4.0, depth: 4.8, height: 0.9, kind: 'wood' },
   { id: 'b1_mid', islandId: 1, x: 0, yTop: 0.85, z: -22.2, width: 4.4, depth: 4.4, height: 1.6, kind: 'stone' },
   { id: 'b1_end', islandId: 2, x: 0, yTop: 1.35, z: -29.2, width: 4.0, depth: 5.0, height: 1.0, kind: 'wood' },
 
-  // Island 2 terrace & bridge to Island 3
+  // Island 2 terrace & bridge to Island 3 (Crags -> Sakura Blossom Isle)
   { id: 'i2_step', islandId: 2, x: 4.2, yTop: 2.0, z: -42.0, width: 3.0, depth: 3.6, height: 0.6, kind: 'stone' },
   { id: 'i2_dais', islandId: 2, x: 7.2, yTop: 2.55, z: -42.0, width: 4.2, depth: 4.4, height: 1.1, kind: 'altar' },
   { id: 'b2_start', islandId: 2, x: 13.2, yTop: 1.85, z: -45.5, width: 5.2, depth: 3.8, height: 0.9, kind: 'wood' },
   { id: 'b2_mid', islandId: 2, x: 20.0, yTop: 2.45, z: -47.0, width: 4.4, depth: 4.4, height: 1.6, kind: 'stone' },
   { id: 'b2_end', islandId: 3, x: 26.6, yTop: 2.95, z: -48.5, width: 4.2, depth: 4.4, height: 1.6, kind: 'stone' },
 
-  // Island 3 terrace & bridge to Island 4
-  { id: 'i3_step', islandId: 3, x: 43.0, yTop: 3.65, z: -52.5, width: 3.2, depth: 3.2, height: 0.6, kind: 'ruin' },
+  // Island 3 sakura altar & bridge to Island 4 (Sakura Blossom -> Azure Spire)
+  { id: 'i3_step', islandId: 3, x: 43.0, yTop: 3.65, z: -52.5, width: 3.2, depth: 3.2, height: 0.6, kind: 'wood' },
   { id: 'i3_dais', islandId: 3, x: 45.5, yTop: 4.1, z: -55.0, width: 4.2, depth: 4.2, height: 1.0, kind: 'altar' },
   { id: 'b3_start', islandId: 3, x: 41.5, yTop: 3.5, z: -63.0, width: 3.8, depth: 5.0, height: 0.9, kind: 'wood' },
   { id: 'b3_end', islandId: 4, x: 41.5, yTop: 4.7, z: -77.5, width: 4.4, depth: 4.4, height: 1.8, kind: 'stone' },
 
-  // Island 4 storm altar & bridge to Island 5
+  // Island 4 azure shrine & bridge to Island 5 (Azure Spire -> Golden Dune Oasis)
   { id: 'i4_step', islandId: 4, x: 38.0, yTop: 5.6, z: -94.0, width: 3.2, depth: 3.2, height: 0.7, kind: 'ruin' },
   { id: 'i4_dais', islandId: 4, x: 35.5, yTop: 6.2, z: -96.5, width: 4.2, depth: 4.2, height: 1.3, kind: 'altar' },
   { id: 'b4_start', islandId: 4, x: 28.0, yTop: 5.4, z: -93.5, width: 5.0, depth: 3.8, height: 0.9, kind: 'wood' },
   { id: 'b4_end', islandId: 5, x: 13.0, yTop: 6.6, z: -93.5, width: 4.4, depth: 4.4, height: 1.8, kind: 'stone' },
 
-  // Island 5 crystal shrine & bridge west to Island 6
+  // Island 5 desert oasis altar & bridge west to Island 6 (Desert -> Frostpeak Glacier)
   { id: 'i5_cstep', islandId: 5, x: -2.0, yTop: 7.3, z: -89.5, width: 3.2, depth: 2.6, height: 0.5, kind: 'ruin' },
   { id: 'i5_cdais', islandId: 5, x: -2.0, yTop: 7.6, z: -86.5, width: 4.0, depth: 4.0, height: 0.7, kind: 'altar' },
   { id: 'b5_start', islandId: 5, x: -20.5, yTop: 7.5, z: -91.5, width: 4.6, depth: 4.2, height: 1.0, kind: 'wood' },
   { id: 'b5_end', islandId: 6, x: -32.0, yTop: 8.9, z: -86.0, width: 4.4, depth: 4.4, height: 1.4, kind: 'stone' },
 
-  // Island 6 obsidian dais & bridge north to Island 7
+  // Island 6 frost altar & bridge north to Island 7 (Frost -> Emberforge Caldera)
   { id: 'i6_step', islandId: 6, x: -46.0, yTop: 9.8, z: -82.5, width: 3.0, depth: 3.0, height: 0.6, kind: 'ruin' },
   { id: 'i6_dais', islandId: 6, x: -48.0, yTop: 10.3, z: -80.5, width: 4.2, depth: 4.2, height: 1.1, kind: 'altar' },
   { id: 'b6_start', islandId: 6, x: -44.0, yTop: 9.7, z: -99.0, width: 4.2, depth: 4.6, height: 1.0, kind: 'wood' },
   { id: 'b6_mid', islandId: 7, x: -44.0, yTop: 10.8, z: -112.0, width: 4.4, depth: 4.4, height: 1.6, kind: 'ruin' },
 
-  // Island 7 starfall dais & final ascent bridge east to Island 8
+  // Island 7 emberforge altar & bridge east to Island 8 (Emberforge -> Tempest Ridge)
   { id: 'i7_step', islandId: 7, x: -46.5, yTop: 12.1, z: -131.0, width: 3.0, depth: 3.0, height: 0.6, kind: 'ruin' },
   { id: 'i7_dais', islandId: 7, x: -48.5, yTop: 12.7, z: -133.0, width: 4.2, depth: 4.2, height: 1.2, kind: 'altar' },
-  { id: 'b7_start', islandId: 7, x: -29.5, yTop: 12.0, z: -131.5, width: 4.6, depth: 4.2, height: 1.0, kind: 'wood' },
-  { id: 'b7_mid', islandId: 7, x: -22.5, yTop: 12.7, z: -136.0, width: 4.4, depth: 4.4, height: 1.6, kind: 'stone' },
+  { id: 'b7_start', islandId: 7, x: -27.5, yTop: 12.1, z: -130.0, width: 4.6, depth: 4.2, height: 1.0, kind: 'stone' },
+  { id: 'b7_end', islandId: 8, x: -14.5, yTop: 13.4, z: -131.5, width: 4.4, depth: 4.4, height: 1.6, kind: 'ruin' },
 
-  // Island 8 crystal shrine & summit escape portal dais
-  { id: 'i8_cstep', islandId: 8, x: 0.0, yTop: 14.6, z: -148.5, width: 3.2, depth: 2.6, height: 0.6, kind: 'ruin' },
-  { id: 'i8_cdais', islandId: 8, x: 0.0, yTop: 15.1, z: -152.0, width: 4.2, depth: 4.2, height: 1.1, kind: 'altar' },
-  { id: 'i8_pstep', islandId: 8, x: 4.5, yTop: 14.4, z: -145.0, width: 2.8, depth: 6.0, height: 0.6, kind: 'ruin' },
-  { id: 'i8_pdais', islandId: 8, x: 9.0, yTop: 14.8, z: -145.0, width: 7.4, depth: 7.4, height: 1.0, kind: 'altar' },
+  // Island 8 tempest altar & bridge northeast to Island 9 (Tempest -> Starfall Citadel)
+  { id: 'i8_step', islandId: 8, x: -2.0, yTop: 14.3, z: -135.5, width: 3.2, depth: 2.8, height: 0.6, kind: 'ruin' },
+  { id: 'i8_dais', islandId: 8, x: -2.0, yTop: 14.9, z: -138.8, width: 4.2, depth: 4.2, height: 1.2, kind: 'altar' },
+  { id: 'b8_start', islandId: 8, x: 13.0, yTop: 14.4, z: -136.5, width: 4.4, depth: 4.2, height: 1.0, kind: 'wood' },
+  { id: 'b8_end', islandId: 9, x: 24.6, yTop: 15.8, z: -140.2, width: 4.4, depth: 4.4, height: 1.5, kind: 'stone' },
+
+  // Island 9 starfall altar & final ascent bridge northwest to Island 10 (Starfall -> Sanctum)
+  { id: 'i9_step', islandId: 9, x: 38.5, yTop: 16.8, z: -146.0, width: 3.0, depth: 3.0, height: 0.6, kind: 'ruin' },
+  { id: 'i9_dais', islandId: 9, x: 40.5, yTop: 17.4, z: -148.5, width: 4.2, depth: 4.2, height: 1.2, kind: 'altar' },
+  { id: 'b9_start', islandId: 9, x: 27.2, yTop: 16.8, z: -157.5, width: 4.4, depth: 4.4, height: 1.0, kind: 'wood' },
+  { id: 'b9_end', islandId: 10, x: 20.0, yTop: 18.3, z: -168.5, width: 4.6, depth: 4.6, height: 1.5, kind: 'stone' },
+
+  // Island 10 summit crystal shrine & escape portal dais
+  { id: 'i10_cstep', islandId: 10, x: 12.0, yTop: 19.4, z: -185.5, width: 3.2, depth: 2.6, height: 0.6, kind: 'ruin' },
+  { id: 'i10_cdais', islandId: 10, x: 12.0, yTop: 19.9, z: -189.0, width: 4.2, depth: 4.2, height: 1.1, kind: 'altar' },
+  { id: 'i10_pstep', islandId: 10, x: 16.5, yTop: 19.2, z: -182.0, width: 2.8, depth: 6.0, height: 0.6, kind: 'ruin' },
+  { id: 'i10_pdais', islandId: 10, x: 21.0, yTop: 19.6, z: -182.0, width: 7.4, depth: 7.4, height: 1.0, kind: 'altar' },
 ];
 
 export const MOVING_PLATFORMS: MovingPlatformDef[] = [
@@ -221,53 +255,89 @@ export const MOVING_PLATFORMS: MovingPlatformDef[] = [
   },
   {
     id: 'm7_raft',
+    islandId: 7,
+    baseX: -21.0,
+    baseYTop: 12.8,
+    baseZ: -130.8,
+    width: 4.5,
+    depth: 4.5,
+    height: 1.2,
+    ampX: 0,
+    ampY: 0.24,
+    ampZ: 1.8,
+    speed: 0.98,
+    phase: 0.9,
+  },
+  {
+    id: 'm8_raft',
     islandId: 8,
-    baseX: -16.5,
-    baseYTop: 13.4,
-    baseZ: -141.0,
-    width: 4.6,
-    depth: 4.6,
+    baseX: 18.8,
+    baseYTop: 15.2,
+    baseZ: -138.4,
+    width: 4.5,
+    depth: 4.5,
     height: 1.2,
     ampX: 0,
     ampY: 0.25,
-    ampZ: 1.8,
+    ampZ: 1.5,
     speed: 1.0,
-    phase: 0.9,
+    phase: 1.4,
+  },
+  {
+    id: 'm9_raft',
+    islandId: 9,
+    baseX: 23.6,
+    baseYTop: 17.6,
+    baseZ: -162.8,
+    width: 4.6,
+    depth: 4.6,
+    height: 1.2,
+    ampX: 1.6,
+    ampY: 0.24,
+    ampZ: 0,
+    speed: 1.02,
+    phase: 0.2,
   },
 ];
 
 export const CRYSTALS: CrystalDef[] = [
   { id: 1, islandId: 1, name: 'Dawnlight Prism', x: 0, y: 1.1, z: -4.2, colorHex: 0x38bdf8 },
   { id: 2, islandId: 2, name: 'Zephyr Shard', x: 7.2, y: 2.55, z: -42.0, colorHex: 0x34d399 },
-  { id: 3, islandId: 3, name: 'Aether Spire', x: 45.5, y: 4.1, z: -55.0, colorHex: 0x60a5fa },
-  { id: 4, islandId: 4, name: 'Stormheart Core', x: 35.5, y: 6.2, z: -96.5, colorHex: 0xfbbf24 },
-  { id: 5, islandId: 5, name: 'Sunbloom Relic', x: -2.0, y: 7.6, z: -86.5, colorHex: 0x4ade80 },
-  { id: 6, islandId: 6, name: 'Obsidian Gale', x: -48.0, y: 10.3, z: -80.5, colorHex: 0xf43f5e },
-  { id: 7, islandId: 7, name: 'Starfall Shard', x: -48.5, y: 12.7, z: -133.0, colorHex: 0x818cf8 },
-  { id: 8, islandId: 8, name: 'Celestial Crown', x: 0.0, y: 15.1, z: -152.0, colorHex: 0xa78bfa },
+  { id: 3, islandId: 3, name: 'Sakura Heart', x: 45.5, y: 4.1, z: -55.0, colorHex: 0xf472b6 },
+  { id: 4, islandId: 4, name: 'Aether Spire', x: 35.5, y: 6.2, z: -96.5, colorHex: 0x60a5fa },
+  { id: 5, islandId: 5, name: 'Sunstone Oasis', x: -2.0, y: 7.6, z: -86.5, colorHex: 0xfbbf24 },
+  { id: 6, islandId: 6, name: 'Glacier Shard', x: -48.0, y: 10.3, z: -80.5, colorHex: 0x22d3ee },
+  { id: 7, islandId: 7, name: 'Emberforge Core', x: -48.5, y: 12.7, z: -133.0, colorHex: 0xf43f5e },
+  { id: 8, islandId: 8, name: 'Tempest Spark', x: -2.0, y: 14.9, z: -138.8, colorHex: 0xfacc15 },
+  { id: 9, islandId: 9, name: 'Starfall Crown', x: 40.5, y: 17.4, z: -148.5, colorHex: 0x818cf8 },
+  { id: 10, islandId: 10, name: 'Celestial Apex', x: 12.0, y: 19.9, z: -189.0, colorHex: 0xa78bfa },
 ];
 
 export const SKY_RELICS: SkyRelicDef[] = [
   { id: 1, islandId: 1, name: 'Meadow Sun-Seal', x: -8.8, y: 0.0, z: -5.5 },
   { id: 2, islandId: 1, name: 'Bridge Horizon Crest', x: 0.0, y: 0.85, z: -22.2 },
-  { id: 3, islandId: 3, name: 'Aether Overlook Seal', x: 48.0, y: 3.2, z: -44.0 },
-  { id: 4, islandId: 5, name: 'Canopy Wind Crest', x: -11.5, y: 7.0, z: -87.0 },
-  { id: 5, islandId: 6, name: 'Obsidian Rim Relic', x: -51.0, y: 9.2, z: -89.5 },
-  { id: 6, islandId: 7, name: 'Starfall Perch Crest', x: -38.0, y: 11.5, z: -136.5 },
+  { id: 3, islandId: 3, name: 'Sakura Overlook Seal', x: 48.0, y: 3.2, z: -44.0 },
+  { id: 4, islandId: 5, name: 'Oasis Dune Crest', x: -11.5, y: 7.0, z: -87.0 },
+  { id: 5, islandId: 6, name: 'Frostpeak Rim Relic', x: -51.0, y: 9.2, z: -89.5 },
+  { id: 6, islandId: 7, name: 'Caldera Ember Crest', x: -38.0, y: 11.5, z: -136.5 },
+  { id: 7, islandId: 8, name: 'Tempest Coil Seal', x: 5.5, y: 13.8, z: -125.5 },
+  { id: 8, islandId: 9, name: 'Astral Spire Crest', x: 30.0, y: 16.2, z: -148.0 },
 ];
 
 export const WIND_UPDRAFTS: WindUpdraftDef[] = [
   { id: 'up_i2', islandId: 2, x: 8.6, y: 1.5, z: -46.8, radius: 1.9, height: 6.5, boostVy: 18.0 },
   { id: 'up_i5', islandId: 5, x: -14.2, y: 7.0, z: -93.5, radius: 1.9, height: 7.0, boostVy: 18.5 },
   { id: 'up_i7', islandId: 7, x: -34.5, y: 11.5, z: -129.0, radius: 1.9, height: 7.2, boostVy: 19.0 },
-  { id: 'up_i8', islandId: 8, x: -6.2, y: 14.0, z: -139.0, radius: 1.9, height: 7.5, boostVy: 18.5 },
+  { id: 'up_i8', islandId: 8, x: 7.0, y: 13.8, z: -135.5, radius: 1.9, height: 7.2, boostVy: 18.5 },
+  { id: 'up_i10', islandId: 10, x: 5.8, y: 18.8, z: -176.5, radius: 1.9, height: 7.5, boostVy: 19.0 },
 ];
 
 export const HEALING_SHRINES: HealingShrineDef[] = [
   { id: 'heal_i2', islandId: 2, x: -6.4, y: 1.5, z: -38.5, healAmount: 35 },
   { id: 'heal_i4', islandId: 4, x: 47.0, y: 5.0, z: -90.0, healAmount: 35 },
   { id: 'heal_i6', islandId: 6, x: -41.5, y: 9.2, z: -91.2, healAmount: 40 },
-  { id: 'heal_i7', islandId: 7, x: -50.0, y: 11.5, z: -124.0, healAmount: 40 },
+  { id: 'heal_i8', islandId: 8, x: -7.5, y: 13.8, z: -126.5, healAmount: 40 },
+  { id: 'heal_i9', islandId: 9, x: 38.5, y: 16.2, z: -136.5, healAmount: 45 },
 ];
 
 export const CHECKPOINTS: CheckpointDef[] = [
@@ -278,7 +348,9 @@ export const CHECKPOINTS: CheckpointDef[] = [
   { id: 5, islandId: 5, x: 4.5, y: 7.0, z: -93.5 },
   { id: 6, islandId: 6, x: -36.0, y: 9.2, z: -85.0 },
   { id: 7, islandId: 7, x: -44.0, y: 11.5, z: -120.5 },
-  { id: 8, islandId: 8, x: -9.5, y: 14.0, z: -145.0 },
+  { id: 8, islandId: 8, x: -9.5, y: 13.8, z: -132.0 },
+  { id: 9, islandId: 9, x: 29.0, y: 16.2, z: -141.5 },
+  { id: 10, islandId: 10, x: 16.5, y: 18.8, z: -173.5 },
 ];
 
 export const ENEMY_SPAWNS: EnemySpawnDef[] = [
@@ -437,53 +509,95 @@ export const ENEMY_SPAWNS: EnemySpawnDef[] = [
     damage: 24,
   },
   {
-    id: 'e8_patrol',
+    id: 'e8_seeker',
     islandId: 8,
+    archetype: 'seeker_storm',
+    homeX: 1.5,
+    homeY: 15.6,
+    homeZ: -130.0,
+    patrolEndX: 1.5,
+    patrolEndZ: -130.0,
+    orbitRadius: 4.8,
+    detectRange: 12.0,
+    speed: 5.8,
+    damage: 24,
+  },
+  {
+    id: 'e8_orbiter',
+    islandId: 8,
+    archetype: 'tempest_orbiter',
+    homeX: -4.0,
+    homeY: 17.2,
+    homeZ: -134.0,
+    patrolEndX: -4.0,
+    patrolEndZ: -134.0,
+    orbitRadius: 5.4,
+    detectRange: 15.0,
+    speed: 4.3,
+    damage: 24,
+  },
+  {
+    id: 'e9_patrol',
+    islandId: 9,
     archetype: 'patrol_sentinel',
-    homeX: -3.5,
-    homeY: 15.8,
-    homeZ: -149.5,
-    patrolEndX: 3.5,
-    patrolEndZ: -140.5,
+    homeX: 33.5,
+    homeY: 18.0,
+    homeZ: -140.5,
+    patrolEndX: 39.5,
+    patrolEndZ: -147.5,
     orbitRadius: 4.8,
     detectRange: 11.5,
     speed: 5.2,
     damage: 25,
   },
   {
-    id: 'e8_seeker',
-    islandId: 8,
+    id: 'e9_orbiter',
+    islandId: 9,
+    archetype: 'tempest_orbiter',
+    homeX: 36.0,
+    homeY: 19.6,
+    homeZ: -144.0,
+    patrolEndX: 36.0,
+    patrolEndZ: -144.0,
+    orbitRadius: 5.6,
+    detectRange: 15.5,
+    speed: 4.4,
+    damage: 24,
+  },
+  {
+    id: 'e10_seeker',
+    islandId: 10,
     archetype: 'seeker_storm',
-    homeX: 2.0,
-    homeY: 16.0,
-    homeZ: -146.5,
-    patrolEndX: 2.0,
-    patrolEndZ: -146.5,
+    homeX: 14.0,
+    homeY: 20.8,
+    homeZ: -183.5,
+    patrolEndX: 14.0,
+    patrolEndZ: -183.5,
     orbitRadius: 5.2,
-    detectRange: 12.0,
-    speed: 5.8,
+    detectRange: 12.5,
+    speed: 5.9,
     damage: 25,
   },
   {
-    id: 'e8_orbiter',
-    islandId: 8,
+    id: 'e10_orbiter',
+    islandId: 10,
     archetype: 'tempest_orbiter',
-    homeX: 5.5,
-    homeY: 17.8,
-    homeZ: -145.0,
-    patrolEndX: 5.5,
-    patrolEndZ: -145.0,
+    homeX: 17.5,
+    homeY: 22.6,
+    homeZ: -182.0,
+    patrolEndX: 17.5,
+    patrolEndZ: -182.0,
     orbitRadius: 6.4,
     detectRange: 16.0,
-    speed: 4.3,
-    damage: 24,
+    speed: 4.5,
+    damage: 25,
   },
 ];
 
 export const PORTAL_DEF: PortalDef = {
-  x: 9.0,
-  y: 14.8,
-  z: -145.0,
+  x: 21.0,
+  y: 19.6,
+  z: -182.0,
   radius: 2.3,
   facingYaw: -Math.PI * 0.5,
 };
@@ -494,4 +608,3 @@ export const INITIAL_PLAYER_SPAWN = {
   z: 9.0,
   yaw: 0,
 };
-

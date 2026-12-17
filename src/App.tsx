@@ -7,8 +7,14 @@ import { TitleScreen } from './components/TitleScreen';
 import { TouchControls } from './components/TouchControls';
 import { AudioManager } from './engine/audio';
 import { SkyWorldEngine } from './engine/SkyWorldEngine';
-import { loadBestScore, loadSettings, saveSettings } from './game/storage';
-import type { GamePhase, GameSettings, HudSnapshot, RunSummary } from './game/types';
+import {
+  loadBestScore,
+  loadSavedJourney,
+  loadSettings,
+  loadUnlockedLands,
+  saveSettings,
+} from './game/storage';
+import type { GamePhase, GameSettings, HudSnapshot, RunSummary, SavedJourney } from './game/types';
 import { TOTAL_CRYSTALS, TOTAL_ISLANDS, TOTAL_RELICS } from './game/worldData';
 import { playgama } from './sdk/playgama';
 
@@ -79,6 +85,8 @@ export default function App() {
   const [phase, setPhase] = useState<GamePhase>('title');
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [runSummary, setRunSummary] = useState<RunSummary | null>(null);
+  const [savedJourney, setSavedJourney] = useState<SavedJourney | null>(() => loadSavedJourney());
+  const [unlockedLands, setUnlockedLands] = useState<number>(() => loadUnlockedLands());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [customizerOpen, setCustomizerOpen] = useState(false);
   const [isReady, setIsReady] = useState(false);
@@ -144,6 +152,10 @@ export default function App() {
         setIsReady(true);
         void playgama.init();
       },
+      onProgressUpdated: () => {
+        setSavedJourney(loadSavedJourney());
+        setUnlockedLands(loadUnlockedLands());
+      },
     });
     engineRef.current = engine;
     engine.setRotatedLandscape(window.innerHeight > window.innerWidth);
@@ -198,6 +210,27 @@ export default function App() {
     engineRef.current?.startNewGame();
     playgama.notifyGameplayStart();
   }, [isTouchCapable]);
+
+  const handleContinueSaved = useCallback(() => {
+    if (!savedJourney) {
+      handleStart();
+      return;
+    }
+    if (isTouchCapable) {
+      void tryLockLandscapeOrientation();
+    }
+    setRunSummary(null);
+    setSettingsOpen(false);
+    engineRef.current?.startFromSavedJourney(savedJourney);
+    playgama.notifyGameplayStart();
+  }, [isTouchCapable, savedJourney, handleStart]);
+
+  const handleContinueAfterDefeat = useCallback(() => {
+    setRunSummary(null);
+    setSettingsOpen(false);
+    engineRef.current?.continueFromCheckpoint();
+    playgama.notifyGameplayStart();
+  }, []);
 
   const handlePause = useCallback(() => {
     engineRef.current?.pauseGame();
@@ -298,7 +331,10 @@ export default function App() {
       {isReady && phase === 'title' && (
         <TitleScreen
           bestScore={hud.bestScore}
+          savedJourney={savedJourney}
+          unlockedLands={unlockedLands}
           onStart={handleStart}
+          onContinue={handleContinueSaved}
           onOpenSettings={() => setSettingsOpen(true)}
           compact={isCompactLandscape}
         />
@@ -353,6 +389,9 @@ export default function App() {
         <OutcomeModal
           summary={runSummary}
           onPlayAgain={handleStart}
+          onContinueCheckpoint={
+            phase === 'defeat' ? handleContinueAfterDefeat : undefined
+          }
           onTitle={handleTitle}
         />
       )}

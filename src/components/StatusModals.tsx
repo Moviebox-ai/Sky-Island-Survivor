@@ -1,6 +1,7 @@
 import React from 'react';
 import { Home, Move, Play, RotateCcw, Settings } from 'lucide-react';
 import type { HudSnapshot, RunSummary } from '../game/types';
+import { TOTAL_ISLANDS } from '../game/worldData';
 
 function formatClock(seconds: number): string {
   const whole = Math.max(0, Math.floor(seconds));
@@ -137,12 +138,14 @@ export const PauseModal: React.FC<PauseModalProps> = ({
 interface OutcomeModalProps {
   summary: RunSummary;
   onPlayAgain: () => void;
+  onContinueCheckpoint?: () => void;
   onTitle: () => void;
 }
 
 export const OutcomeModal: React.FC<OutcomeModalProps> = ({
   summary,
   onPlayAgain,
+  onContinueCheckpoint,
   onTitle,
 }) => {
   const isVictory = summary.outcome === 'victory';
@@ -169,8 +172,8 @@ export const OutcomeModal: React.FC<OutcomeModalProps> = ({
 
         <p className="text-sm text-slate-300 mb-5">
           {isVictory
-            ? `You harmonized all ${summary.totalCrystals} sky crystals and crossed the ancient summit gate.`
-            : `Reached Level ${summary.islandReached}/8 (${summary.islandName}) with ${summary.crystalsCount} of ${summary.totalCrystals} crystals.`}
+            ? `You harmonized all ${summary.totalCrystals} sky crystals across every sky land and crossed the summit gate.`
+            : `Reached Sky Land ${summary.islandReached}/${TOTAL_ISLANDS} (${summary.islandName}) with ${summary.crystalsCount} of ${summary.totalCrystals} crystals.`}
         </p>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-6 bg-slate-900/80 rounded-lg p-3.5 text-left">
@@ -190,12 +193,12 @@ export const OutcomeModal: React.FC<OutcomeModalProps> = ({
           </div>
           <div>
             <div className="text-[11px] uppercase tracking-wider text-slate-400">
-              {isVictory ? 'Time' : 'Level'}
+              {isVictory ? 'Time' : 'Sky Land'}
             </div>
             <div className="font-mono-num text-lg font-bold text-sky-300">
               {isVictory
                 ? formatClock(summary.elapsedSeconds)
-                : `${summary.islandReached}/8`}
+                : `${summary.islandReached}/${TOTAL_ISLANDS}`}
             </div>
           </div>
         </div>
@@ -206,15 +209,31 @@ export const OutcomeModal: React.FC<OutcomeModalProps> = ({
           </div>
         )}
 
-        <div className="flex flex-col sm:flex-row gap-3">
+        <div className="flex flex-col sm:flex-row gap-2.5">
+          {!isVictory && onContinueCheckpoint && (
+            <button
+              type="button"
+              data-start="true"
+              onClick={onContinueCheckpoint}
+              className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm cursor-pointer"
+            >
+              <Play className="w-4 h-4 fill-current" />
+              <span>Continue · Land {summary.islandReached}</span>
+            </button>
+          )}
+
           <button
             type="button"
-            data-start="true"
+            data-start={isVictory || !onContinueCheckpoint ? 'true' : undefined}
             onClick={onPlayAgain}
-            className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm cursor-pointer"
+            className={`flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-lg font-semibold text-sm cursor-pointer ${
+              isVictory || !onContinueCheckpoint
+                ? 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                : 'bg-slate-800 hover:bg-slate-700 text-slate-100 font-medium'
+            }`}
           >
             <RotateCcw className="w-4 h-4" />
-            <span>{isVictory ? 'Play Again' : 'Try Again'}</span>
+            <span>{isVictory ? 'Play Again' : 'New Run'}</span>
           </button>
 
           <button

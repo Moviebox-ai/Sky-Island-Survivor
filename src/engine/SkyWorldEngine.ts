@@ -40,9 +40,17 @@ import type {
   HudSnapshot,
   PlayerState,
   RunSummary,
+  SavedJourney,
   StormBolt,
 } from '../game/types';
-import { loadBestScore, saveBestScore, saveBestTime } from '../game/storage';
+import {
+  clearSavedJourney,
+  loadBestScore,
+  saveBestScore,
+  saveBestTime,
+  saveSavedJourney,
+  saveUnlockedLand,
+} from '../game/storage';
 import { AudioManager } from './audio';
 import {
   buildIslandGroup,
@@ -72,6 +80,7 @@ export interface EngineCallbacks {
   onPhaseChange: (phase: GamePhase) => void;
   onContextLost: (lost: boolean) => void;
   onReady: () => void;
+  onProgressUpdated?: () => void;
 }
 
 interface ParticleSlot {
@@ -254,7 +263,7 @@ export class SkyWorldEngine {
     this.scene.background = new THREE.Color(0x5ea9f0);
     this.scene.fog = new THREE.FogExp2(0x8bc7f7, 0.0009);
 
-    this.camera = new THREE.PerspectiveCamera(aspect < 0.8 ? 68 : 58, aspect, 0.25, 480);
+    this.camera = new THREE.PerspectiveCamera(aspect < 0.8 ? 68 : 58, aspect, 0.25, 560);
 
     // Studio PBR environment reflection via RoomEnvironment (mandatory on all devices)
     const pmrem = new THREE.PMREMGenerator(this.renderer);
@@ -268,7 +277,7 @@ export class SkyWorldEngine {
       THREE.MathUtils.degToRad(52),
       THREE.MathUtils.degToRad(26),
     );
-    const skyGeo = new THREE.SphereGeometry(400, 32, 20);
+    const skyGeo = new THREE.SphereGeometry(460, 32, 20);
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
@@ -464,17 +473,17 @@ export class SkyWorldEngine {
     this.cloudMesh.frustumCulled = false;
 
     const worldCenterX = -1;
-    const worldCenterZ = -73;
+    const worldCenterZ = -92;
 
     for (let c = 0; c < clusters; c++) {
       const isHorizon = c % 3 === 2;
       const clusterAngle = (c / clusters) * Math.PI * 2 + (c % 5) * 0.16;
       const phase = c * 0.65;
 
-      // Horizon clouds orbit well outside all 8 islands & camera paths (archipelago outer radius ~96m).
+      // Horizon clouds orbit well outside all 10 islands & camera paths (archipelago outer radius ~108m).
       // Under-world clouds drift strictly below y = -11.5 so they never cover any island, bridge, player, or camera.
-      const orbitRadius = isHorizon ? 128 + (c % 5) * 14 : 18 + (c % 7) * 14;
-      const baseScale = isHorizon ? 6.6 + (c % 4) * 1.8 : 4.0 + (c % 5) * 1.3;
+      const orbitRadius = isHorizon ? 144 + (c % 5) * 14 : 18 + (c % 7) * 16;
+      const baseScale = isHorizon ? 6.8 + (c % 4) * 1.8 : 4.0 + (c % 5) * 1.3;
       const yBase = isHorizon ? -6 + (c % 4) * 3.4 : -26 + (c % 4) * 2.8;
       const cx = Math.cos(clusterAngle) * orbitRadius + worldCenterX;
       const cz = Math.sin(clusterAngle) * orbitRadius + worldCenterZ;
@@ -509,7 +518,7 @@ export class SkyWorldEngine {
   }
 
   private initSkyMotes(): void {
-    const count = 110;
+    const count = 130;
     const geo = new THREE.OctahedronGeometry(0.11, 0);
     const mat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
@@ -524,8 +533,8 @@ export class SkyWorldEngine {
       const t = i / count;
       this.moteData.push({
         baseX: -54 + ((i * 37) % 108),
-        baseY: -1 + ((i * 19) % 22),
-        baseZ: -158 + t * 172,
+        baseY: -1 + ((i * 19) % 26),
+        baseZ: -196 + t * 210,
         radius: 1.1 + (i % 4) * 0.65,
         speed: 0.55 + (i % 5) * 0.22,
         phase: i * 0.85,
@@ -656,20 +665,110 @@ export class SkyWorldEngine {
     this.cameraPitch = 0.34;
     this.keysDown.clear();
     this.jumpJustPressed = false;
-    this.showBanner('Island 1 · Dawn Meadow Haven (Hold Jump in Air to Glide!)');
+    this.showBanner('Sky Land 1/10 · Dawn Meadow Haven (Hold Jump in Air to Glide!)');
     this.setPhase('playing');
+    this.snapCameraBehindPlayer();
+    this.emitHudSnapshot();
+  }
+
+  public startFromSavedJourney(journey: SavedJourney, fromUserGesture = true): void {
+    if (fromUserGesture) {
+      this.audio.unlock();
+    }
+    this.audio.setPaused(false);
+    this.player = createInitialPlayerState();
+    this.player.activeCheckpointId = Math.max(1, Math.min(TOTAL_ISLANDS, journey.checkpointId));
+    respawnAtCheckpoint(this.player, CHECKPOINTS);
+    this.player.hp = this.player.maxHp;
+    this.player.invulnTimer = 2.0;
+
+    this.enemies = createEnemyStates(ENEMY_SPAWNS);
+    this.bolts = createStormBoltPool(BOLT_POOL_SIZE);
+    this.crystalsCollected = CRYSTALS.map((_, idx) => Boolean(journey.crystalsCollected[idx]));
+    this.relicsCollected = SKY_RELICS.map((_, idx) => Boolean(journey.relicsCollected[idx]));
+    this.shrineCooldowns = HEALING_SHRINES.map(() => 0);
+    this.portalUnlocked = this.crystalsCollected.every(Boolean);
+    this.windBoostCooldown = 0;
+    this.glideParticleAccum = 0;
+    this.elapsedRunSeconds = journey.elapsedSeconds;
+    this.damageTaken = journey.damageTaken;
+    this.hitstopTimer = 0;
+    this.cameraTrauma = 0;
+    this.cameraYaw = 0;
+    this.cameraPitch = 0.34;
+    this.keysDown.clear();
+    this.jumpJustPressed = false;
+
+    const isl = ISLANDS.find((i) => i.id === this.player.currentIslandId) ?? ISLANDS[0];
+    this.orientCameraTowardIsland(isl);
+    this.showBanner(`Resumed Sky Land ${isl.id}/${TOTAL_ISLANDS} · ${isl.name}`);
+    this.setPhase('playing');
+    this.snapCameraBehindPlayer();
+    this.emitHudSnapshot();
+  }
+
+  public continueFromCheckpoint(): void {
+    this.audio.unlock();
+    this.audio.setPaused(false);
+    respawnAtCheckpoint(this.player, CHECKPOINTS);
+    this.player.hp = this.player.maxHp;
+    this.player.invulnTimer = 2.2;
+    this.damageTaken += 50;
+    this.bolts = createStormBoltPool(BOLT_POOL_SIZE);
+    this.keysDown.clear();
+    this.jumpJustPressed = false;
+
+    const isl = ISLANDS.find((i) => i.id === this.player.currentIslandId) ?? ISLANDS[0];
+    this.orientCameraTowardIsland(isl);
+    this.showBanner(`Continued at Sky Land ${isl.id}/${TOTAL_ISLANDS} · ${isl.name}`);
+    this.setPhase('playing');
+    this.persistProgress();
+    this.snapCameraBehindPlayer();
+    this.emitHudSnapshot();
+  }
+
+  private orientCameraTowardIsland(isl: (typeof ISLANDS)[number]): void {
+    const dx = this.player.x - isl.x;
+    const dz = this.player.z - isl.z;
+    if (Math.hypot(dx, dz) > 2.0) {
+      const yaw = Math.atan2(dx, dz);
+      this.cameraYaw = yaw;
+      this.player.yaw = yaw;
+    } else {
+      this.cameraYaw = 0;
+    }
+  }
+
+  private snapCameraBehindPlayer(): void {
     const dist = this.camera.aspect < 0.8 ? 10.2 : 7.8;
+    const horizDist = Math.cos(this.cameraPitch) * dist;
+    const vertOffset = Math.sin(this.cameraPitch) * dist + 1.8;
     this.visualPlayerY = this.player.y;
     this.currentCamDist = dist;
     this.camera.fov = this.camera.aspect < 0.8 ? 68 : 58;
     this.camera.updateProjectionMatrix();
     this.camera.position.set(
-      this.player.x,
-      this.player.y + 1.45 + Math.sin(this.cameraPitch) * dist + 1.8,
-      this.player.z + Math.cos(this.cameraPitch) * dist,
+      this.player.x + Math.sin(this.cameraYaw) * horizDist,
+      this.player.y + 1.45 + vertOffset,
+      this.player.z + Math.cos(this.cameraYaw) * horizDist,
     );
     this.camera.lookAt(this.player.x, this.player.y + 1.45, this.player.z);
-    this.emitHudSnapshot();
+  }
+
+  private persistProgress(): void {
+    const isl = ISLANDS.find((i) => i.id === this.player.currentIslandId) ?? ISLANDS[0];
+    saveUnlockedLand(isl.id);
+    saveSavedJourney({
+      checkpointId: this.player.activeCheckpointId,
+      islandId: isl.id,
+      islandName: isl.name,
+      crystalsCollected: [...this.crystalsCollected],
+      relicsCollected: [...this.relicsCollected],
+      elapsedSeconds: this.elapsedRunSeconds,
+      damageTaken: this.damageTaken,
+      updatedAt: Date.now(),
+    });
+    this.callbacks.onProgressUpdated?.();
   }
 
   public pauseGame(): void {
@@ -990,7 +1089,10 @@ export class SkyWorldEngine {
 
     if (this.player.currentIslandId !== prevIsland) {
       const isl = ISLANDS.find((i) => i.id === this.player.currentIslandId);
-      if (isl) this.showBanner(`Level ${isl.id} · ${isl.name}`);
+      if (isl) {
+        this.showBanner(`Sky Land ${isl.id}/${TOTAL_ISLANDS} · ${isl.name} — ${isl.subtitle}`);
+        this.persistProgress();
+      }
     }
 
     // Wind trail sparkles when gliding
@@ -1026,7 +1128,8 @@ export class SkyWorldEngine {
       this.audio.playCheckpoint();
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 15);
       this.spawnBurst(cp.x, cp.y + 0.9, cp.z, 14, 0x38bdf8, 4.4, 1.0);
-      this.showBanner(`Checkpoint ${cp.id} Activated (+15 HP)`);
+      this.showBanner(`Checkpoint ${cp.id} Saved (+15 HP)`);
+      this.persistProgress();
       this.emitHudSnapshot();
     }
 
@@ -1042,6 +1145,7 @@ export class SkyWorldEngine {
       }
       const rCount = this.relicsCollected.filter(Boolean).length;
       this.showBanner(`Golden Sky Relic ${rCount}/${TOTAL_RELICS} (+150)`);
+      this.persistProgress();
       this.emitHudSnapshot();
     }
 
@@ -1065,6 +1169,7 @@ export class SkyWorldEngine {
       } else {
         this.showBanner(`Sky Crystal ${count} / ${TOTAL_CRYSTALS} Collected`);
       }
+      this.persistProgress();
       this.emitHudSnapshot();
     }
 
@@ -1144,10 +1249,14 @@ export class SkyWorldEngine {
     this.bestScore = saveBestScore(finalScore);
     if (outcome === 'victory') {
       saveBestTime(this.elapsedRunSeconds);
+      saveUnlockedLand(TOTAL_ISLANDS);
+      clearSavedJourney();
       this.audio.playVictory();
     } else {
+      this.persistProgress();
       this.audio.playDefeat();
     }
+    this.callbacks.onProgressUpdated?.();
     this.keysDown.clear();
     this.setPhase(outcome);
     this.emitHudSnapshot();
@@ -1377,10 +1486,10 @@ export class SkyWorldEngine {
       if (c.isOrbit) {
         c.orbitAngle += c.speed * dt;
         c.x = -1 + Math.cos(c.orbitAngle) * c.orbitRadius + c.lobeOffsetX;
-        c.z = -73 + Math.sin(c.orbitAngle) * c.orbitRadius + c.lobeOffsetZ;
+        c.z = -92 + Math.sin(c.orbitAngle) * c.orbitRadius + c.lobeOffsetZ;
       } else {
         c.x += c.speed * dt;
-        if (c.x > 165) c.x -= 310;
+        if (c.x > 175) c.x -= 330;
       }
       _vec3.set(c.x, c.y + Math.sin(this.worldTime * 0.4 + c.phase) * 0.45, c.z);
       _quat.identity();
@@ -1442,13 +1551,13 @@ export class SkyWorldEngine {
 
   private updateCamera(dt: number): void {
     if (this.phase === 'title') {
-      // Live world flyover showcasing Island 1, bridges, floating crystals, and distant Sanctum
+      // Live world flyover showcasing multiple varied Sky Lands (Meadow, Crags, Sakura, Desert, Frost, Sanctum)
       const t = this.worldTime * 0.14;
-      const camX = Math.sin(t) * 22 + 10;
-      const camY = 12.5 + Math.sin(t * 1.4) * 2.2;
+      const camX = Math.sin(t) * 24 + 8;
+      const camY = 14.5 + Math.sin(t * 1.4) * 2.2;
       const camZ = 18 + Math.cos(t) * 10;
       this.camera.position.set(camX, camY, camZ);
-      this.camera.lookAt(6, 2.2, -32);
+      this.camera.lookAt(4, 4.5, -52);
       return;
     }
 

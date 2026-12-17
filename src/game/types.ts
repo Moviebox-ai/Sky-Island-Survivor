@@ -39,7 +39,17 @@ export interface IslandDef {
   z: number;
   radius: number;
   depth: number;
-  theme: 'meadow' | 'crags' | 'azure' | 'tempest' | 'obsidian' | 'starfall' | 'sanctum';
+  theme:
+    | 'meadow'
+    | 'crags'
+    | 'blossom'
+    | 'azure'
+    | 'desert'
+    | 'frost'
+    | 'obsidian'
+    | 'tempest'
+    | 'starfall'
+    | 'sanctum';
 }
 
 export interface BoxPlatformDef {
@@ -238,4 +248,15 @@ export interface RunSummary {
   elapsedSeconds: number;
   damageTaken: number;
   isNewBest: boolean;
+}
+
+export interface SavedJourney {
+  checkpointId: number;
+  islandId: number;
+  islandName: string;
+  crystalsCollected: boolean[];
+  relicsCollected: boolean[];
+  elapsedSeconds: number;
+  damageTaken: number;
+  updatedAt: number;
 }

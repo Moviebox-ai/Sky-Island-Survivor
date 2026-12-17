@@ -1,8 +1,10 @@
-import type { ControlCustomization, GameSettings } from './types';
+import type { ControlCustomization, GameSettings, SavedJourney } from './types';
 
 const STORAGE_KEY_SETTINGS = 'sky_island_survivor_settings_v1';
 const STORAGE_KEY_BEST_SCORE = 'sky_island_survivor_best_score_v1';
 const STORAGE_KEY_BEST_TIME = 'sky_island_survivor_best_time_v1';
+const STORAGE_KEY_SAVED_JOURNEY = 'sky_island_survivor_journey_v1';
+const STORAGE_KEY_UNLOCKED_LANDS = 'sky_island_survivor_unlocked_lands_v1';
 
 export const DEFAULT_CONTROL_CUSTOMIZATION: ControlCustomization = {
   buttonScale: 1.15,
@@ -111,3 +113,80 @@ export function saveBestTime(seconds: number): number {
   }
   return next;
 }
+
+export function loadSavedJourney(): SavedJourney | null {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY_SAVED_JOURNEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedJourney>;
+    if (
+      typeof parsed.checkpointId !== 'number' ||
+      typeof parsed.islandId !== 'number' ||
+      !Array.isArray(parsed.crystalsCollected)
+    ) {
+      return null;
+    }
+    if (parsed.checkpointId <= 1 && !parsed.crystalsCollected.some(Boolean)) {
+      return null;
+    }
+    return {
+      checkpointId: Math.max(1, Math.floor(parsed.checkpointId)),
+      islandId: Math.max(1, Math.floor(parsed.islandId)),
+      islandName: typeof parsed.islandName === 'string' ? parsed.islandName : `Sky Land ${parsed.islandId}`,
+      crystalsCollected: parsed.crystalsCollected.map(Boolean),
+      relicsCollected: Array.isArray(parsed.relicsCollected)
+        ? parsed.relicsCollected.map(Boolean)
+        : [],
+      elapsedSeconds:
+        typeof parsed.elapsedSeconds === 'number' && Number.isFinite(parsed.elapsedSeconds)
+          ? Math.max(0, parsed.elapsedSeconds)
+          : 0,
+      damageTaken:
+        typeof parsed.damageTaken === 'number' && Number.isFinite(parsed.damageTaken)
+          ? Math.max(0, parsed.damageTaken)
+          : 0,
+      updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : Date.now(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveSavedJourney(journey: SavedJourney): void {
+  try {
+    if (journey.checkpointId <= 1 && !journey.crystalsCollected.some(Boolean)) return;
+    window.localStorage.setItem(STORAGE_KEY_SAVED_JOURNEY, JSON.stringify(journey));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function clearSavedJourney(): void {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY_SAVED_JOURNEY);
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadUnlockedLands(): number {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY_UNLOCKED_LANDS);
+    const val = raw ? Number(raw) : 1;
+    return Number.isFinite(val) && val >= 1 ? Math.floor(val) : 1;
+  } catch {
+    return 1;
+  }
+}
+
+export function saveUnlockedLand(islandId: number): number {
+  const prev = loadUnlockedLands();
+  const next = Math.max(prev, Math.floor(islandId));
+  try {
+    window.localStorage.setItem(STORAGE_KEY_UNLOCKED_LANDS, String(next));
+  } catch {
+    // Ignore
+  }
+  return next;
+}
+

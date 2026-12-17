@@ -31,13 +31,15 @@ import {
   stepEnemiesAndBolts,
 } from './enemyAi';
 
-test('world layout has 8 islands, 8 crystals, 8 checkpoints, 6 relics, 4 updrafts, 4 shrines, and >= 3 enemy archetypes', () => {
-  assert.equal(ISLANDS.length, 8);
-  assert.equal(CRYSTALS.length, 8);
-  assert.equal(CHECKPOINTS.length, 8);
-  assert.equal(SKY_RELICS.length, 6);
-  assert.equal(WIND_UPDRAFTS.length, 4);
-  assert.equal(HEALING_SHRINES.length, 4);
+test('world layout has 10 distinct biome sky lands, 10 crystals, 10 checkpoints, 8 relics, 5 updrafts, 5 shrines, and >= 3 enemy archetypes', () => {
+  assert.equal(ISLANDS.length, 10);
+  assert.equal(CRYSTALS.length, 10);
+  assert.equal(CHECKPOINTS.length, 10);
+  assert.equal(SKY_RELICS.length, 8);
+  assert.equal(WIND_UPDRAFTS.length, 5);
+  assert.equal(HEALING_SHRINES.length, 5);
+  const themes = new Set(ISLANDS.map((i) => i.theme));
+  assert.equal(themes.size, 10, 'Expected 10 distinct Sky Land biome themes');
   const archetypes = new Set(ENEMY_SPAWNS.map((e) => e.archetype));
   assert.ok(archetypes.size >= 3, 'Expected at least 3 distinct enemy archetypes');
 });
@@ -186,38 +188,38 @@ test('player can walk and jump across the Island 1 -> Island 2 bridge gap', () =
   assert.equal(reachedIsland2, true);
 });
 
-test('islands 6, 7, and 8 have valid checkpoints, crystals, and summit portal', () => {
+test('islands 8, 9, and 10 have valid checkpoints, crystals, and summit portal', () => {
   const player = createInitialPlayerState();
   const collected = CRYSTALS.map(() => false);
 
-  // Move to Crystal 8 on Island 8
-  const c8 = CRYSTALS[7];
-  player.x = c8.x;
-  player.y = c8.y;
-  player.z = c8.z;
-  const got8 = checkCrystalCollection(player, CRYSTALS, collected);
-  assert.deepEqual(got8, [8]);
-  assert.equal(collected[7], true);
+  // Move to Crystal 10 on Island 10
+  const c10 = CRYSTALS[9];
+  player.x = c10.x;
+  player.y = c10.y;
+  player.z = c10.z;
+  const got10 = checkCrystalCollection(player, CRYSTALS, collected);
+  assert.deepEqual(got10, [10]);
+  assert.equal(collected[9], true);
 
-  // Portal cannot be entered before all 8 crystals are collected
+  // Portal cannot be entered before all 10 crystals are collected
   player.x = PORTAL_DEF.x;
   player.y = PORTAL_DEF.y;
   player.z = PORTAL_DEF.z;
   assert.equal(checkPortalEntry(player, PORTAL_DEF, false), false);
   assert.equal(checkPortalEntry(player, PORTAL_DEF, true), true);
 
-  // Checkpoint 7 activation & respawn on Starfall Citadel
-  player.x = CHECKPOINTS[6].x;
-  player.y = CHECKPOINTS[6].y;
-  player.z = CHECKPOINTS[6].z;
+  // Checkpoint 9 activation & respawn on Starfall Citadel
+  player.x = CHECKPOINTS[8].x;
+  player.y = CHECKPOINTS[8].y;
+  player.z = CHECKPOINTS[8].z;
   const activated = checkCheckpointActivation(player, CHECKPOINTS);
-  assert.equal(activated?.id, 7);
-  assert.equal(player.activeCheckpointId, 7);
+  assert.equal(activated?.id, 9);
+  assert.equal(player.activeCheckpointId, 9);
 
   player.y = -25;
   respawnAtCheckpoint(player);
-  assert.equal(player.currentIslandId, 7);
-  assert.equal(Math.round(player.x), Math.round(CHECKPOINTS[6].x));
+  assert.equal(player.currentIslandId, 9);
+  assert.equal(Math.round(player.x), Math.round(CHECKPOINTS[8].x));
 });
 
 test('all 3 enemy archetypes telegraph and execute distinct behaviors', () => {
@@ -245,8 +247,8 @@ test('all 3 enemy archetypes telegraph and execute distinct behaviors', () => {
 
 test('scoring rewards crystal collection, survival HP, and fast victory', () => {
   const startScore = calculateFinalScore(0, 100, 0, 0, false, 1);
-  const fastWin = calculateFinalScore(8, 100, 90, 0, true, 8);
-  const slowWin = calculateFinalScore(8, 50, 220, 50, true, 8);
+  const fastWin = calculateFinalScore(10, 100, 110, 0, true, 10);
+  const slowWin = calculateFinalScore(10, 50, 240, 50, true, 10);
   const defeat = calculateFinalScore(2, 0, 60, 100, false, 1);
 
   assert.equal(startScore, 0);
@@ -255,8 +257,29 @@ test('scoring rewards crystal collection, survival HP, and fast victory', () => 
   assert.equal(defeat, 500);
 });
 
-test('box platforms remain valid and non-zero', () => {
+test('box platforms remain valid and consecutive island bridges/rafts are within jump reach', () => {
   for (const box of BOX_PLATFORMS) {
     assert.ok(box.width > 0 && box.depth > 0 && box.height > 0);
+  }
+  const byId = new Map(BOX_PLATFORMS.map((b) => [b.id, b]));
+  const raftById = new Map(MOVING_PLATFORMS.map((m) => [m.id, m]));
+  const checks: Array<[string, string]> = [
+    ['b7_start', 'm7_raft'],
+    ['m7_raft', 'b7_end'],
+    ['b8_start', 'm8_raft'],
+    ['m8_raft', 'b8_end'],
+    ['b9_start', 'm9_raft'],
+    ['m9_raft', 'b9_end'],
+  ];
+  for (const [aId, bId] of checks) {
+    const a = byId.get(aId) ?? raftById.get(aId);
+    const b = byId.get(bId) ?? raftById.get(bId);
+    assert.ok(a && b, `Missing platform ${aId} or ${bId}`);
+    const ax = 'x' in a ? a.x : a.baseX;
+    const az = 'z' in a ? a.z : a.baseZ;
+    const bx = 'x' in b ? b.x : b.baseX;
+    const bz = 'z' in b ? b.z : b.baseZ;
+    const centerDist = Math.hypot(ax - bx, az - bz);
+    assert.ok(centerDist < 9.5, `Bridge/raft gap ${aId} -> ${bId} too wide: ${centerDist.toFixed(2)}`);
   }
 });

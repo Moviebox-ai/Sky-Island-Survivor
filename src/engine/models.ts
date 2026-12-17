@@ -10,6 +10,7 @@ import type {
   SkyRelicDef,
   WindUpdraftDef,
 } from '../game/types';
+import { CHECKPOINTS, CRYSTALS, PORTAL_DEF } from '../game/worldData';
 import type { ProceduralTextureSet } from './textures';
 
 export interface PlayerRig {
@@ -230,29 +231,111 @@ export function buildIslandGroup(
 
   const themePalette: Record<
     IslandDef['theme'],
-    { grass: number; rock: number; foliage: number; lantern: number }
+    {
+      topColor: number;
+      rockColor: number;
+      foliageColor: number;
+      accentColor: number;
+      lanternColor: number;
+      surface: 'grass' | 'sand' | 'snow' | 'basalt';
+    }
   > = {
-    meadow: { grass: 0x6cb854, rock: 0x6f7b8b, foliage: 0x3b9644, lantern: 0x38bdf8 },
-    crags: { grass: 0x61a65b, rock: 0x657182, foliage: 0x2f8652, lantern: 0x34d399 },
-    azure: { grass: 0x52a37f, rock: 0x5b6b84, foliage: 0x2a8072, lantern: 0x60a5fa },
-    tempest: { grass: 0x4f8372, rock: 0x4c576b, foliage: 0x29645e, lantern: 0xfbbf24 },
-    obsidian: { grass: 0x4a696c, rock: 0x383d52, foliage: 0x2b5d5e, lantern: 0xf43f5e },
-    starfall: { grass: 0x58869a, rock: 0x4c5a7a, foliage: 0x336c82, lantern: 0x818cf8 },
-    sanctum: { grass: 0x66aa84, rock: 0x647084, foliage: 0x3a8f72, lantern: 0xa78bfa },
+    meadow: {
+      topColor: 0x6cb854,
+      rockColor: 0x6f7b8b,
+      foliageColor: 0x3b9644,
+      accentColor: 0xfde047,
+      lanternColor: 0x38bdf8,
+      surface: 'grass',
+    },
+    crags: {
+      topColor: 0x569658,
+      rockColor: 0x5f6b7d,
+      foliageColor: 0x226844,
+      accentColor: 0x34d399,
+      lanternColor: 0x34d399,
+      surface: 'grass',
+    },
+    blossom: {
+      topColor: 0x73bf6b,
+      rockColor: 0x7a707c,
+      foliageColor: 0xf472b6,
+      accentColor: 0xfda4af,
+      lanternColor: 0xfb7185,
+      surface: 'grass',
+    },
+    azure: {
+      topColor: 0x45a38d,
+      rockColor: 0x526483,
+      foliageColor: 0x25928e,
+      accentColor: 0x38bdf8,
+      lanternColor: 0x60a5fa,
+      surface: 'grass',
+    },
+    desert: {
+      topColor: 0xe6be72,
+      rockColor: 0xb97848,
+      foliageColor: 0x4d9e3d,
+      accentColor: 0xf59e0b,
+      lanternColor: 0xfbbf24,
+      surface: 'sand',
+    },
+    frost: {
+      topColor: 0xeef6ff,
+      rockColor: 0x4f7ba8,
+      foliageColor: 0x7ad7eb,
+      accentColor: 0x38bdf8,
+      lanternColor: 0x22d3ee,
+      surface: 'snow',
+    },
+    obsidian: {
+      topColor: 0x3b3f4f,
+      rockColor: 0x262133,
+      foliageColor: 0xff5a1f,
+      accentColor: 0xff6b2c,
+      lanternColor: 0xf43f5e,
+      surface: 'basalt',
+    },
+    tempest: {
+      topColor: 0x4a756f,
+      rockColor: 0x434d62,
+      foliageColor: 0x29595c,
+      accentColor: 0xfacc15,
+      lanternColor: 0xfacc15,
+      surface: 'grass',
+    },
+    starfall: {
+      topColor: 0x586ea6,
+      rockColor: 0x3d466e,
+      foliageColor: 0x8b5cf6,
+      accentColor: 0xa78bfa,
+      lanternColor: 0x818cf8,
+      surface: 'grass',
+    },
+    sanctum: {
+      topColor: 0x7cc49b,
+      rockColor: 0x8e9bae,
+      foliageColor: 0x4ea87a,
+      accentColor: 0xfde68a,
+      lanternColor: 0xa78bfa,
+      surface: 'grass',
+    },
   };
   const pal = themePalette[island.theme];
 
-  // Top walkable grass cylinder plateau
+  // Top walkable biome plateau
   const topCapHeight = 1.1;
   const topGeo = new THREE.CylinderGeometry(island.radius, island.radius * 0.985, topCapHeight, 36, 1);
+  const useBasaltTex = pal.surface === 'basalt';
+  const useGrassTex = pal.surface === 'grass';
   const topMat = new THREE.MeshStandardMaterial({
-    color: pal.grass,
-    map: textures.grassMap,
-    bumpMap: textures.grassBump,
-    bumpScale: 0.12,
-    roughnessMap: textures.grassRough,
-    roughness: 0.88,
-    metalness: 0.03,
+    color: pal.topColor,
+    map: useGrassTex ? textures.grassMap : useBasaltTex ? textures.stoneMap : null,
+    bumpMap: useBasaltTex ? textures.stoneBump : textures.grassBump,
+    bumpScale: pal.surface === 'snow' ? 0.07 : pal.surface === 'sand' ? 0.14 : 0.13,
+    roughnessMap: useGrassTex ? textures.grassRough : useBasaltTex ? textures.stoneRough : null,
+    roughness: pal.surface === 'snow' ? 0.92 : pal.surface === 'sand' ? 0.94 : 0.86,
+    metalness: pal.surface === 'basalt' ? 0.12 : 0.03,
   });
   const topMesh = new THREE.Mesh(topGeo, topMat);
   topMesh.position.set(island.x, island.yTop - topCapHeight * 0.5, island.z);
@@ -261,11 +344,11 @@ export function buildIslandGroup(
   topMesh.userData.camCollider = true;
   group.add(topMesh);
 
-  // Mossy overhanging turf rim collar seated cleanly below top surface (zero z-fighting)
+  // Biome overhanging collar seated cleanly below top surface (zero z-fighting)
   const overhangMat = new THREE.MeshStandardMaterial({
-    color: pal.grass,
-    map: textures.grassMap,
-    bumpMap: textures.grassBump,
+    color: pal.surface === 'snow' ? 0xdbeafe : pal.topColor,
+    map: useGrassTex ? textures.grassMap : useBasaltTex ? textures.stoneMap : null,
+    bumpMap: useBasaltTex ? textures.stoneBump : textures.grassBump,
     bumpScale: 0.1,
     roughness: 0.9,
     metalness: 0.02,
@@ -279,16 +362,16 @@ export function buildIslandGroup(
   overhangRing.receiveShadow = !isSoftwareGl;
   group.add(overhangRing);
 
-  // Stone cliff collar just under grass lip
+  // Stone cliff collar just under rim
   const rimGeo = new THREE.CylinderGeometry(island.radius * 0.98, island.radius * 0.87, 2.4, 28, 1);
   const rockMat = new THREE.MeshStandardMaterial({
-    color: pal.rock,
+    color: pal.rockColor,
     map: textures.stoneMap,
     bumpMap: textures.stoneBump,
     bumpScale: 0.18,
     roughnessMap: textures.stoneRough,
-    roughness: 0.86,
-    metalness: 0.08,
+    roughness: island.theme === 'frost' ? 0.45 : 0.86,
+    metalness: island.theme === 'obsidian' ? 0.18 : 0.08,
     flatShading: true,
   });
   const rimMesh = new THREE.Mesh(rimGeo, rockMat);
@@ -333,40 +416,69 @@ export function buildIslandGroup(
     group.add(spur);
   }
 
-  // Instanced 3D grass tufts clustered naturally across the meadow & perimeter
-  const grassBladeGeo = new THREE.ConeGeometry(0.055, 0.36, 3);
-  grassBladeGeo.translate(0, 0.18, 0);
-  const grassTuftMat = new THREE.MeshStandardMaterial({
+  // Biome-adaptive surface scatter: grass tufts / sakura petals / frost shards / desert scrub / ember shards
+  const scatterGeo =
+    island.theme === 'blossom'
+      ? new THREE.CircleGeometry(0.16, 5)
+      : island.theme === 'frost' || island.theme === 'obsidian'
+        ? new THREE.OctahedronGeometry(0.09, 0)
+        : new THREE.ConeGeometry(0.055, 0.36, 3);
+  if (island.theme === 'blossom') {
+    scatterGeo.rotateX(-Math.PI / 2);
+  } else {
+    scatterGeo.translate(0, 0.18, 0);
+  }
+
+  const scatterMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.92,
-    metalness: 0.0,
+    emissive: island.theme === 'obsidian' ? 0x7c2d12 : island.theme === 'frost' ? 0x0e7490 : 0x000000,
+    emissiveIntensity: island.theme === 'obsidian' ? 0.85 : island.theme === 'frost' ? 0.3 : 0,
+    roughness: island.theme === 'frost' || island.theme === 'obsidian' ? 0.35 : 0.9,
+    metalness: 0.05,
   });
+
   const clusterCount = 36;
   const bladesPerCluster = 3;
   const tuftCount = clusterCount * bladesPerCluster;
-  const tuftInst = new THREE.InstancedMesh(grassBladeGeo, grassTuftMat, tuftCount);
+  const tuftInst = new THREE.InstancedMesh(scatterGeo, scatterMat, tuftCount);
   const dummy = new THREE.Object3D();
   const tint = new THREE.Color();
   for (let c = 0; c < clusterCount; c++) {
-    const a = ((c * 2.39996) + island.id) % (Math.PI * 2);
+    const a = (c * 2.39996 + island.id) % (Math.PI * 2);
     const r = (0.28 + 0.64 * Math.sqrt((c + 1) / clusterCount)) * island.radius;
     const cx = island.x + Math.cos(a) * r;
     const cz = island.z + Math.sin(a) * r;
     for (let b = 0; b < bladesPerCluster; b++) {
       const idx = c * bladesPerCluster + b;
       const ba = a + (b / bladesPerCluster) * Math.PI * 2;
-      const ox = Math.cos(ba) * 0.11;
-      const oz = Math.sin(ba) * 0.11;
-      dummy.position.set(cx + ox, island.yTop - 0.02, cz + oz);
-      dummy.rotation.set(Math.sin(ba) * 0.24, ba, -Math.cos(ba) * 0.24);
+      const ox = Math.cos(ba) * 0.16;
+      const oz = Math.sin(ba) * 0.16;
+      if (island.theme === 'blossom') {
+        dummy.position.set(cx + ox * 1.8, island.yTop + 0.025, cz + oz * 1.8);
+        dummy.rotation.set(0, ba, 0);
+      } else {
+        dummy.position.set(cx + ox, island.yTop - 0.02, cz + oz);
+        dummy.rotation.set(Math.sin(ba) * 0.24, ba, -Math.cos(ba) * 0.24);
+      }
       const s = 0.78 + ((c + b) % 4) * 0.14;
-      dummy.scale.set(s, s * (0.85 + (b % 2) * 0.22), s);
+      dummy.scale.set(s, s * (0.85 + (b % 2) * 0.24), s);
       dummy.updateMatrix();
       tuftInst.setMatrixAt(idx, dummy.matrix);
-      tint
-        .setHex(pal.grass)
-        .multiplyScalar(0.58)
-        .offsetHSL(((c + b) % 5 - 2) * 0.015, 0.04, ((b % 3) - 1) * 0.03);
+
+      if (island.theme === 'blossom') {
+        tint.setHex(b % 2 === 0 ? 0xf9a8d4 : 0xfda4af);
+      } else if (island.theme === 'desert') {
+        tint.setHex(b % 2 === 0 ? 0xc2934b : 0x7a9942);
+      } else if (island.theme === 'frost') {
+        tint.setHex(b % 2 === 0 ? 0xbae6fd : 0x67e8f9);
+      } else if (island.theme === 'obsidian') {
+        tint.setHex(b % 2 === 0 ? 0xf97316 : 0xf43f5e);
+      } else {
+        tint
+          .setHex(pal.topColor)
+          .multiplyScalar(0.62)
+          .offsetHSL(((c + b) % 5 - 2) * 0.015, 0.04, ((b % 3) - 1) * 0.03);
+      }
       tuftInst.setColorAt(idx, tint);
     }
   }
@@ -375,9 +487,9 @@ export function buildIslandGroup(
   tuftInst.computeBoundingSphere();
   group.add(tuftInst);
 
-  // Stylized multi-part trees placed along the outer rim (keeping center paths clear)
+  // Shared biome materials for flora & perimeter structures
   const trunkMat = new THREE.MeshStandardMaterial({
-    color: 0x734b2e,
+    color: island.theme === 'blossom' ? 0x4b3339 : island.theme === 'desert' ? 0x8a5b35 : 0x734b2e,
     map: textures.barkMap,
     bumpMap: textures.barkBump,
     bumpScale: 0.14,
@@ -385,107 +497,327 @@ export function buildIslandGroup(
     metalness: 0.02,
   });
 
+  const pillarMat = new THREE.MeshStandardMaterial({
+    color: island.theme === 'sanctum' ? 0xe2e8f0 : island.theme === 'desert' ? 0xd4a36a : 0x475569,
+    map: island.theme === 'sanctum' ? null : textures.stoneMap,
+    bumpMap: textures.stoneBump,
+    bumpScale: 0.1,
+    roughness: island.theme === 'sanctum' ? 0.35 : 0.65,
+    metalness: island.theme === 'sanctum' ? 0.18 : 0.2,
+  });
+
+  const lanternGlowMat = new THREE.MeshStandardMaterial({
+    color: pal.lanternColor,
+    emissive: pal.lanternColor,
+    emissiveIntensity: 1.9,
+    roughness: 0.2,
+    metalness: 0.1,
+  });
+
+  const isClearOfPathAndSpawn = (px: number, pz: number, minDist = 4.2): boolean => {
+    if (Math.abs(px - island.x) < 3.4 || Math.abs(pz - island.z) < 3.4) return false;
+    for (const cp of CHECKPOINTS) {
+      if (cp.islandId === island.id && Math.hypot(px - cp.x, pz - cp.z) < minDist) return false;
+    }
+    for (const cr of CRYSTALS) {
+      if (cr.islandId === island.id && Math.hypot(px - cr.x, pz - cr.z) < minDist) return false;
+    }
+    if (island.id === 10 && Math.hypot(px - PORTAL_DEF.x, pz - PORTAL_DEF.z) < minDist + 1.2) {
+      return false;
+    }
+    return true;
+  };
+
+  // Biome-specific Flora & Signature Rim Structures (keeping center bridge paths & checkpoints completely clear)
   const treeAngles = [0.55, 1.25, 2.25, 2.75, 3.85, 4.9, 5.65];
   treeAngles.forEach((ang, idx) => {
     const tx = island.x + Math.cos(ang) * (island.radius * 0.77);
     const tz = island.z + Math.sin(ang) * (island.radius * 0.77);
-    if (Math.abs(tx - island.x) < 3.4 || Math.abs(tz - island.z) < 3.4) return;
+    if (!isClearOfPathAndSpawn(tx, tz, 4.4)) return;
 
-    const tree = new THREE.Group();
+    const feature = new THREE.Group();
     const scale = 0.88 + ((idx + island.id) % 3) * 0.16;
-    tree.position.set(tx, island.yTop, tz);
-    tree.scale.setScalar(scale);
+    feature.position.set(tx, island.yTop, tz);
+    feature.scale.setScalar(scale);
 
-    const canopyColor = new THREE.Color(pal.foliage).offsetHSL(
+    const canopyColor = new THREE.Color(pal.foliageColor).offsetHSL(
       ((idx % 3) - 1) * 0.02,
       0.04,
       ((idx % 2) - 0.5) * 0.05,
     );
     const canopyMat = new THREE.MeshStandardMaterial({
       color: canopyColor,
-      roughness: 0.74,
+      roughness: 0.72,
       metalness: 0.04,
     });
 
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.35, 2.5, 9), trunkMat);
-    trunk.position.y = 1.25;
-    trunk.castShadow = !isSoftwareGl;
-    tree.add(trunk);
+    if (island.theme === 'crags' || island.theme === 'frost' || island.theme === 'tempest') {
+      // Multi-tiered Alpine / Frost / Storm Pine Tree
+      const pineTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.3, 2.2, 8), trunkMat);
+      pineTrunk.position.y = 1.1;
+      pineTrunk.castShadow = !isSoftwareGl;
+      feature.add(pineTrunk);
 
-    const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 1.1, 6), trunkMat);
-    branch.position.set(0.34, 2.05, 0.1);
-    branch.rotation.z = -0.65;
-    tree.add(branch);
+      const tierMat =
+        island.theme === 'frost'
+          ? new THREE.MeshStandardMaterial({ color: idx % 2 === 0 ? 0x2c6f82 : 0x3b8ea5, roughness: 0.68 })
+          : canopyMat;
+      const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.9 });
 
-    const rootCollar = new THREE.Mesh(new THREE.ConeGeometry(0.58, 0.6, 7), trunkMat);
-    rootCollar.position.y = 0.25;
-    tree.add(rootCollar);
+      [
+        { y: 2.0, r: 1.45, h: 1.75 },
+        { y: 3.1, r: 1.12, h: 1.55 },
+        { y: 4.1, r: 0.78, h: 1.35 },
+      ].forEach((tier) => {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(tier.r, tier.h, 8), tierMat);
+        cone.position.y = tier.y;
+        cone.castShadow = !isSoftwareGl;
+        feature.add(cone);
 
-    const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.3, 1), canopyMat);
-    crown1.position.set(0, 2.85, 0);
-    crown1.castShadow = !isSoftwareGl;
-    tree.add(crown1);
+        if (island.theme === 'frost') {
+          const cap = new THREE.Mesh(new THREE.ConeGeometry(tier.r * 0.72, tier.h * 0.48, 8), snowCapMat);
+          cap.position.y = tier.y + tier.h * 0.28;
+          feature.add(cap);
+        }
+      });
 
-    const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.94, 1), canopyMat);
-    crown2.position.set(0.52, 3.45, -0.25);
-    crown2.castShadow = !isSoftwareGl;
-    tree.add(crown2);
+      if (island.theme === 'tempest') {
+        // Brass lightning conductor rod rising past treetop
+        const rod = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.05, 0.08, 1.3, 6),
+          new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.85, roughness: 0.25 }),
+        );
+        rod.position.y = 4.95;
+        feature.add(rod);
+        const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), lanternGlowMat);
+        spark.position.y = 5.68;
+        feature.add(spark);
+      }
+    } else if (island.theme === 'desert') {
+      // Curved Desert Oasis Palm Tree with arched, tapered olive-green fronds
+      for (let seg = 0; seg < 4; seg++) {
+        const trunkSeg = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.18 - seg * 0.025, 0.23 - seg * 0.025, 0.9, 8),
+          trunkMat,
+        );
+        trunkSeg.position.set(seg * 0.14, 0.42 + seg * 0.82, seg * 0.06);
+        trunkSeg.rotation.z = -0.14;
+        trunkSeg.castShadow = !isSoftwareGl;
+        feature.add(trunkSeg);
+      }
+      const crownX = 0.45;
+      const crownY = 3.45;
+      const crownZ = 0.2;
+      const palmMat = new THREE.MeshStandardMaterial({
+        color: 0x2f7d32,
+        roughness: 0.76,
+        metalness: 0.04,
+      });
+      const coconut = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.22, 0),
+        new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.85 }),
+      );
+      coconut.position.set(crownX, crownY - 0.16, crownZ);
+      feature.add(coconut);
 
-    const crown3 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8, 1), canopyMat);
-    crown3.position.set(-0.44, 3.35, 0.35);
-    tree.add(crown3);
+      for (let f = 0; f < 6; f++) {
+        const fa = (f / 6) * Math.PI * 2 + idx * 0.3;
+        const frondGroup = new THREE.Group();
+        frondGroup.position.set(crownX, crownY, crownZ);
+        frondGroup.rotation.y = fa;
 
-    const crown4 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62, 0), canopyMat);
-    crown4.position.set(0.05, 3.95, 0.12);
-    tree.add(crown4);
+        const inner = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.95, 4), palmMat);
+        inner.scale.set(1.0, 1.0, 0.25);
+        inner.rotation.x = Math.PI * 0.38;
+        inner.position.set(0, 0.14, 0.42);
+        inner.castShadow = !isSoftwareGl;
+        frondGroup.add(inner);
 
-    group.add(tree);
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.95, 4), palmMat);
+        tip.scale.set(0.95, 1.0, 0.22);
+        tip.rotation.x = Math.PI * 0.64;
+        tip.position.set(0, -0.02, 1.08);
+        frondGroup.add(tip);
+
+        feature.add(frondGroup);
+      }
+    } else if (island.theme === 'obsidian') {
+      // Volcanic Basalt Spire + Molten Ember Core (no green foliage!)
+      const magmaMat = new THREE.MeshStandardMaterial({
+        color: 0xff6b2c,
+        emissive: 0xff4500,
+        emissiveIntensity: 2.1,
+        roughness: 0.3,
+      });
+      const basePool = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.15, 0.16, 8), magmaMat);
+      basePool.position.y = 0.08;
+      feature.add(basePool);
+
+      const spike1 = new THREE.Mesh(new THREE.ConeGeometry(0.55, 3.3, 6), rockMat);
+      spike1.position.set(-0.2, 1.65, 0);
+      spike1.rotation.z = 0.12;
+      spike1.castShadow = !isSoftwareGl;
+      feature.add(spike1);
+
+      const spike2 = new THREE.Mesh(new THREE.ConeGeometry(0.38, 2.3, 5), rockMat);
+      spike2.position.set(0.42, 1.15, 0.2);
+      spike2.rotation.z = -0.22;
+      feature.add(spike2);
+
+      const emberGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), magmaMat);
+      emberGem.position.set(0.08, 3.55, 0.06);
+      feature.add(emberGem);
+    } else if (island.theme === 'azure' || island.theme === 'starfall') {
+      // Towering Crystal Spire Cluster Tree
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.72, 0.7, 7), pillarMat);
+      plinth.position.y = 0.35;
+      feature.add(plinth);
+
+      const crystalMat = new THREE.MeshStandardMaterial({
+        color: pal.accentColor,
+        emissive: pal.lanternColor,
+        emissiveIntensity: 1.25,
+        roughness: 0.18,
+        metalness: 0.3,
+      });
+      const mainShard = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 0), crystalMat);
+      mainShard.scale.set(0.75, 2.6, 0.75);
+      mainShard.position.y = 2.0;
+      mainShard.castShadow = !isSoftwareGl;
+      feature.add(mainShard);
+
+      const sideShard = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), crystalMat);
+      sideShard.scale.set(0.7, 2.0, 0.7);
+      sideShard.position.set(0.48, 1.35, 0.22);
+      sideShard.rotation.z = -0.35;
+      feature.add(sideShard);
+
+      if (island.theme === 'starfall') {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.85, 0.06, 8, 20),
+          new THREE.MeshStandardMaterial({ color: 0xfde68a, metalness: 0.85, roughness: 0.2 }),
+        );
+        ring.position.y = 2.2;
+        ring.rotation.x = Math.PI * 0.38;
+        feature.add(ring);
+      }
+    } else if (island.theme === 'sanctum') {
+      // Gilded White-Marble Temple Colonnade + Laurel Crown
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.88, roughness: 0.22 });
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.45, 1.1), pillarMat);
+      plinth.position.y = 0.22;
+      feature.add(plinth);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 3.2, 12), pillarMat);
+      col.position.y = 1.95;
+      col.castShadow = !isSoftwareGl;
+      feature.add(col);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.28, 0.95), goldMat);
+      cap.position.y = 3.65;
+      feature.add(cap);
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), lanternGlowMat);
+      orb.position.y = 4.25;
+      feature.add(orb);
+    } else {
+      // Meadow Oak & Sakura Blossom Tree
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.35, 2.5, 9), trunkMat);
+      trunk.position.y = 1.25;
+      trunk.castShadow = !isSoftwareGl;
+      feature.add(trunk);
+
+      const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 1.1, 6), trunkMat);
+      branch.position.set(0.34, 2.05, 0.1);
+      branch.rotation.z = -0.65;
+      feature.add(branch);
+
+      const rootCollar = new THREE.Mesh(new THREE.ConeGeometry(0.58, 0.6, 7), trunkMat);
+      rootCollar.position.y = 0.25;
+      feature.add(rootCollar);
+
+      const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.3, 1), canopyMat);
+      crown1.position.set(0, 2.85, 0);
+      crown1.castShadow = !isSoftwareGl;
+      feature.add(crown1);
+
+      const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.94, 1), canopyMat);
+      crown2.position.set(0.52, 3.45, -0.25);
+      crown2.castShadow = !isSoftwareGl;
+      feature.add(crown2);
+
+      const crown3 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8, 1), canopyMat);
+      crown3.position.set(-0.44, 3.35, 0.35);
+      feature.add(crown3);
+
+      const crown4 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62, 0), canopyMat);
+      crown4.position.set(0.05, 3.95, 0.12);
+      feature.add(crown4);
+    }
+
+    group.add(feature);
   });
 
-  // Glowing ancient rune lantern pillars flanking each island
+  // Glowing biome rune lantern pillars / desert obelisks / ice shards flanking each island
   const lanternAngles = [0.75, 2.45, 4.15];
-  const pillarMat = new THREE.MeshStandardMaterial({
-    color: 0x475569,
-    map: textures.stoneMap,
-    bumpMap: textures.stoneBump,
-    bumpScale: 0.1,
-    roughness: 0.65,
-    metalness: 0.2,
-  });
-  const lanternGlowMat = new THREE.MeshStandardMaterial({
-    color: pal.lantern,
-    emissive: pal.lantern,
-    emissiveIntensity: 1.9,
-    roughness: 0.2,
-    metalness: 0.1,
-  });
   lanternAngles.forEach((ang) => {
     const lx = island.x + Math.cos(ang) * (island.radius * 0.86);
     const lz = island.z + Math.sin(ang) * (island.radius * 0.86);
     if (Math.abs(lx - island.x) < 3.0 || Math.abs(lz - island.z) < 3.0) return;
+
     const post = new THREE.Group();
     post.position.set(lx, island.yTop, lz);
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.5, 6), pillarMat);
-    col.position.y = 0.75;
-    col.castShadow = !isSoftwareGl;
-    post.add(col);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.42), pillarMat);
-    cap.position.y = 1.55;
-    post.add(cap);
-    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), lanternGlowMat);
-    orb.position.y = 1.82;
-    post.add(orb);
+
+    if (island.theme === 'desert') {
+      // Sandstone Obelisk
+      const ob = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.36, 2.2, 4), pillarMat);
+      ob.position.y = 1.1;
+      ob.rotation.y = Math.PI * 0.25;
+      ob.castShadow = !isSoftwareGl;
+      post.add(ob);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.45, 4), lanternGlowMat);
+      tip.position.y = 2.4;
+      tip.rotation.y = Math.PI * 0.25;
+      post.add(tip);
+    } else if (island.theme === 'frost') {
+      // Jagged Glacial Ice Pillar
+      const shard = new THREE.Mesh(
+        new THREE.ConeGeometry(0.34, 2.1, 5),
+        new THREE.MeshStandardMaterial({
+          color: 0xbae6fd,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.75,
+          roughness: 0.18,
+          metalness: 0.15,
+        }),
+      );
+      shard.position.y = 1.05;
+      post.add(shard);
+    } else {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.5, 6), pillarMat);
+      col.position.y = 0.75;
+      col.castShadow = !isSoftwareGl;
+      post.add(col);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.42), pillarMat);
+      cap.position.y = 1.55;
+      post.add(cap);
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), lanternGlowMat);
+      orb.position.y = 1.82;
+      post.add(orb);
+    }
+
     group.add(post);
   });
 
-  // Perimeter boulders
+  // Perimeter boulders / crystal rocks
   const boulderAngles = [0.95, 2.05, 3.4, 4.4, 5.25];
   boulderAngles.forEach((ang, idx) => {
     const bx = island.x + Math.cos(ang) * (island.radius * 0.83);
     const bz = island.z + Math.sin(ang) * (island.radius * 0.83);
     if (Math.abs(bx - island.x) < 3.0 || Math.abs(bz - island.z) < 3.0) return;
 
-    const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(0.68 + (idx % 2) * 0.32, 0), rockMat);
+    const boulderMat =
+      island.theme === 'frost'
+        ? new THREE.MeshStandardMaterial({ color: 0xa5f3fc, roughness: 0.22, metalness: 0.15 })
+        : rockMat;
+    const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(0.68 + (idx % 2) * 0.32, 0), boulderMat);
     boulder.position.set(bx, island.yTop + 0.25, bz);
     boulder.rotation.set(idx * 0.4, ang, idx * 0.2);
     boulder.castShadow = !isSoftwareGl;
