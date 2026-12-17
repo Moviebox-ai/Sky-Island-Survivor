@@ -46,12 +46,12 @@ export const GameHud: React.FC<GameHudProps> = ({
   const isCriticalHp = hud.hp > 0 && hud.hp <= 35;
 
   return (
-    <div className="fixed inset-0 z-20 pointer-events-none">
+    <div className="absolute inset-0 z-20 pointer-events-none">
       {/* Peripheral critical low-HP red edge vignette */}
       {isCriticalHp && (
         <div
           aria-hidden="true"
-          className="fixed inset-0 pointer-events-none"
+          className="absolute inset-0 pointer-events-none"
           style={{
             boxShadow: 'inset 0 0 90px rgba(225, 29, 72, 0.45)',
           }}

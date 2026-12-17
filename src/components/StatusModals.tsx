@@ -26,12 +26,12 @@ export const PauseModal: React.FC<PauseModalProps> = ({
 }) => {
   return (
     <div
-      className="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/65"
+      className="absolute inset-0 z-30 flex items-center justify-center p-3 sm:p-4 bg-slate-950/65"
       role="dialog"
       aria-modal="true"
       aria-labelledby="pause-title"
     >
-      <div className="hud-panel rounded-xl w-full max-w-sm p-6 text-center animate-modal-enter">
+      <div className="hud-panel rounded-xl w-full max-w-sm max-h-[94%] overflow-y-auto p-5 sm:p-6 text-center animate-modal-enter">
         <h2 id="pause-title" className="font-display text-2xl font-bold text-white mb-1">
           Journey Paused
         </h2>
@@ -109,12 +109,12 @@ export const OutcomeModal: React.FC<OutcomeModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/70"
+      className="absolute inset-0 z-30 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70"
       role="dialog"
       aria-modal="true"
       aria-labelledby="outcome-title"
     >
-      <div className="hud-panel rounded-xl w-full max-w-md p-6 sm:p-7 text-center animate-modal-enter">
+      <div className="hud-panel rounded-xl w-full max-w-md max-h-[94%] overflow-y-auto p-5 sm:p-7 text-center animate-modal-enter">
         <div
           className={`text-xs font-semibold uppercase tracking-widest mb-1.5 ${
             isVictory ? 'text-emerald-300' : 'text-rose-300'

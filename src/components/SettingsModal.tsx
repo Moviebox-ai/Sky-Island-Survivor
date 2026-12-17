@@ -26,12 +26,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/70"
+      className="absolute inset-0 z-40 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70"
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-title"
     >
-      <div className="hud-panel rounded-xl w-full max-w-md p-6 animate-modal-enter">
+      <div className="hud-panel rounded-xl w-full max-w-md max-h-[94%] overflow-y-auto p-5 sm:p-6 animate-modal-enter">
         <div className="flex items-center justify-between gap-4 mb-5">
           <h2 id="settings-title" className="font-display text-xl font-bold text-white">
             Settings

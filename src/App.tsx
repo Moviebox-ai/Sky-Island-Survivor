@@ -20,6 +20,33 @@ function detectTouchDevice(): boolean {
   );
 }
 
+async function tryLockLandscapeOrientation(): Promise<void> {
+  try {
+    const docEl = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void>;
+    };
+    if (!document.fullscreenElement) {
+      if (docEl.requestFullscreen) {
+        await docEl.requestFullscreen();
+      } else if (docEl.webkitRequestFullscreen) {
+        await docEl.webkitRequestFullscreen();
+      }
+    }
+  } catch {
+    // Fullscreen may be blocked inside embedded iframes; CSS landscape fallback handles it.
+  }
+  try {
+    const ori = screen.orientation as ScreenOrientation & {
+      lock?: (orientation: string) => Promise<void>;
+    };
+    if (ori && typeof ori.lock === 'function') {
+      await ori.lock('landscape');
+    }
+  } catch {
+    // Orientation lock unsupported or restricted in current context.
+  }
+}
+
 const INITIAL_HUD: HudSnapshot = {
   phase: 'title',
   hp: 100,
@@ -52,6 +79,14 @@ export default function App() {
   const [isReady, setIsReady] = useState(false);
   const [contextLost, setContextLost] = useState(false);
   const [isTouchCapable, setIsTouchCapable] = useState(() => detectTouchDevice());
+  const [viewport, setViewport] = useState(() => ({
+    width: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    height: typeof window !== 'undefined' ? window.innerHeight : 720,
+  }));
+
+  const isRotatedLandscape = viewport.height > viewport.width;
+  const stageHeight = isRotatedLandscape ? viewport.width : viewport.height;
+  const isCompactLandscape = stageHeight < 500;
 
   useEffect(() => {
     const mq = window.matchMedia('(pointer: coarse)');
@@ -59,6 +94,26 @@ export default function App() {
     mq.addEventListener?.('change', updateTouch);
     return () => mq.removeEventListener?.('change', updateTouch);
   }, []);
+
+  useEffect(() => {
+    const updateViewport = () => {
+      setViewport({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      });
+    };
+    updateViewport();
+    window.addEventListener('resize', updateViewport);
+    window.addEventListener('orientationchange', updateViewport);
+    return () => {
+      window.removeEventListener('resize', updateViewport);
+      window.removeEventListener('orientationchange', updateViewport);
+    };
+  }, []);
+
+  useEffect(() => {
+    engineRef.current?.setRotatedLandscape(isRotatedLandscape);
+  }, [isRotatedLandscape]);
 
   useEffect(() => {
     const mountEl = canvasMountRef.current;
@@ -84,6 +139,7 @@ export default function App() {
       },
     });
     engineRef.current = engine;
+    engine.setRotatedLandscape(window.innerHeight > window.innerWidth);
 
     const params = new URLSearchParams(window.location.search);
     if (params.get('autostart') === '1') {
@@ -127,11 +183,14 @@ export default function App() {
   }, [toggleMute]);
 
   const handleStart = useCallback(() => {
+    if (isTouchCapable) {
+      void tryLockLandscapeOrientation();
+    }
     setRunSummary(null);
     setSettingsOpen(false);
     engineRef.current?.startNewGame();
     playgama.notifyGameplayStart();
-  }, []);
+  }, [isTouchCapable]);
 
   const handlePause = useCallback(() => {
     engineRef.current?.pauseGame();
@@ -169,7 +228,26 @@ export default function App() {
       (settings.touchControls === 'auto' && isTouchCapable));
 
   return (
-    <main className="relative w-full h-full overflow-hidden bg-[#0b1628]">
+    <main
+      className={
+        isRotatedLandscape
+          ? 'overflow-hidden bg-[#0b1628]'
+          : 'relative w-full h-full overflow-hidden bg-[#0b1628]'
+      }
+      style={
+        isRotatedLandscape
+          ? {
+              position: 'fixed',
+              top: 0,
+              left: `${viewport.width}px`,
+              width: `${viewport.height}px`,
+              height: `${viewport.width}px`,
+              transformOrigin: 'top left',
+              transform: 'rotate(90deg)',
+            }
+          : undefined
+      }
+    >
       {/* Isolated WebGL canvas mount */}
       <div
         ref={canvasMountRef}
@@ -179,7 +257,7 @@ export default function App() {
 
       {/* Initial Loading Overlay */}
       {!isReady && (
-        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0b1628] text-slate-100 p-6">
+        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-[#0b1628] text-slate-100 p-6">
           <div className="font-display text-2xl sm:text-3xl font-bold mb-2">
             Sky Island Survivor
           </div>
@@ -189,7 +267,7 @@ export default function App() {
 
       {/* WebGL Context Lost Fallback */}
       {contextLost && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 p-6 text-center">
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-slate-950/90 p-6 text-center">
           <div className="hud-panel rounded-xl p-6 max-w-sm">
             <h2 className="font-display text-xl font-bold text-white mb-2">
               Graphics Context Interrupted
@@ -214,6 +292,7 @@ export default function App() {
           bestScore={hud.bestScore}
           onStart={handleStart}
           onOpenSettings={() => setSettingsOpen(true)}
+          compact={isCompactLandscape}
         />
       )}
 
@@ -237,6 +316,9 @@ export default function App() {
         <TouchControls
           onTouchInput={handleTouchInput}
           onCameraDrag={handleCameraDrag}
+          rotatedLandscape={isRotatedLandscape}
+          viewportWidth={viewport.width}
+          compact={isCompactLandscape}
         />
       )}
 

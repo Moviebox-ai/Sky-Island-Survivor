@@ -1,9 +1,5 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {
   calculateFinalScore,
   checkCheckpointActivation,
@@ -122,8 +118,6 @@ export class SkyWorldEngine {
 
   private isSoftwareGl: boolean;
   private renderer: THREE.WebGLRenderer;
-  private composer: EffectComposer | null = null;
-  private bloomPass: UnrealBloomPass | null = null;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private sunLight: THREE.DirectionalLight;
@@ -177,8 +171,10 @@ export class SkyWorldEngine {
   private pointerDragging = false;
   private lastPointerX = 0;
   private lastPointerY = 0;
+  private rotatedLandscape = false;
 
   private raycaster = new THREE.Raycaster();
+  private resizeObserver: ResizeObserver | null = null;
   private frameId = 0;
   private lastFrameMs = 0;
   private disposed = false;
@@ -212,7 +208,7 @@ export class SkyWorldEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.02;
+    this.renderer.toneMappingExposure = 1.0;
     this.renderer.shadowMap.enabled = !this.isSoftwareGl && settings.graphicsQuality !== 'low';
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -229,7 +225,7 @@ export class SkyWorldEngine {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x5ea9f0);
-    this.scene.fog = new THREE.FogExp2(0x8bc7f7, 0.0022);
+    this.scene.fog = new THREE.FogExp2(0x8bc7f7, 0.0011);
 
     this.camera = new THREE.PerspectiveCamera(aspect < 0.8 ? 68 : 58, aspect, 0.25, 420);
 
@@ -380,18 +376,8 @@ export class SkyWorldEngine {
     this.initParticlePool();
     this.initBoltPoolMesh();
 
-    // Post-processing bloom on hardware GPU (skipped on software WebGL for steady frame timing)
+    // Pre-warm shaders on hardware GPU (native MSAA rendering stays razor-sharp without bloom blur)
     if (!this.isSoftwareGl) {
-      this.composer = new EffectComposer(this.renderer);
-      this.composer.addPass(new RenderPass(this.scene, this.camera));
-      this.bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(width, height),
-        0.36,
-        0.55,
-        0.84,
-      );
-      this.composer.addPass(this.bloomPass);
-      this.composer.addPass(new OutputPass());
       this.applyQualitySettings();
       this.renderer.compile(this.scene, this.camera);
     }
@@ -410,11 +396,7 @@ export class SkyWorldEngine {
   }
 
   private renderFrame(): void {
-    if (this.composer && !this.isSoftwareGl && this.settings.graphicsQuality !== 'low') {
-      this.composer.render();
-    } else {
-      this.renderer.render(this.scene, this.camera);
-    }
+    this.renderer.render(this.scene, this.camera);
   }
 
   private initCloudSea(): void {
@@ -424,11 +406,11 @@ export class SkyWorldEngine {
     const puffMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       emissive: 0xdbeafe,
-      emissiveIntensity: 0.22,
-      roughness: 0.94,
+      emissiveIntensity: 0.14,
+      roughness: 0.86,
       metalness: 0.0,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.96,
     });
     this.cloudMesh = new THREE.InstancedMesh(puffGeo, puffMat, count);
     this.cloudMesh.frustumCulled = false;
@@ -591,7 +573,6 @@ export class SkyWorldEngine {
     if (this.isSoftwareGl) {
       this.renderer.setPixelRatio(1);
       this.renderer.shadowMap.enabled = false;
-      if (this.bloomPass) this.bloomPass.enabled = false;
       return;
     }
     const maxDpr =
@@ -601,14 +582,10 @@ export class SkyWorldEngine {
           ? Math.min(window.devicePixelRatio, 1.5)
           : 1;
     this.renderer.setPixelRatio(maxDpr);
-    this.composer?.setPixelRatio(maxDpr);
     const shadowsOn = this.settings.graphicsQuality !== 'low';
     this.renderer.shadowMap.enabled = shadowsOn;
     if (this.sunLight) {
       this.sunLight.castShadow = shadowsOn;
-    }
-    if (this.bloomPass) {
-      this.bloomPass.enabled = shadowsOn;
     }
   }
 
@@ -683,6 +660,12 @@ export class SkyWorldEngine {
     this.touchSprintHeld = sprintHeld;
   }
 
+  public setRotatedLandscape(rotated: boolean): void {
+    if (this.rotatedLandscape === rotated) return;
+    this.rotatedLandscape = rotated;
+    this.handleResize();
+  }
+
   public rotateCameraByDelta(dx: number, dy: number): void {
     const sens = 0.0045 * this.settings.cameraSensitivity;
     this.cameraYaw -= dx * sens;
@@ -753,10 +736,12 @@ export class SkyWorldEngine {
 
   private handlePointerMove = (e: PointerEvent) => {
     if (!this.pointerDragging || this.phase !== 'playing') return;
-    const dx = e.clientX - this.lastPointerX;
-    const dy = e.clientY - this.lastPointerY;
+    const rawDx = e.clientX - this.lastPointerX;
+    const rawDy = e.clientY - this.lastPointerY;
     this.lastPointerX = e.clientX;
     this.lastPointerY = e.clientY;
+    const dx = this.rotatedLandscape ? rawDy : rawDx;
+    const dy = this.rotatedLandscape ? -rawDx : rawDy;
     this.rotateCameraByDelta(dx, dy);
   };
 
@@ -772,8 +757,6 @@ export class SkyWorldEngine {
     this.camera.fov = aspect < 0.8 ? 68 : 58;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
-    this.composer?.setSize(w, h);
-    this.bloomPass?.resolution.set(w, h);
   };
 
   private handleContextLost = (e: Event) => {
@@ -795,6 +778,10 @@ export class SkyWorldEngine {
     window.addEventListener('pointerup', this.handlePointerUp);
     this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost);
     this.renderer.domElement.addEventListener('webglcontextrestored', this.handleContextRestored);
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => this.handleResize());
+      this.resizeObserver.observe(this.container);
+    }
   }
 
   private scheduleNextTick(): void {
@@ -1382,6 +1369,8 @@ export class SkyWorldEngine {
     window.removeEventListener('pointerup', this.handlePointerUp);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
 
     this.scene.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
@@ -1397,8 +1386,6 @@ export class SkyWorldEngine {
 
     this.textures.dispose();
     this.envRenderTarget.dispose();
-    this.bloomPass?.dispose();
-    this.composer?.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);

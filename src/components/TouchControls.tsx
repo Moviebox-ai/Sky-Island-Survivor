@@ -3,11 +3,17 @@ import React, { useRef, useState } from 'react';
 interface TouchControlsProps {
   onTouchInput: (joyX: number, joyY: number, jumpHeld: boolean, sprintHeld: boolean) => void;
   onCameraDrag: (dx: number, dy: number) => void;
+  rotatedLandscape?: boolean;
+  viewportWidth?: number;
+  compact?: boolean;
 }
 
 export const TouchControls: React.FC<TouchControlsProps> = ({
   onTouchInput,
   onCameraDrag,
+  rotatedLandscape = false,
+  viewportWidth = 0,
+  compact = false,
 }) => {
   const [knobOffset, setKnobOffset] = useState({ x: 0, y: 0 });
   const joyPointerId = useRef<number | null>(null);
@@ -23,23 +29,29 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
     onTouchInput(joyVec.current.x, joyVec.current.y, jumpRef.current, sprintRef.current);
   };
 
-  const maxRadius = 42;
+  const maxRadius = compact ? 36 : 42;
+
+  const toStageCoords = (clientX: number, clientY: number) =>
+    rotatedLandscape
+      ? { x: clientY, y: viewportWidth - clientX }
+      : { x: clientX, y: clientY };
 
   const handleJoyDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     joyPointerId.current = e.pointerId;
     const rect = e.currentTarget.getBoundingClientRect();
-    joyOrigin.current = {
-      x: rect.left + rect.width / 2,
-      y: rect.top + rect.height / 2,
-    };
+    joyOrigin.current = toStageCoords(
+      rect.left + rect.width / 2,
+      rect.top + rect.height / 2,
+    );
     updateJoyFromPoint(e.clientX, e.clientY);
   };
 
   const updateJoyFromPoint = (clientX: number, clientY: number) => {
-    const dx = clientX - joyOrigin.current.x;
-    const dy = clientY - joyOrigin.current.y;
+    const pt = toStageCoords(clientX, clientY);
+    const dx = pt.x - joyOrigin.current.x;
+    const dy = pt.y - joyOrigin.current.y;
     const dist = Math.hypot(dx, dy);
     const clamped = Math.min(maxRadius, dist);
     const angle = Math.atan2(dy, dx);
@@ -48,7 +60,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
     setKnobOffset({ x: kx, y: ky });
     joyVec.current = {
       x: kx / maxRadius,
-      y: -ky / maxRadius, // screen up = forward (+moveZ)
+      y: -ky / maxRadius, // stage up = forward (+moveZ)
     };
     emit();
   };
@@ -69,19 +81,21 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-25 pointer-events-none select-none">
+    <div className="absolute inset-0 z-25 pointer-events-none select-none">
       {/* Right-half camera look pad */}
       <div
-        className="absolute top-16 right-0 bottom-36 left-1/2 pointer-events-auto"
+        className="absolute top-14 right-0 bottom-28 left-1/2 pointer-events-auto"
         onPointerDown={(e) => {
           camPointerId.current = e.pointerId;
           camLast.current = { x: e.clientX, y: e.clientY };
         }}
         onPointerMove={(e) => {
           if (camPointerId.current !== e.pointerId) return;
-          const dx = e.clientX - camLast.current.x;
-          const dy = e.clientY - camLast.current.y;
+          const rawDx = e.clientX - camLast.current.x;
+          const rawDy = e.clientY - camLast.current.y;
           camLast.current = { x: e.clientX, y: e.clientY };
+          const dx = rotatedLandscape ? rawDy : rawDx;
+          const dy = rotatedLandscape ? -rawDx : rawDy;
           onCameraDrag(dx, dy);
         }}
         onPointerUp={(e) => {
@@ -100,10 +114,12 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
         onPointerMove={handleJoyMove}
         onPointerUp={handleJoyUp}
         onPointerCancel={handleJoyUp}
-        className="pointer-events-auto absolute bottom-6 left-5 sm:bottom-8 sm:left-8 w-28 h-28 rounded-full border-2 border-white/25 bg-slate-950/55 flex items-center justify-center touch-none"
+        className={`pointer-events-auto absolute flex items-center justify-center rounded-full border-2 border-white/25 bg-slate-950/55 touch-none ${
+          compact ? 'bottom-4 left-5 w-24 h-24' : 'bottom-6 left-5 sm:bottom-8 sm:left-8 w-28 h-28'
+        }`}
       >
         <div
-          className="w-12 h-12 rounded-full bg-sky-400/85 border-2 border-white/80 shadow-md"
+          className={`${compact ? 'w-10 h-10' : 'w-12 h-12'} rounded-full bg-sky-400/85 border-2 border-white/80 shadow-md`}
           style={{
             transform: `translate(${knobOffset.x}px, ${knobOffset.y}px)`,
           }}
@@ -111,7 +127,11 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
       </div>
 
       {/* Right Action Buttons: Sprint + Jump */}
-      <div className="pointer-events-auto absolute bottom-6 right-5 sm:bottom-8 sm:right-8 flex items-end gap-3.5">
+      <div
+        className={`pointer-events-auto absolute flex items-end gap-3 ${
+          compact ? 'bottom-4 right-5' : 'bottom-6 right-5 sm:bottom-8 sm:right-8'
+        }`}
+      >
         <button
           type="button"
           aria-label="Toggle Sprint"
@@ -121,7 +141,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
             setSprintActive(sprintRef.current);
             emit();
           }}
-          className={`w-14 h-14 rounded-full border-2 font-semibold text-xs tracking-wide transition-colors cursor-pointer ${
+          className={`${compact ? 'w-12 h-12 text-[11px]' : 'w-14 h-14 text-xs'} rounded-full border-2 font-semibold tracking-wide transition-colors cursor-pointer ${
             sprintActive
               ? 'bg-amber-400 text-slate-950 border-amber-100'
               : 'bg-slate-950/65 text-slate-100 border-white/25'
@@ -148,7 +168,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
             jumpRef.current = false;
             emit();
           }}
-          className="w-20 h-20 rounded-full bg-sky-500/85 active:bg-sky-400 text-slate-950 font-bold text-sm border-2 border-white/75 shadow-lg cursor-pointer"
+          className={`${compact ? 'w-16 h-16 text-xs' : 'w-20 h-20 text-sm'} rounded-full bg-sky-500/85 active:bg-sky-400 text-slate-950 font-bold border-2 border-white/75 shadow-lg cursor-pointer`}
         >
           Jump
         </button>

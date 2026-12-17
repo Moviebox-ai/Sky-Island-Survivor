@@ -25,7 +25,7 @@ function seededRand(seed: number): () => number {
 }
 
 export function createProceduralTextures(maxAnisotropy: number): ProceduralTextureSet {
-  const aniso = Math.min(8, Math.max(1, maxAnisotropy));
+  const aniso = Math.min(16, Math.max(1, maxAnisotropy));
 
   // 1. Rich 512x512 Grass, Clover & Moss Albedo + Bump + Roughness
   const grassCanvas = document.createElement('canvas');
@@ -290,12 +290,12 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     return tex;
   };
 
-  const grassMap = configureColorTex(grassCanvas, 5);
-  const grassBump = configureDataTex(grassBumpCanvas, 5);
-  const grassRough = configureDataTex(grassRoughCanvas, 5);
-  const stoneMap = configureColorTex(stoneCanvas, 2);
-  const stoneBump = configureDataTex(stoneBumpCanvas, 2);
-  const stoneRough = configureDataTex(stoneRoughCanvas, 2);
+  const grassMap = configureColorTex(grassCanvas, 8);
+  const grassBump = configureDataTex(grassBumpCanvas, 8);
+  const grassRough = configureDataTex(grassRoughCanvas, 8);
+  const stoneMap = configureColorTex(stoneCanvas, 3);
+  const stoneBump = configureDataTex(stoneBumpCanvas, 3);
+  const stoneRough = configureDataTex(stoneRoughCanvas, 3);
   const woodMap = configureColorTex(woodCanvas, 2);
   const woodBump = configureDataTex(woodBumpCanvas, 2);
   const barkMap = configureColorTex(barkCanvas, 2);
