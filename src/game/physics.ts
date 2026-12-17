@@ -2,10 +2,13 @@ import type {
   BoxPlatformDef,
   CheckpointDef,
   CrystalDef,
+  HealingShrineDef,
   IslandDef,
   MovingPlatformDef,
   PlayerState,
   PortalDef,
+  SkyRelicDef,
+  WindUpdraftDef,
 } from './types';
 import {
   BOX_PLATFORMS,
@@ -304,9 +307,11 @@ export function stepPlayerPhysics(
     player.vy *= Math.pow(0.45, dt * 12);
   }
 
-  // Apply gravity
+  // Apply gravity (or gentle Sky Glider cushion when Jump is held while descending)
+  const isGliding = !player.grounded && input.jumpHeld && player.vy < -1.8;
   player.vy += GRAVITY * dt;
-  if (player.vy < -32) player.vy = -32;
+  const maxFall = isGliding ? -5.6 : -32;
+  if (player.vy < maxFall) player.vy = maxFall;
 
   const prevX = player.x;
   const prevZ = player.z;
@@ -357,7 +362,11 @@ export function stepPlayerPhysics(
 
   // Animation state selection
   if (!player.grounded) {
-    player.animState = player.vy > 0.8 ? 'jump' : 'fall';
+    if (player.vy <= -1.8 && input.jumpHeld) {
+      player.animState = 'glide';
+    } else {
+      player.animState = player.vy > 0.8 ? 'jump' : 'fall';
+    }
   } else if (player.landTimer > 0 && horizSpeed < 1.5) {
     player.animState = 'land';
   } else if (horizSpeed > WALK_SPEED + 1.8) {
@@ -445,6 +454,72 @@ export function checkPortalEntry(
   return dx * dx + dy * dy + dz * dz <= portal.radius * portal.radius;
 }
 
+export function checkRelicCollection(
+  player: PlayerState,
+  relics: SkyRelicDef[],
+  collected: boolean[],
+  pickupRadius = 1.55,
+): number[] {
+  const newlyCollected: number[] = [];
+  for (let i = 0; i < relics.length; i++) {
+    if (collected[i]) continue;
+    const r = relics[i];
+    const dx = player.x - r.x;
+    const dy = player.y + 0.9 - (r.y + 1.0);
+    const dz = player.z - r.z;
+    if (dx * dx + dy * dy + dz * dz <= pickupRadius * pickupRadius) {
+      collected[i] = true;
+      newlyCollected.push(r.id);
+    }
+  }
+  return newlyCollected;
+}
+
+export function checkWindUpdrafts(
+  player: PlayerState,
+  updrafts: WindUpdraftDef[],
+): WindUpdraftDef | null {
+  for (let i = 0; i < updrafts.length; i++) {
+    const u = updrafts[i];
+    const dx = player.x - u.x;
+    const dz = player.z - u.z;
+    if (
+      dx * dx + dz * dz <= u.radius * u.radius &&
+      player.y >= u.y - 0.5 &&
+      player.y <= u.y + u.height &&
+      player.vy < u.boostVy * 0.75
+    ) {
+      player.vy = u.boostVy;
+      player.grounded = false;
+      player.standingMovingPlatformId = null;
+      return u;
+    }
+  }
+  return null;
+}
+
+export function checkHealingShrines(
+  player: PlayerState,
+  shrines: HealingShrineDef[],
+  cooldowns: number[],
+  triggerRadius = 1.85,
+): HealingShrineDef | null {
+  if (player.hp >= player.maxHp) return null;
+  for (let i = 0; i < shrines.length; i++) {
+    if (cooldowns[i] > 0) continue;
+    const s = shrines[i];
+    const dx = player.x - s.x;
+    const dy = player.y - s.y;
+    const dz = player.z - s.z;
+    if (dx * dx + dy * dy + dz * dz <= triggerRadius * triggerRadius) {
+      cooldowns[i] = 24.0;
+      player.hp = Math.min(player.maxHp, player.hp + s.healAmount);
+      return s;
+    }
+  }
+  return null;
+}
+
 export function calculateFinalScore(
   crystalCount: number,
   hpRemaining: number,
@@ -452,11 +527,13 @@ export function calculateFinalScore(
   damageTaken: number,
   victory: boolean,
   checkpointsReached = 1,
+  relicCount = 0,
 ): number {
   const crystalPoints = crystalCount * 250;
+  const relicPoints = relicCount * 150;
   const checkpointPoints = Math.max(0, checkpointsReached - 1) * 50;
   const survivalBonus = victory ? 600 + Math.round(hpRemaining * 5) : 0;
-  const timeBonus = victory ? Math.max(0, Math.round(500 - elapsedSeconds * 2.5)) : 0;
+  const timeBonus = victory ? Math.max(0, Math.round(600 - elapsedSeconds * 2.0)) : 0;
   const cleanBonus = victory ? Math.max(0, 200 - damageTaken * 2) : 0;
-  return Math.max(0, crystalPoints + checkpointPoints + survivalBonus + timeBonus + cleanBonus);
+  return Math.max(0, crystalPoints + relicPoints + checkpointPoints + survivalBonus + timeBonus + cleanBonus);
 }

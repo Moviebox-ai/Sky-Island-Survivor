@@ -53,19 +53,25 @@ export const PauseModal: React.FC<PauseModalProps> = ({
         </p>
 
         <div
-          className={`grid grid-cols-2 gap-3 text-left bg-slate-900/75 rounded-lg ${
+          className={`grid grid-cols-3 gap-2.5 text-left bg-slate-900/75 rounded-lg ${
             compact ? 'mb-3 p-2.5' : 'mb-6 p-3.5'
           }`}
         >
           <div>
             <div className="text-[11px] uppercase tracking-wider text-slate-400">Crystals</div>
-            <div className="font-mono-num text-base sm:text-lg font-bold text-sky-300">
-              {hud.crystalCount} / {hud.totalCrystals}
+            <div className="font-mono-num text-sm sm:text-base font-bold text-sky-300">
+              {hud.crystalCount}/{hud.totalCrystals}
+            </div>
+          </div>
+          <div>
+            <div className="text-[11px] uppercase tracking-wider text-slate-400">Relics</div>
+            <div className="font-mono-num text-sm sm:text-base font-bold text-yellow-300">
+              {hud.relicCount}/{hud.totalRelics}
             </div>
           </div>
           <div>
             <div className="text-[11px] uppercase tracking-wider text-slate-400">Score</div>
-            <div className="font-mono-num text-base sm:text-lg font-bold text-amber-300">
+            <div className="font-mono-num text-sm sm:text-base font-bold text-amber-300">
               {hud.score}
             </div>
           </div>
@@ -163,11 +169,11 @@ export const OutcomeModal: React.FC<OutcomeModalProps> = ({
 
         <p className="text-sm text-slate-300 mb-5">
           {isVictory
-            ? 'You harmonized all five sky crystals and crossed the ancient summit gate.'
-            : `Reached Island ${summary.islandReached} (${summary.islandName}) with ${summary.crystalsCount} of ${summary.totalCrystals} crystals.`}
+            ? `You harmonized all ${summary.totalCrystals} sky crystals and crossed the ancient summit gate.`
+            : `Reached Level ${summary.islandReached}/8 (${summary.islandName}) with ${summary.crystalsCount} of ${summary.totalCrystals} crystals.`}
         </p>
 
-        <div className="grid grid-cols-3 gap-2.5 mb-6 bg-slate-900/80 rounded-lg p-3.5 text-left">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-6 bg-slate-900/80 rounded-lg p-3.5 text-left">
           <div>
             <div className="text-[11px] uppercase tracking-wider text-slate-400">Score</div>
             <div className="font-mono-num text-lg font-bold text-amber-300">{summary.score}</div>
@@ -177,13 +183,19 @@ export const OutcomeModal: React.FC<OutcomeModalProps> = ({
             <div className="font-mono-num text-lg font-bold text-white">{summary.bestScore}</div>
           </div>
           <div>
+            <div className="text-[11px] uppercase tracking-wider text-slate-400">Relics</div>
+            <div className="font-mono-num text-lg font-bold text-yellow-300">
+              {summary.relicsCount}/{summary.totalRelics}
+            </div>
+          </div>
+          <div>
             <div className="text-[11px] uppercase tracking-wider text-slate-400">
-              {isVictory ? 'Time' : 'Crystals'}
+              {isVictory ? 'Time' : 'Level'}
             </div>
             <div className="font-mono-num text-lg font-bold text-sky-300">
               {isVictory
                 ? formatClock(summary.elapsedSeconds)
-                : `${summary.crystalsCount}/${summary.totalCrystals}`}
+                : `${summary.islandReached}/8`}
             </div>
           </div>
         </div>

@@ -39,7 +39,7 @@ export interface IslandDef {
   z: number;
   radius: number;
   depth: number;
-  theme: 'meadow' | 'crags' | 'azure' | 'tempest' | 'sanctum';
+  theme: 'meadow' | 'crags' | 'azure' | 'tempest' | 'obsidian' | 'starfall' | 'sanctum';
 }
 
 export interface BoxPlatformDef {
@@ -113,7 +113,36 @@ export interface PortalDef {
   facingYaw: number;
 }
 
-export type PlayerAnimState = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'land';
+export interface SkyRelicDef {
+  id: number;
+  islandId: number;
+  name: string;
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface WindUpdraftDef {
+  id: string;
+  islandId: number;
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  height: number;
+  boostVy: number;
+}
+
+export interface HealingShrineDef {
+  id: string;
+  islandId: number;
+  x: number;
+  y: number;
+  z: number;
+  healAmount: number;
+}
+
+export type PlayerAnimState = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'land' | 'glide';
 
 export interface PlayerState {
   x: number;
@@ -181,6 +210,9 @@ export interface HudSnapshot {
   crystalsCollected: boolean[];
   crystalCount: number;
   totalCrystals: number;
+  relicCount: number;
+  totalRelics: number;
+  isGliding: boolean;
   score: number;
   bestScore: number;
   islandId: number;
@@ -199,6 +231,8 @@ export interface RunSummary {
   bestScore: number;
   crystalsCount: number;
   totalCrystals: number;
+  relicsCount: number;
+  totalRelics: number;
   islandReached: number;
   islandName: string;
   elapsedSeconds: number;

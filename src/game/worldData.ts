@@ -3,13 +3,17 @@ import type {
   CheckpointDef,
   CrystalDef,
   EnemySpawnDef,
+  HealingShrineDef,
   IslandDef,
   MovingPlatformDef,
   PortalDef,
+  SkyRelicDef,
+  WindUpdraftDef,
 } from './types';
 
-export const TOTAL_ISLANDS = 5;
-export const TOTAL_CRYSTALS = 5;
+export const TOTAL_ISLANDS = 8;
+export const TOTAL_CRYSTALS = 8;
+export const TOTAL_RELICS = 6;
 
 export const ISLANDS: IslandDef[] = [
   {
@@ -58,13 +62,46 @@ export const ISLANDS: IslandDef[] = [
   },
   {
     id: 5,
-    name: 'Sanctum of the Sky Gate',
-    subtitle: 'Summit citadel housing the Ancient Portal',
+    name: 'Sunlit Canopy Bastion',
+    subtitle: 'Wind-swept sanctuary overlooking the western abyss',
     x: -5.5,
     yTop: 7.0,
     z: -93.5,
-    radius: 14.0,
-    depth: 19,
+    radius: 12.5,
+    depth: 17,
+    theme: 'meadow',
+  },
+  {
+    id: 6,
+    name: 'Obsidian Drift',
+    subtitle: 'Volcanic sky-fortress swept by gale-force updrafts',
+    x: -44.0,
+    yTop: 9.2,
+    z: -85.0,
+    radius: 11.5,
+    depth: 18,
+    theme: 'obsidian',
+  },
+  {
+    id: 7,
+    name: 'Starfall Citadel',
+    subtitle: 'High-altitude twilight bastion guarding the final ascent',
+    x: -44.0,
+    yTop: 11.5,
+    z: -129.0,
+    radius: 12.0,
+    depth: 18,
+    theme: 'starfall',
+  },
+  {
+    id: 8,
+    name: 'Sanctum of the Sky Gate',
+    subtitle: 'Summit citadel housing the Ancient Portal',
+    x: 0,
+    yTop: 14.0,
+    z: -145.0,
+    radius: 14.5,
+    depth: 20,
     theme: 'sanctum',
   },
 ];
@@ -96,11 +133,29 @@ export const BOX_PLATFORMS: BoxPlatformDef[] = [
   { id: 'b4_start', islandId: 4, x: 28.0, yTop: 5.4, z: -93.5, width: 5.0, depth: 3.8, height: 0.9, kind: 'wood' },
   { id: 'b4_end', islandId: 5, x: 13.0, yTop: 6.6, z: -93.5, width: 4.4, depth: 4.4, height: 1.8, kind: 'stone' },
 
-  // Island 5 crystal shrine & portal dais
+  // Island 5 crystal shrine & bridge west to Island 6
   { id: 'i5_cstep', islandId: 5, x: -2.0, yTop: 7.3, z: -89.5, width: 3.2, depth: 2.6, height: 0.5, kind: 'ruin' },
   { id: 'i5_cdais', islandId: 5, x: -2.0, yTop: 7.6, z: -86.5, width: 4.0, depth: 4.0, height: 0.7, kind: 'altar' },
-  { id: 'i5_pstep', islandId: 5, x: -5.2, yTop: 7.4, z: -93.5, width: 2.8, depth: 6.0, height: 0.6, kind: 'ruin' },
-  { id: 'i5_pdais', islandId: 5, x: -9.8, yTop: 7.8, z: -93.5, width: 7.4, depth: 7.4, height: 1.0, kind: 'altar' },
+  { id: 'b5_start', islandId: 5, x: -20.5, yTop: 7.5, z: -91.5, width: 4.6, depth: 4.2, height: 1.0, kind: 'wood' },
+  { id: 'b5_end', islandId: 6, x: -32.0, yTop: 8.9, z: -86.0, width: 4.4, depth: 4.4, height: 1.4, kind: 'stone' },
+
+  // Island 6 obsidian dais & bridge north to Island 7
+  { id: 'i6_step', islandId: 6, x: -46.0, yTop: 9.8, z: -82.5, width: 3.0, depth: 3.0, height: 0.6, kind: 'ruin' },
+  { id: 'i6_dais', islandId: 6, x: -48.0, yTop: 10.3, z: -80.5, width: 4.2, depth: 4.2, height: 1.1, kind: 'altar' },
+  { id: 'b6_start', islandId: 6, x: -44.0, yTop: 9.7, z: -99.0, width: 4.2, depth: 4.6, height: 1.0, kind: 'wood' },
+  { id: 'b6_mid', islandId: 7, x: -44.0, yTop: 10.8, z: -112.0, width: 4.4, depth: 4.4, height: 1.6, kind: 'ruin' },
+
+  // Island 7 starfall dais & final ascent bridge east to Island 8
+  { id: 'i7_step', islandId: 7, x: -46.5, yTop: 12.1, z: -131.0, width: 3.0, depth: 3.0, height: 0.6, kind: 'ruin' },
+  { id: 'i7_dais', islandId: 7, x: -48.5, yTop: 12.7, z: -133.0, width: 4.2, depth: 4.2, height: 1.2, kind: 'altar' },
+  { id: 'b7_start', islandId: 7, x: -29.5, yTop: 12.0, z: -131.5, width: 4.6, depth: 4.2, height: 1.0, kind: 'wood' },
+  { id: 'b7_mid', islandId: 7, x: -22.5, yTop: 12.7, z: -136.0, width: 4.4, depth: 4.4, height: 1.6, kind: 'stone' },
+
+  // Island 8 crystal shrine & summit escape portal dais
+  { id: 'i8_cstep', islandId: 8, x: 0.0, yTop: 14.6, z: -148.5, width: 3.2, depth: 2.6, height: 0.6, kind: 'ruin' },
+  { id: 'i8_cdais', islandId: 8, x: 0.0, yTop: 15.1, z: -152.0, width: 4.2, depth: 4.2, height: 1.1, kind: 'altar' },
+  { id: 'i8_pstep', islandId: 8, x: 4.5, yTop: 14.4, z: -145.0, width: 2.8, depth: 6.0, height: 0.6, kind: 'ruin' },
+  { id: 'i8_pdais', islandId: 8, x: 9.0, yTop: 14.8, z: -145.0, width: 7.4, depth: 7.4, height: 1.0, kind: 'altar' },
 ];
 
 export const MOVING_PLATFORMS: MovingPlatformDef[] = [
@@ -134,6 +189,51 @@ export const MOVING_PLATFORMS: MovingPlatformDef[] = [
     speed: 1.05,
     phase: 1.2,
   },
+  {
+    id: 'm5_raft',
+    islandId: 5,
+    baseX: -26.5,
+    baseYTop: 8.3,
+    baseZ: -88.5,
+    width: 4.4,
+    depth: 4.4,
+    height: 1.2,
+    ampX: 0,
+    ampY: 0.3,
+    ampZ: 1.8,
+    speed: 0.95,
+    phase: 0.4,
+  },
+  {
+    id: 'm6_raft',
+    islandId: 6,
+    baseX: -44.0,
+    baseYTop: 10.3,
+    baseZ: -105.5,
+    width: 4.4,
+    depth: 4.4,
+    height: 1.2,
+    ampX: 2.0,
+    ampY: 0.22,
+    ampZ: 0,
+    speed: 0.92,
+    phase: 0.7,
+  },
+  {
+    id: 'm7_raft',
+    islandId: 8,
+    baseX: -16.5,
+    baseYTop: 13.4,
+    baseZ: -141.0,
+    width: 4.6,
+    depth: 4.6,
+    height: 1.2,
+    ampX: 0,
+    ampY: 0.25,
+    ampZ: 1.8,
+    speed: 1.0,
+    phase: 0.9,
+  },
 ];
 
 export const CRYSTALS: CrystalDef[] = [
@@ -141,7 +241,33 @@ export const CRYSTALS: CrystalDef[] = [
   { id: 2, islandId: 2, name: 'Zephyr Shard', x: 7.2, y: 2.55, z: -42.0, colorHex: 0x34d399 },
   { id: 3, islandId: 3, name: 'Aether Spire', x: 45.5, y: 4.1, z: -55.0, colorHex: 0x60a5fa },
   { id: 4, islandId: 4, name: 'Stormheart Core', x: 35.5, y: 6.2, z: -96.5, colorHex: 0xfbbf24 },
-  { id: 5, islandId: 5, name: 'Celestial Crown', x: -2.0, y: 7.6, z: -86.5, colorHex: 0xa78bfa },
+  { id: 5, islandId: 5, name: 'Sunbloom Relic', x: -2.0, y: 7.6, z: -86.5, colorHex: 0x4ade80 },
+  { id: 6, islandId: 6, name: 'Obsidian Gale', x: -48.0, y: 10.3, z: -80.5, colorHex: 0xf43f5e },
+  { id: 7, islandId: 7, name: 'Starfall Shard', x: -48.5, y: 12.7, z: -133.0, colorHex: 0x818cf8 },
+  { id: 8, islandId: 8, name: 'Celestial Crown', x: 0.0, y: 15.1, z: -152.0, colorHex: 0xa78bfa },
+];
+
+export const SKY_RELICS: SkyRelicDef[] = [
+  { id: 1, islandId: 1, name: 'Meadow Sun-Seal', x: -8.8, y: 0.0, z: -5.5 },
+  { id: 2, islandId: 1, name: 'Bridge Horizon Crest', x: 0.0, y: 0.85, z: -22.2 },
+  { id: 3, islandId: 3, name: 'Aether Overlook Seal', x: 48.0, y: 3.2, z: -44.0 },
+  { id: 4, islandId: 5, name: 'Canopy Wind Crest', x: -11.5, y: 7.0, z: -87.0 },
+  { id: 5, islandId: 6, name: 'Obsidian Rim Relic', x: -51.0, y: 9.2, z: -89.5 },
+  { id: 6, islandId: 7, name: 'Starfall Perch Crest', x: -38.0, y: 11.5, z: -136.5 },
+];
+
+export const WIND_UPDRAFTS: WindUpdraftDef[] = [
+  { id: 'up_i2', islandId: 2, x: 8.6, y: 1.5, z: -46.8, radius: 1.9, height: 6.5, boostVy: 18.0 },
+  { id: 'up_i5', islandId: 5, x: -14.2, y: 7.0, z: -93.5, radius: 1.9, height: 7.0, boostVy: 18.5 },
+  { id: 'up_i7', islandId: 7, x: -34.5, y: 11.5, z: -129.0, radius: 1.9, height: 7.2, boostVy: 19.0 },
+  { id: 'up_i8', islandId: 8, x: -6.2, y: 14.0, z: -139.0, radius: 1.9, height: 7.5, boostVy: 18.5 },
+];
+
+export const HEALING_SHRINES: HealingShrineDef[] = [
+  { id: 'heal_i2', islandId: 2, x: -6.4, y: 1.5, z: -38.5, healAmount: 35 },
+  { id: 'heal_i4', islandId: 4, x: 47.0, y: 5.0, z: -90.0, healAmount: 35 },
+  { id: 'heal_i6', islandId: 6, x: -41.5, y: 9.2, z: -91.2, healAmount: 40 },
+  { id: 'heal_i7', islandId: 7, x: -50.0, y: 11.5, z: -124.0, healAmount: 40 },
 ];
 
 export const CHECKPOINTS: CheckpointDef[] = [
@@ -150,6 +276,9 @@ export const CHECKPOINTS: CheckpointDef[] = [
   { id: 3, islandId: 3, x: 33.0, y: 3.2, z: -49.5 },
   { id: 4, islandId: 4, x: 41.5, y: 5.0, z: -84.5 },
   { id: 5, islandId: 5, x: 4.5, y: 7.0, z: -93.5 },
+  { id: 6, islandId: 6, x: -36.0, y: 9.2, z: -85.0 },
+  { id: 7, islandId: 7, x: -44.0, y: 11.5, z: -120.5 },
+  { id: 8, islandId: 8, x: -9.5, y: 14.0, z: -145.0 },
 ];
 
 export const ENEMY_SPAWNS: EnemySpawnDef[] = [
@@ -230,8 +359,8 @@ export const ENEMY_SPAWNS: EnemySpawnDef[] = [
     homeX: -3.0,
     homeY: 8.7,
     homeZ: -98.0,
-    patrolEndX: 2.0,
-    patrolEndZ: -88.5,
+    patrolEndX: -9.5,
+    patrolEndZ: -89.0,
     orbitRadius: 4.5,
     detectRange: 10.0,
     speed: 4.8,
@@ -242,28 +371,127 @@ export const ENEMY_SPAWNS: EnemySpawnDef[] = [
     islandId: 5,
     archetype: 'tempest_orbiter',
     homeX: -7.5,
-    homeY: 10.6,
+    homeY: 10.5,
     homeZ: -93.5,
     patrolEndX: -7.5,
     patrolEndZ: -93.5,
-    orbitRadius: 6.2,
-    detectRange: 15.0,
+    orbitRadius: 5.6,
+    detectRange: 14.0,
     speed: 4.0,
     damage: 22,
+  },
+  {
+    id: 'e6_seeker',
+    islandId: 6,
+    archetype: 'seeker_storm',
+    homeX: -43.5,
+    homeY: 11.0,
+    homeZ: -84.0,
+    patrolEndX: -43.5,
+    patrolEndZ: -84.0,
+    orbitRadius: 4.8,
+    detectRange: 11.5,
+    speed: 5.7,
+    damage: 24,
+  },
+  {
+    id: 'e6_orbiter',
+    islandId: 6,
+    archetype: 'tempest_orbiter',
+    homeX: -46.0,
+    homeY: 12.6,
+    homeZ: -82.0,
+    patrolEndX: -46.0,
+    patrolEndZ: -82.0,
+    orbitRadius: 5.2,
+    detectRange: 14.5,
+    speed: 4.1,
+    damage: 22,
+  },
+  {
+    id: 'e7_patrol',
+    islandId: 7,
+    archetype: 'patrol_sentinel',
+    homeX: -40.5,
+    homeY: 13.3,
+    homeZ: -126.0,
+    patrolEndX: -47.5,
+    patrolEndZ: -133.5,
+    orbitRadius: 4.6,
+    detectRange: 11.0,
+    speed: 5.0,
+    damage: 24,
+  },
+  {
+    id: 'e7_orbiter',
+    islandId: 7,
+    archetype: 'tempest_orbiter',
+    homeX: -44.0,
+    homeY: 15.0,
+    homeZ: -130.0,
+    patrolEndX: -44.0,
+    patrolEndZ: -130.0,
+    orbitRadius: 5.8,
+    detectRange: 15.0,
+    speed: 4.2,
+    damage: 24,
+  },
+  {
+    id: 'e8_patrol',
+    islandId: 8,
+    archetype: 'patrol_sentinel',
+    homeX: -3.5,
+    homeY: 15.8,
+    homeZ: -149.5,
+    patrolEndX: 3.5,
+    patrolEndZ: -140.5,
+    orbitRadius: 4.8,
+    detectRange: 11.5,
+    speed: 5.2,
+    damage: 25,
+  },
+  {
+    id: 'e8_seeker',
+    islandId: 8,
+    archetype: 'seeker_storm',
+    homeX: 2.0,
+    homeY: 16.0,
+    homeZ: -146.5,
+    patrolEndX: 2.0,
+    patrolEndZ: -146.5,
+    orbitRadius: 5.2,
+    detectRange: 12.0,
+    speed: 5.8,
+    damage: 25,
+  },
+  {
+    id: 'e8_orbiter',
+    islandId: 8,
+    archetype: 'tempest_orbiter',
+    homeX: 5.5,
+    homeY: 17.8,
+    homeZ: -145.0,
+    patrolEndX: 5.5,
+    patrolEndZ: -145.0,
+    orbitRadius: 6.4,
+    detectRange: 16.0,
+    speed: 4.3,
+    damage: 24,
   },
 ];
 
 export const PORTAL_DEF: PortalDef = {
-  x: -11.0,
-  y: 7.8,
-  z: -93.5,
+  x: 9.0,
+  y: 14.8,
+  z: -145.0,
   radius: 2.3,
-  facingYaw: Math.PI * 0.5,
+  facingYaw: -Math.PI * 0.5,
 };
 
 export const INITIAL_PLAYER_SPAWN = {
   x: 0,
   y: 0,
   z: 9.0,
-  yaw: 0, // facing -Z toward Crystal 1 and Island 2
+  yaw: 0,
 };
+

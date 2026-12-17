@@ -4,7 +4,10 @@ import {
   calculateFinalScore,
   checkCheckpointActivation,
   checkCrystalCollection,
+  checkHealingShrines,
   checkPortalEntry,
+  checkRelicCollection,
+  checkWindUpdrafts,
   createInitialPlayerState,
   evaluateMovingPlatforms,
   respawnAtCheckpoint,
@@ -20,11 +23,15 @@ import {
   CHECKPOINTS,
   CRYSTALS,
   ENEMY_SPAWNS,
+  HEALING_SHRINES,
   ISLANDS,
   MOVING_PLATFORMS,
   PORTAL_DEF,
+  SKY_RELICS,
   TOTAL_CRYSTALS,
   TOTAL_ISLANDS,
+  TOTAL_RELICS,
+  WIND_UPDRAFTS,
 } from '../game/worldData';
 import type {
   EnemyState,
@@ -42,14 +49,20 @@ import {
   createBoxPlatformMesh,
   createCheckpointVisual,
   createCrystalVisual,
+  createHealingShrineVisual,
   createPlayerRig,
   createPortalVisual,
   createSentinelVisual,
+  createSkyRelicVisual,
+  createWindUpdraftVisual,
   type CheckpointVisual,
   type CrystalVisual,
+  type HealingShrineVisual,
   type PlayerRig,
   type PortalVisual,
   type SentinelVisual,
+  type SkyRelicVisual,
+  type WindUpdraftVisual,
 } from './models';
 import { createProceduralTextures, type ProceduralTextureSet } from './textures';
 
@@ -131,6 +144,9 @@ export class SkyWorldEngine {
 
   private playerRig: PlayerRig;
   private crystalVisuals: CrystalVisual[] = [];
+  private relicVisuals: SkyRelicVisual[] = [];
+  private updraftVisuals: WindUpdraftVisual[] = [];
+  private shrineVisuals: HealingShrineVisual[] = [];
   private checkpointVisuals: CheckpointVisual[] = [];
   private sentinelVisuals: SentinelVisual[] = [];
   private portalVisual: PortalVisual;
@@ -150,7 +166,11 @@ export class SkyWorldEngine {
   private enemies: EnemyState[] = createEnemyStates(ENEMY_SPAWNS);
   private bolts: StormBolt[] = createStormBoltPool(BOLT_POOL_SIZE);
   private crystalsCollected: boolean[] = CRYSTALS.map(() => false);
+  private relicsCollected: boolean[] = SKY_RELICS.map(() => false);
+  private shrineCooldowns: number[] = HEALING_SHRINES.map(() => 0);
   private portalUnlocked = false;
+  private windBoostCooldown = 0;
+  private glideParticleAccum = 0;
 
   private phase: GamePhase = 'title';
   private elapsedRunSeconds = 0;
@@ -232,9 +252,9 @@ export class SkyWorldEngine {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x5ea9f0);
-    this.scene.fog = new THREE.FogExp2(0x8bc7f7, 0.0011);
+    this.scene.fog = new THREE.FogExp2(0x8bc7f7, 0.0009);
 
-    this.camera = new THREE.PerspectiveCamera(aspect < 0.8 ? 68 : 58, aspect, 0.25, 420);
+    this.camera = new THREE.PerspectiveCamera(aspect < 0.8 ? 68 : 58, aspect, 0.25, 480);
 
     // Studio PBR environment reflection via RoomEnvironment (mandatory on all devices)
     const pmrem = new THREE.PMREMGenerator(this.renderer);
@@ -248,7 +268,7 @@ export class SkyWorldEngine {
       THREE.MathUtils.degToRad(52),
       THREE.MathUtils.degToRad(26),
     );
-    const skyGeo = new THREE.SphereGeometry(350, 32, 20);
+    const skyGeo = new THREE.SphereGeometry(400, 32, 20);
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
@@ -359,6 +379,23 @@ export class SkyWorldEngine {
       this.crystalVisuals.push(vis);
     });
 
+    // Build Golden Sky Relics, Wind Updrafts, and Healing Shrines
+    for (const r of SKY_RELICS) {
+      const vis = createSkyRelicVisual(r);
+      this.scene.add(vis.group);
+      this.relicVisuals.push(vis);
+    }
+    for (const u of WIND_UPDRAFTS) {
+      const vis = createWindUpdraftVisual(u);
+      this.scene.add(vis.group);
+      this.updraftVisuals.push(vis);
+    }
+    for (const s of HEALING_SHRINES) {
+      const vis = createHealingShrineVisual(s);
+      this.scene.add(vis.group);
+      this.shrineVisuals.push(vis);
+    }
+
     // Build Checkpoints
     for (const cp of CHECKPOINTS) {
       const vis = createCheckpointVisual(cp);
@@ -426,25 +463,24 @@ export class SkyWorldEngine {
     this.cloudMesh = new THREE.InstancedMesh(puffGeo, puffMat, count);
     this.cloudMesh.frustumCulled = false;
 
-    const worldCenterX = 19;
-    const worldCenterZ = -46;
+    const worldCenterX = -1;
+    const worldCenterZ = -73;
 
     for (let c = 0; c < clusters; c++) {
       const isHorizon = c % 3 === 2;
       const clusterAngle = (c / clusters) * Math.PI * 2 + (c % 5) * 0.16;
       const phase = c * 0.65;
 
-      // Horizon clouds orbit well outside all islands & camera paths (archipelago outer radius ~78m).
-      // Under-world clouds drift strictly below y = -11 so they never cover any island, bridge, player, or camera.
-      const orbitRadius = isHorizon ? 108 + (c % 5) * 14 : 16 + (c % 7) * 13;
-      const baseScale = isHorizon ? 6.2 + (c % 4) * 1.8 : 4.0 + (c % 5) * 1.3;
-      const yBase = isHorizon ? -6 + (c % 4) * 3.0 : -26 + (c % 4) * 2.8;
+      // Horizon clouds orbit well outside all 8 islands & camera paths (archipelago outer radius ~96m).
+      // Under-world clouds drift strictly below y = -11.5 so they never cover any island, bridge, player, or camera.
+      const orbitRadius = isHorizon ? 128 + (c % 5) * 14 : 18 + (c % 7) * 14;
+      const baseScale = isHorizon ? 6.6 + (c % 4) * 1.8 : 4.0 + (c % 5) * 1.3;
+      const yBase = isHorizon ? -6 + (c % 4) * 3.4 : -26 + (c % 4) * 2.8;
       const cx = Math.cos(clusterAngle) * orbitRadius + worldCenterX;
       const cz = Math.sin(clusterAngle) * orbitRadius + worldCenterZ;
-      const speed = isHorizon ? 0.008 + (c % 4) * 0.003 : 0.48 + (c % 4) * 0.2;
+      const speed = isHorizon ? 0.007 + (c % 4) * 0.003 : 0.48 + (c % 4) * 0.2;
 
       const lobes: Array<[number, number, number, number, number, number, number]> = [
-        // [offsetX, offsetY, offsetZ, sx, sy, sz, phaseOffset]
         [0, baseScale * 0.16, 0, baseScale * 1.25, baseScale * 0.56, baseScale * 1.1, 0],
         [-baseScale * 0.85, -baseScale * 0.08, baseScale * 0.18, baseScale * 0.92, baseScale * 0.44, baseScale * 0.88, 0.3],
         [baseScale * 0.9, -baseScale * 0.1, -baseScale * 0.22, baseScale * 0.96, baseScale * 0.44, baseScale * 0.86, 0.6],
@@ -473,7 +509,7 @@ export class SkyWorldEngine {
   }
 
   private initSkyMotes(): void {
-    const count = 80;
+    const count = 110;
     const geo = new THREE.OctahedronGeometry(0.11, 0);
     const mat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
@@ -487,9 +523,9 @@ export class SkyWorldEngine {
     for (let i = 0; i < count; i++) {
       const t = i / count;
       this.moteData.push({
-        baseX: -24 + ((i * 37) % 88),
-        baseY: -2 + ((i * 19) % 18),
-        baseZ: -102 + t * 116,
+        baseX: -54 + ((i * 37) % 108),
+        baseY: -1 + ((i * 19) % 22),
+        baseZ: -158 + t * 172,
         radius: 1.1 + (i % 4) * 0.65,
         speed: 0.55 + (i % 5) * 0.22,
         phase: i * 0.85,
@@ -607,7 +643,11 @@ export class SkyWorldEngine {
     this.enemies = createEnemyStates(ENEMY_SPAWNS);
     this.bolts = createStormBoltPool(BOLT_POOL_SIZE);
     this.crystalsCollected = CRYSTALS.map(() => false);
+    this.relicsCollected = SKY_RELICS.map(() => false);
+    this.shrineCooldowns = HEALING_SHRINES.map(() => 0);
     this.portalUnlocked = false;
+    this.windBoostCooldown = 0;
+    this.glideParticleAccum = 0;
     this.elapsedRunSeconds = 0;
     this.damageTaken = 0;
     this.hitstopTimer = 0;
@@ -616,7 +656,7 @@ export class SkyWorldEngine {
     this.cameraPitch = 0.34;
     this.keysDown.clear();
     this.jumpJustPressed = false;
-    this.showBanner('Island 1 · Dawn Meadow Haven');
+    this.showBanner('Island 1 · Dawn Meadow Haven (Hold Jump in Air to Glide!)');
     this.setPhase('playing');
     const dist = this.camera.aspect < 0.8 ? 10.2 : 7.8;
     this.visualPlayerY = this.player.y;
@@ -656,6 +696,8 @@ export class SkyWorldEngine {
     this.player = createInitialPlayerState();
     this.enemies = createEnemyStates(ENEMY_SPAWNS);
     this.crystalsCollected = CRYSTALS.map(() => false);
+    this.relicsCollected = SKY_RELICS.map(() => false);
+    this.shrineCooldowns = HEALING_SHRINES.map(() => 0);
     this.portalUnlocked = false;
     this.setPhase('title');
     this.emitHudSnapshot();
@@ -937,9 +979,45 @@ export class SkyWorldEngine {
       this.audio.playFootstep();
     }
 
+    for (let i = 0; i < this.shrineCooldowns.length; i++) {
+      if (this.shrineCooldowns[i] > 0) {
+        this.shrineCooldowns[i] = Math.max(0, this.shrineCooldowns[i] - dt);
+      }
+    }
+    if (this.windBoostCooldown > 0) {
+      this.windBoostCooldown = Math.max(0, this.windBoostCooldown - dt);
+    }
+
     if (this.player.currentIslandId !== prevIsland) {
       const isl = ISLANDS.find((i) => i.id === this.player.currentIslandId);
-      if (isl) this.showBanner(`Island ${isl.id} · ${isl.name}`);
+      if (isl) this.showBanner(`Level ${isl.id} · ${isl.name}`);
+    }
+
+    // Wind trail sparkles when gliding
+    if (this.player.animState === 'glide') {
+      this.glideParticleAccum += dt;
+      if (this.glideParticleAccum >= 0.08) {
+        this.glideParticleAccum = 0;
+        this.spawnBurst(this.player.x, this.player.y + 0.9, this.player.z, 2, 0xbae6fd, 1.4, 0.55);
+      }
+    }
+
+    // Wind Updraft launch
+    const updraft = checkWindUpdrafts(this.player, WIND_UPDRAFTS);
+    if (updraft && this.windBoostCooldown <= 0) {
+      this.windBoostCooldown = 0.45;
+      this.audio.playWindBoost();
+      this.spawnBurst(updraft.x, updraft.y + 0.6, updraft.z, 16, 0x7dd3fc, 5.4, 1.0);
+      this.showBanner('Sky Updraft! Hold Jump to Glide');
+    }
+
+    // Healing Shrines
+    const healedShrine = checkHealingShrines(this.player, HEALING_SHRINES, this.shrineCooldowns);
+    if (healedShrine) {
+      this.audio.playHeal();
+      this.spawnBurst(healedShrine.x, healedShrine.y + 0.9, healedShrine.z, 18, 0x34d399, 4.6, 1.0);
+      this.showBanner(`Spirit Shrine Restored (+${healedShrine.healAmount} HP)`);
+      this.emitHudSnapshot();
     }
 
     // Checkpoints
@@ -949,6 +1027,21 @@ export class SkyWorldEngine {
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 15);
       this.spawnBurst(cp.x, cp.y + 0.9, cp.z, 14, 0x38bdf8, 4.4, 1.0);
       this.showBanner(`Checkpoint ${cp.id} Activated (+15 HP)`);
+      this.emitHudSnapshot();
+    }
+
+    // Golden Sky Relics
+    const newRelics = checkRelicCollection(this.player, SKY_RELICS, this.relicsCollected);
+    if (newRelics.length > 0) {
+      this.audio.playRelicCollect();
+      for (const id of newRelics) {
+        const rel = SKY_RELICS.find((r) => r.id === id);
+        if (rel) {
+          this.spawnBurst(rel.x, rel.y + 1.0, rel.z, 18, 0xfde047, 5.0, 1.05);
+        }
+      }
+      const rCount = this.relicsCollected.filter(Boolean).length;
+      this.showBanner(`Golden Sky Relic ${rCount}/${TOTAL_RELICS} (+150)`);
       this.emitHudSnapshot();
     }
 
@@ -968,7 +1061,7 @@ export class SkyWorldEngine {
         this.portalUnlocked = true;
         this.audio.playPortalActivate();
         this.cameraTrauma = Math.min(1, this.cameraTrauma + 0.35);
-        this.showBanner('All 5 Crystals Gathered! Enter the Ancient Portal!');
+        this.showBanner(`All ${TOTAL_CRYSTALS} Crystals Gathered! Enter the Summit Portal!`);
       } else {
         this.showBanner(`Sky Crystal ${count} / ${TOTAL_CRYSTALS} Collected`);
       }
@@ -1037,6 +1130,7 @@ export class SkyWorldEngine {
 
   private finishRun(outcome: 'victory' | 'defeat'): void {
     const count = this.crystalsCollected.filter(Boolean).length;
+    const relicCount = this.relicsCollected.filter(Boolean).length;
     const finalScore = calculateFinalScore(
       count,
       this.player.hp,
@@ -1044,6 +1138,7 @@ export class SkyWorldEngine {
       this.damageTaken,
       outcome === 'victory',
       this.player.activeCheckpointId,
+      relicCount,
     );
     const prevBest = this.bestScore;
     this.bestScore = saveBestScore(finalScore);
@@ -1064,6 +1159,8 @@ export class SkyWorldEngine {
       bestScore: this.bestScore,
       crystalsCount: count,
       totalCrystals: TOTAL_CRYSTALS,
+      relicsCount: relicCount,
+      totalRelics: TOTAL_RELICS,
       islandReached: isl.id,
       islandName: isl.name,
       elapsedSeconds: this.elapsedRunSeconds,
@@ -1098,12 +1195,23 @@ export class SkyWorldEngine {
 
     const p = this.player.gaitPhase;
     const anim = this.player.animState;
-    if (anim === 'walk' || anim === 'run') {
+    if (anim === 'glide') {
+      this.playerRig.leftLeg.rotation.x = 0.25;
+      this.playerRig.rightLeg.rotation.x = -0.18;
+      this.playerRig.leftArm.rotation.x = -0.35;
+      this.playerRig.rightArm.rotation.x = -0.35;
+      this.playerRig.leftArm.rotation.z = -1.15;
+      this.playerRig.rightArm.rotation.z = 1.15;
+      this.playerRig.torso.rotation.x = -0.22;
+      this.playerRig.cape.rotation.x = 1.08 + Math.sin(this.worldTime * 16) * 0.14;
+    } else if (anim === 'walk' || anim === 'run') {
       const amp = anim === 'run' ? 0.85 : 0.55;
       this.playerRig.leftLeg.rotation.x = Math.sin(p) * amp;
       this.playerRig.rightLeg.rotation.x = -Math.sin(p) * amp;
       this.playerRig.leftArm.rotation.x = -Math.sin(p) * amp * 0.85;
       this.playerRig.rightArm.rotation.x = Math.sin(p) * amp * 0.85;
+      this.playerRig.leftArm.rotation.z *= 1 - Math.exp(-12 * dt);
+      this.playerRig.rightArm.rotation.z *= 1 - Math.exp(-12 * dt);
       this.playerRig.torso.position.y = 0.72 + Math.abs(Math.cos(p)) * 0.06;
       this.playerRig.torso.rotation.x = anim === 'run' ? -0.16 : -0.07;
       this.playerRig.cape.rotation.x = 0.32 + Math.sin(this.worldTime * 11) * 0.12;
@@ -1113,6 +1221,8 @@ export class SkyWorldEngine {
       this.playerRig.rightLeg.rotation.x = -tuck * 0.6;
       this.playerRig.leftArm.rotation.x = -0.95;
       this.playerRig.rightArm.rotation.x = -0.95;
+      this.playerRig.leftArm.rotation.z *= 1 - Math.exp(-12 * dt);
+      this.playerRig.rightArm.rotation.z *= 1 - Math.exp(-12 * dt);
       this.playerRig.torso.rotation.x = anim === 'jump' ? -0.1 : 0.1;
       this.playerRig.cape.rotation.x = 0.55 + Math.sin(this.worldTime * 14) * 0.16;
     } else {
@@ -1122,6 +1232,8 @@ export class SkyWorldEngine {
       this.playerRig.rightLeg.rotation.x *= 1 - Math.exp(-12 * dt);
       this.playerRig.leftArm.rotation.x = breath * 0.05;
       this.playerRig.rightArm.rotation.x = -breath * 0.05;
+      this.playerRig.leftArm.rotation.z *= 1 - Math.exp(-12 * dt);
+      this.playerRig.rightArm.rotation.z *= 1 - Math.exp(-12 * dt);
       this.playerRig.torso.position.y = 0.72 + breath * 0.02;
       this.playerRig.torso.rotation.x *= 1 - Math.exp(-10 * dt);
       this.playerRig.cape.rotation.x = 0.16 + Math.sin(this.worldTime * 3.1) * 0.04;
@@ -1141,6 +1253,43 @@ export class SkyWorldEngine {
         cv.ring.rotation.z += dt * 1.8;
         cv.ring.position.y = cv.gem.position.y;
       }
+    }
+
+    // Golden Sky Relics rotation & visibility
+    for (let i = 0; i < this.relicVisuals.length; i++) {
+      const rv = this.relicVisuals[i];
+      const got = this.relicsCollected[i];
+      rv.star.visible = !got;
+      rv.halo.visible = !got;
+      if (!got) {
+        rv.star.rotation.y += dt * 2.1;
+        rv.star.position.y = 1.05 + Math.sin(this.worldTime * 3.0 + i) * 0.16;
+        rv.halo.rotation.y -= dt * 1.4;
+        rv.halo.position.y = rv.star.position.y;
+      }
+    }
+
+    // Wind Updraft rising vortex rings
+    for (let i = 0; i < this.updraftVisuals.length; i++) {
+      const uv = this.updraftVisuals[i];
+      const def = WIND_UPDRAFTS[i];
+      for (let r = 0; r < uv.rings.length; r++) {
+        const ring = uv.rings[r];
+        const cycle = ((this.worldTime * 0.85 + r / uv.rings.length) % 1);
+        ring.position.y = 0.25 + cycle * Math.min(5.2, def.height);
+        const s = 0.72 + cycle * 0.45;
+        ring.scale.set(s, s, 1);
+      }
+    }
+
+    // Healing Shrines glow/cooldown
+    for (let i = 0; i < this.shrineVisuals.length; i++) {
+      const sv = this.shrineVisuals[i];
+      const ready = this.shrineCooldowns[i] <= 0;
+      sv.crystal.rotation.y += dt * (ready ? 1.8 : 0.4);
+      sv.crystal.position.y = 0.95 + Math.sin(this.worldTime * 2.8 + i) * 0.12;
+      sv.crystalMat.emissiveIntensity = ready ? 1.65 : 0.15;
+      sv.ringMat.opacity = ready ? 0.55 + Math.sin(this.worldTime * 4) * 0.12 : 0.14;
     }
 
     // Checkpoints glow
@@ -1227,11 +1376,11 @@ export class SkyWorldEngine {
       const c = this.cloudData[i];
       if (c.isOrbit) {
         c.orbitAngle += c.speed * dt;
-        c.x = 19 + Math.cos(c.orbitAngle) * c.orbitRadius + c.lobeOffsetX;
-        c.z = -46 + Math.sin(c.orbitAngle) * c.orbitRadius + c.lobeOffsetZ;
+        c.x = -1 + Math.cos(c.orbitAngle) * c.orbitRadius + c.lobeOffsetX;
+        c.z = -73 + Math.sin(c.orbitAngle) * c.orbitRadius + c.lobeOffsetZ;
       } else {
         c.x += c.speed * dt;
-        if (c.x > 145) c.x -= 255;
+        if (c.x > 165) c.x -= 310;
       }
       _vec3.set(c.x, c.y + Math.sin(this.worldTime * 0.4 + c.phase) * 0.45, c.z);
       _quat.identity();
@@ -1355,6 +1504,7 @@ export class SkyWorldEngine {
 
   private emitHudSnapshot(): void {
     const count = this.crystalsCollected.filter(Boolean).length;
+    const relicCount = this.relicsCollected.filter(Boolean).length;
     const isl = ISLANDS.find((i) => i.id === this.player.currentIslandId) ?? ISLANDS[0];
     const liveScore =
       this.phase === 'title'
@@ -1366,6 +1516,7 @@ export class SkyWorldEngine {
             this.damageTaken,
             this.portalUnlocked && this.phase === 'victory',
             this.player.activeCheckpointId,
+            relicCount,
           );
     this.callbacks.onHudUpdate({
       phase: this.phase,
@@ -1374,6 +1525,9 @@ export class SkyWorldEngine {
       crystalsCollected: [...this.crystalsCollected],
       crystalCount: count,
       totalCrystals: TOTAL_CRYSTALS,
+      relicCount,
+      totalRelics: TOTAL_RELICS,
+      isGliding: this.player.animState === 'glide',
       score: liveScore,
       bestScore: Math.max(this.bestScore, liveScore),
       islandId: isl.id,

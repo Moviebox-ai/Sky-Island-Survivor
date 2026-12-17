@@ -87,8 +87,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             compact ? 'text-xs mb-3.5' : 'text-sm sm:text-base mb-7'
           }`}
         >
-          Traverse five suspended sanctuaries above the clouds, gather five sky crystals, evade
-          Storm Sentinels, and awaken the ancient escape portal.
+          Soar across eight suspended sanctuaries above the clouds, ride wind updrafts with your
+          Sky Glider, gather eight sky crystals &amp; golden relics, and open the summit portal.
         </p>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -135,7 +135,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       <div className="relative z-10 text-xs sm:text-sm text-slate-200/85 hud-stroke tracking-wide">
         <span>WASD / Arrows Move</span>
         <span className="mx-2" aria-hidden="true">·</span>
-        <span>Space Jump</span>
+        <span>Space Jump / Hold Glide</span>
         <span className="mx-2" aria-hidden="true">·</span>
         <span>Shift Sprint</span>
         <span className="mx-2" aria-hidden="true">·</span>

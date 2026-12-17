@@ -9,7 +9,7 @@ import { AudioManager } from './engine/audio';
 import { SkyWorldEngine } from './engine/SkyWorldEngine';
 import { loadBestScore, loadSettings, saveSettings } from './game/storage';
 import type { GamePhase, GameSettings, HudSnapshot, RunSummary } from './game/types';
-import { TOTAL_CRYSTALS, TOTAL_ISLANDS } from './game/worldData';
+import { TOTAL_CRYSTALS, TOTAL_ISLANDS, TOTAL_RELICS } from './game/worldData';
 import { playgama } from './sdk/playgama';
 
 function detectTouchDevice(): boolean {
@@ -52,9 +52,12 @@ const INITIAL_HUD: HudSnapshot = {
   phase: 'title',
   hp: 100,
   maxHp: 100,
-  crystalsCollected: [false, false, false, false, false],
+  crystalsCollected: Array.from({ length: TOTAL_CRYSTALS }, () => false),
   crystalCount: 0,
   totalCrystals: TOTAL_CRYSTALS,
+  relicCount: 0,
+  totalRelics: TOTAL_RELICS,
+  isGliding: false,
   score: 0,
   bestScore: loadBestScore(),
   islandId: 1,

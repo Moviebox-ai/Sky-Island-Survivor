@@ -14,7 +14,16 @@ interface GameHudProps {
   hudButtonScale?: number;
 }
 
-const CRYSTAL_COLORS = ['#38bdf8', '#34d399', '#60a5fa', '#fbbf24', '#a78bfa'];
+const CRYSTAL_COLORS = [
+  '#38bdf8',
+  '#34d399',
+  '#60a5fa',
+  '#fbbf24',
+  '#4ade80',
+  '#f43f5e',
+  '#818cf8',
+  '#a78bfa',
+];
 
 function formatTime(seconds: number): string {
   const whole = Math.max(0, Math.floor(seconds));
@@ -123,11 +132,20 @@ export const GameHud: React.FC<GameHudProps> = ({
             </span>
             <span aria-hidden="true">·</span>
             <span>
-              Best <strong className="font-mono-num text-slate-100">{hud.bestScore}</strong>
+              Relics{' '}
+              <strong className="font-mono-num text-yellow-200">
+                {hud.relicCount}/{hud.totalRelics}
+              </strong>
             </span>
             <span aria-hidden="true">·</span>
             <span className="font-mono-num text-slate-200">{formatTime(hud.elapsedSeconds)}</span>
           </div>
+
+          {hud.isGliding && (
+            <div className="mt-1 text-[10px] font-semibold tracking-wider uppercase text-sky-300">
+              Sky Glider Active
+            </div>
+          )}
         </div>
 
         {/* Top-Center Cluster: 5 Sky Crystal Sockets + Objective */}
@@ -138,7 +156,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             }`}
           >
             <div
-              className="flex items-center gap-1.5"
+              className="flex items-center gap-1"
               aria-label={`Crystals collected ${hud.crystalCount} of ${hud.totalCrystals}`}
             >
               {hud.crystalsCollected.map((collected, idx) => {
@@ -147,7 +165,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   <svg
                     key={idx}
                     viewBox="0 0 24 24"
-                    className={compact ? 'w-5 h-5' : 'w-6 h-6'}
+                    className={compact ? 'w-4 h-4' : 'w-5 h-5'}
                     aria-hidden="true"
                   >
                     <path
@@ -169,7 +187,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             <div className="text-[11px] font-medium text-sky-200 tracking-wide">
               {hud.portalUnlocked
                 ? 'Portal Awakened · Reach the Summit Gate'
-                : 'Gather 5 Sky Crystals to Open Portal'}
+                : `Gather ${hud.totalCrystals} Sky Crystals to Open Portal`}
             </div>
           </div>
         )}
