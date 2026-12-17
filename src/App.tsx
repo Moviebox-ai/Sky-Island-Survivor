@@ -85,7 +85,9 @@ export default function App() {
   }));
 
   const isRotatedLandscape = viewport.height > viewport.width;
+  const stageWidth = isRotatedLandscape ? viewport.height : viewport.width;
   const stageHeight = isRotatedLandscape ? viewport.width : viewport.height;
+  const isWideStage = stageWidth >= 640;
   const isCompactLandscape = stageHeight < 500;
 
   useEffect(() => {
@@ -308,6 +310,8 @@ export default function App() {
             engineRef.current?.pauseGame();
             setSettingsOpen(true);
           }}
+          isWideStage={isWideStage}
+          compact={isCompactLandscape}
         />
       )}
 

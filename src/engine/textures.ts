@@ -50,7 +50,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   grCtx.fillRect(0, 0, 512, 512);
 
   const randG = seededRand(1042);
-  // Soft organic turf patches
+  // Soft organic turf patches (wrapped at 512px edges for seamless tiling)
   for (let i = 0; i < 420; i++) {
     const x = randG() * 512;
     const y = randG() * 512;
@@ -58,40 +58,60 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     const shade = randG();
     gCtx.fillStyle =
       shade < 0.4 ? 'rgba(42, 88, 38, 0.22)' : shade < 0.78 ? 'rgba(94, 154, 68, 0.2)' : 'rgba(132, 178, 76, 0.16)';
-    gCtx.beginPath();
-    gCtx.arc(x, y, r, 0, Math.PI * 2);
-    gCtx.fill();
+    for (const ox of [-512, 0, 512]) {
+      for (const oy of [-512, 0, 512]) {
+        const px = x + ox;
+        const py = y + oy;
+        if (px + r < 0 || px - r > 512 || py + r < 0 || py - r > 512) continue;
+        gCtx.beginPath();
+        gCtx.arc(px, py, r, 0, Math.PI * 2);
+        gCtx.fill();
+      }
+    }
   }
-  // Individual grass blade strokes
+  // Individual grass blade strokes (wrapped across tile edges)
   for (let i = 0; i < 6500; i++) {
     const x = randG() * 512;
     const y = randG() * 512;
     const len = 4 + randG() * 9;
     const ang = -Math.PI * 0.5 + (randG() - 0.5) * 0.9;
+    const dx = Math.cos(ang) * len;
+    const dy = Math.sin(ang) * len;
     const tone = randG();
-    gCtx.strokeStyle =
+    const strokeCol =
       tone < 0.35
         ? 'rgba(50, 96, 44, 0.45)'
         : tone < 0.75
           ? 'rgba(104, 164, 72, 0.45)'
           : 'rgba(154, 198, 92, 0.38)';
-    gCtx.lineWidth = 1.2 + randG() * 1.1;
-    gCtx.beginPath();
-    gCtx.moveTo(x, y);
-    gCtx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
-    gCtx.stroke();
-
+    const lw = 1.2 + randG() * 1.1;
     const bVal = Math.floor(110 + tone * 115);
-    gbCtx.strokeStyle = `rgba(${bVal},${bVal},${bVal},0.48)`;
-    gbCtx.lineWidth = 1.2;
-    gbCtx.beginPath();
-    gbCtx.moveTo(x, y);
-    gbCtx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
-    gbCtx.stroke();
-
+    const bCol = `rgba(${bVal},${bVal},${bVal},0.48)`;
     const rVal = Math.floor(185 + (1 - tone) * 55);
-    grCtx.fillStyle = `rgba(${rVal},${rVal},${rVal},0.35)`;
-    grCtx.fillRect(x, y, 2, 2);
+    const rCol = `rgba(${rVal},${rVal},${rVal},0.35)`;
+
+    for (const ox of x < 16 ? [0, 512] : x > 496 ? [0, -512] : [0]) {
+      for (const oy of y < 16 ? [0, 512] : y > 496 ? [0, -512] : [0]) {
+        const px = x + ox;
+        const py = y + oy;
+        gCtx.strokeStyle = strokeCol;
+        gCtx.lineWidth = lw;
+        gCtx.beginPath();
+        gCtx.moveTo(px, py);
+        gCtx.lineTo(px + dx, py + dy);
+        gCtx.stroke();
+
+        gbCtx.strokeStyle = bCol;
+        gbCtx.lineWidth = 1.2;
+        gbCtx.beginPath();
+        gbCtx.moveTo(px, py);
+        gbCtx.lineTo(px + dx, py + dy);
+        gbCtx.stroke();
+
+        grCtx.fillStyle = rCol;
+        grCtx.fillRect(px, py, 2, 2);
+      }
+    }
   }
   // Tiny sunlit wildflower flecks
   for (let i = 0; i < 140; i++) {

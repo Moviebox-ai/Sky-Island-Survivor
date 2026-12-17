@@ -31,10 +31,12 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
 
   const maxRadius = compact ? 36 : 42;
 
-  const toStageCoords = (clientX: number, clientY: number) =>
-    rotatedLandscape
-      ? { x: clientY, y: viewportWidth - clientX }
+  const toStageCoords = (clientX: number, clientY: number) => {
+    const liveWidth = typeof window !== 'undefined' ? window.innerWidth : viewportWidth;
+    return rotatedLandscape
+      ? { x: clientY, y: liveWidth - clientX }
       : { x: clientX, y: clientY };
+  };
 
   const handleJoyDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();

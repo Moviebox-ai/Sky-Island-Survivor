@@ -172,6 +172,8 @@ export class SkyWorldEngine {
   private lastPointerX = 0;
   private lastPointerY = 0;
   private rotatedLandscape = false;
+  private visualPlayerY = 0;
+  private currentCamDist = 7.8;
 
   private raycaster = new THREE.Raycaster();
   private resizeObserver: ResizeObserver | null = null;
@@ -310,14 +312,18 @@ export class SkyWorldEngine {
     for (const isl of ISLANDS) {
       const grp = buildIslandGroup(isl, this.textures, this.isSoftwareGl);
       this.scene.add(grp);
-      this.collidableMeshes.push(grp);
+      grp.traverse((child) => {
+        if (child.userData.camCollider) this.collidableMeshes.push(child);
+      });
     }
 
     // Build Bridges & Stone Platforms
     for (const box of BOX_PLATFORMS) {
       const mesh = createBoxPlatformMesh(box, this.textures, this.isSoftwareGl);
       this.scene.add(mesh);
-      this.collidableMeshes.push(mesh);
+      mesh.traverse((child) => {
+        if (child.userData.camCollider) this.collidableMeshes.push(child);
+      });
     }
 
     // Build Moving Floating Rafts
@@ -610,6 +616,8 @@ export class SkyWorldEngine {
     this.showBanner('Island 1 · Dawn Meadow Haven');
     this.setPhase('playing');
     const dist = this.camera.aspect < 0.8 ? 10.2 : 7.8;
+    this.visualPlayerY = this.player.y;
+    this.currentCamDist = dist;
     this.camera.fov = this.camera.aspect < 0.8 ? 68 : 58;
     this.camera.updateProjectionMatrix();
     this.camera.position.set(
@@ -750,13 +758,15 @@ export class SkyWorldEngine {
   };
 
   private handleResize = () => {
-    const w = Math.max(1, this.container.clientWidth);
-    const h = Math.max(1, this.container.clientHeight);
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    if (w < 2 || h < 2) return;
     const aspect = w / h;
     this.camera.aspect = aspect;
     this.camera.fov = aspect < 0.8 ? 68 : 58;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this.renderFrame();
   };
 
   private handleContextLost = (e: Event) => {
@@ -1060,8 +1070,15 @@ export class SkyWorldEngine {
   }
 
   private syncVisualsFromState(dt: number): void {
+    // Smooth small grounded stair step-ups while keeping jumps/falls/respawns crisp
+    if (this.player.grounded && Math.abs(this.player.y - this.visualPlayerY) < 0.72) {
+      this.visualPlayerY += (this.player.y - this.visualPlayerY) * (1 - Math.exp(-26 * dt));
+    } else {
+      this.visualPlayerY = this.player.y;
+    }
+
     // Update Player Rig position, rotation, squash-and-stretch, and procedural gait
-    this.playerRig.root.position.set(this.player.x, this.player.y, this.player.z);
+    this.playerRig.root.position.set(this.player.x, this.visualPlayerY, this.player.z);
     this.playerRig.bodyPivot.rotation.y = this.player.yaw;
     this.playerRig.bodyPivot.scale.set(
       this.player.squashX,
@@ -1278,32 +1295,38 @@ export class SkyWorldEngine {
     }
 
     // Third-person smooth damped follow rig (adapts distance for portrait viewports)
-    const dist = this.camera.aspect < 0.8 ? 10.2 : 7.8;
-    const horizDist = Math.cos(this.cameraPitch) * dist;
-    const vertOffset = Math.sin(this.cameraPitch) * dist + 1.8;
+    const baseDist = this.camera.aspect < 0.8 ? 10.2 : 7.8;
+    const horizDist = Math.cos(this.cameraPitch) * baseDist;
+    const vertOffset = Math.sin(this.cameraPitch) * baseDist + 1.8;
 
-    _camTarget.set(this.player.x, this.player.y + 1.45, this.player.z);
+    _camTarget.set(this.player.x, this.visualPlayerY + 1.45, this.player.z);
     _camDesired.set(
       _camTarget.x + Math.sin(this.cameraYaw) * horizDist,
       _camTarget.y + vertOffset,
       _camTarget.z + Math.cos(this.cameraYaw) * horizDist,
     );
 
-    // Raycast camera pull-in so terrain/pillars never block line of sight
+    // Raycast camera pull-in ONLY against solid terrain/platform slabs with smooth damping
     _rayDir.subVectors(_camDesired, _camTarget);
     const fullDist = _rayDir.length();
+    let targetDist = fullDist;
     if (fullDist > 0.5) {
       _rayDir.divideScalar(fullDist);
       this.raycaster.set(_camTarget, _rayDir);
       this.raycaster.far = fullDist;
-      const hits = this.raycaster.intersectObjects(this.collidableMeshes, true);
-      if (hits.length > 0 && hits[0].distance < fullDist - 0.35) {
-        const pull = Math.max(2.2, hits[0].distance - 0.35);
-        _camDesired.copy(_camTarget).addScaledVector(_rayDir, pull);
+      const hits = this.raycaster.intersectObjects(this.collidableMeshes, false);
+      if (hits.length > 0 && hits[0].distance < fullDist - 0.45) {
+        targetDist = Math.max(2.6, hits[0].distance - 0.45);
       }
+      if (targetDist < this.currentCamDist) {
+        this.currentCamDist += (targetDist - this.currentCamDist) * (1 - Math.exp(-16 * dt));
+      } else {
+        this.currentCamDist += (targetDist - this.currentCamDist) * (1 - Math.exp(-7 * dt));
+      }
+      _camDesired.copy(_camTarget).addScaledVector(_rayDir, this.currentCamDist);
     }
 
-    const damp = 1 - Math.exp(-10.5 * dt);
+    const damp = 1 - Math.exp(-11.5 * dt);
     this.camera.position.lerp(_camDesired, damp);
 
     // Subtle decaying trauma shake

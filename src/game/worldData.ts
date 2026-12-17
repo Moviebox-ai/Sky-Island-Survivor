@@ -264,6 +264,6 @@ export const PORTAL_DEF: PortalDef = {
 export const INITIAL_PLAYER_SPAWN = {
   x: 0,
   y: 0,
-  z: 8.2,
+  z: 9.0,
   yaw: 0, // facing -Z toward Crystal 1 and Island 2
 };

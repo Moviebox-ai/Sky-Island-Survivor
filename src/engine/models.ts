@@ -132,12 +132,12 @@ export function createPlayerRig(textures: ProceduralTextureSet): PlayerRig {
   packCore.position.set(0, 0.38, 0.35);
   torso.add(packCore);
 
-  // Flowing cape
+  // Flowing cape (positioned cleanly behind backpack so it never clips)
   const capeGeo = new THREE.PlaneGeometry(0.5, 0.76, 3, 5);
   capeGeo.translate(0, -0.38, 0);
   const cape = new THREE.Mesh(capeGeo, cloakMat);
-  cape.position.set(0, 0.58, 0.23);
-  cape.rotation.x = 0.18;
+  cape.position.set(0, 0.56, 0.34);
+  cape.rotation.x = 0.22;
   cape.castShadow = true;
   torso.add(cape);
 
@@ -253,9 +253,10 @@ export function buildIslandGroup(
   topMesh.position.set(island.x, island.yTop - topCapHeight * 0.5, island.z);
   topMesh.receiveShadow = !isSoftwareGl;
   topMesh.castShadow = !isSoftwareGl;
+  topMesh.userData.camCollider = true;
   group.add(topMesh);
 
-  // Mossy overhanging turf rim collar for natural cliff silhouette
+  // Mossy overhanging turf rim collar seated cleanly below top surface (zero z-fighting)
   const overhangMat = new THREE.MeshStandardMaterial({
     color: pal.grass,
     map: textures.grassMap,
@@ -265,11 +266,11 @@ export function buildIslandGroup(
     metalness: 0.02,
   });
   const overhangRing = new THREE.Mesh(
-    new THREE.TorusGeometry(island.radius * 0.985, 0.34, 8, 36),
+    new THREE.TorusGeometry(island.radius * 0.985, 0.26, 8, 36),
     overhangMat,
   );
   overhangRing.rotation.x = Math.PI / 2;
-  overhangRing.position.set(island.x, island.yTop - 0.24, island.z);
+  overhangRing.position.set(island.x, island.yTop - 0.42, island.z);
   overhangRing.receiveShadow = !isSoftwareGl;
   group.add(overhangRing);
 
@@ -288,6 +289,7 @@ export function buildIslandGroup(
   const rimMesh = new THREE.Mesh(rimGeo, rockMat);
   rimMesh.position.set(island.x, island.yTop - topCapHeight - 1.05, island.z);
   rimMesh.receiveShadow = !isSoftwareGl;
+  rimMesh.userData.camCollider = true;
   group.add(rimMesh);
 
   // Tapered underside rock spire with rich crag displacement
@@ -307,6 +309,7 @@ export function buildIslandGroup(
   spireGeo.computeVertexNormals();
   const spireMesh = new THREE.Mesh(spireGeo, rockMat);
   spireMesh.position.set(island.x, island.yTop - topCapHeight - 2.1 - spireHeight * 0.5, island.z);
+  spireMesh.userData.camCollider = true;
   group.add(spireMesh);
 
   // Secondary hanging rock spurs around island perimeter
@@ -512,6 +515,7 @@ export function createBoxPlatformMesh(
   const slab = new THREE.Mesh(new THREE.BoxGeometry(box.width, box.height, box.depth), mat);
   slab.receiveShadow = !isSoftwareGl;
   slab.castShadow = !isSoftwareGl;
+  slab.userData.camCollider = true;
   g.add(slab);
 
   const trimMat = new THREE.MeshStandardMaterial({
@@ -519,11 +523,12 @@ export function createBoxPlatformMesh(
     roughness: isAltar ? 0.26 : 0.75,
     metalness: isAltar ? 0.82 : 0.12,
   });
+  // Seated 0.03m below slab top face so coplanar faces never z-fight
   const trim = new THREE.Mesh(
-    new THREE.BoxGeometry(box.width + 0.14, 0.12, box.depth + 0.14),
+    new THREE.BoxGeometry(box.width + 0.14, 0.1, box.depth + 0.14),
     trimMat,
   );
-  trim.position.y = box.height * 0.5 - 0.06;
+  trim.position.y = box.height * 0.5 - 0.08;
   trim.receiveShadow = !isSoftwareGl;
   g.add(trim);
 
@@ -644,8 +649,8 @@ export function createCheckpointVisual(def: CheckpointDef): CheckpointVisual {
   group.position.set(def.x, def.y, def.z);
 
   const baseMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6, metalness: 0.25 });
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.38, 0.16, 16), baseMat);
-  base.position.y = 0.08;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.32, 0.06, 16), baseMat);
+  base.position.y = 0.03;
   group.add(base);
 
   const ringMat = new THREE.MeshStandardMaterial({
@@ -655,9 +660,9 @@ export function createCheckpointVisual(def: CheckpointDef): CheckpointVisual {
     roughness: 0.28,
     metalness: 0.65,
   });
-  const runeRing = new THREE.Mesh(new THREE.TorusGeometry(0.94, 0.055, 8, 28), ringMat);
+  const runeRing = new THREE.Mesh(new THREE.TorusGeometry(0.94, 0.03, 8, 28), ringMat);
   runeRing.rotation.x = -Math.PI / 2;
-  runeRing.position.y = 0.17;
+  runeRing.position.y = 0.068;
   group.add(runeRing);
 
   const obelisk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.23, 1.55, 6), baseMat);
