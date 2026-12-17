@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ControlCustomizerModal } from './components/ControlCustomizerModal';
 import { GameHud } from './components/GameHud';
 import { SettingsModal } from './components/SettingsModal';
 import { OutcomeModal, PauseModal } from './components/StatusModals';
@@ -76,6 +77,7 @@ export default function App() {
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [runSummary, setRunSummary] = useState<RunSummary | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [customizerOpen, setCustomizerOpen] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const [contextLost, setContextLost] = useState(false);
   const [isTouchCapable, setIsTouchCapable] = useState(() => detectTouchDevice());
@@ -226,6 +228,7 @@ export default function App() {
   const showTouchControls =
     phase === 'playing' &&
     !settingsOpen &&
+    !customizerOpen &&
     (settings.touchControls === 'on' ||
       (settings.touchControls === 'auto' && isTouchCapable));
 
@@ -299,7 +302,7 @@ export default function App() {
       )}
 
       {/* Active Playing HUD */}
-      {isReady && phase === 'playing' && (
+      {isReady && phase === 'playing' && !customizerOpen && (
         <GameHud
           hud={hud}
           muted={settings.muted}
@@ -312,6 +315,7 @@ export default function App() {
           }}
           isWideStage={isWideStage}
           compact={isCompactLandscape}
+          hudButtonScale={settings.controls.hudButtonScale}
         />
       )}
 
@@ -320,20 +324,24 @@ export default function App() {
         <TouchControls
           onTouchInput={handleTouchInput}
           onCameraDrag={handleCameraDrag}
+          controls={settings.controls}
           rotatedLandscape={isRotatedLandscape}
-          viewportWidth={viewport.width}
+          stageWidth={stageWidth}
+          stageHeight={stageHeight}
           compact={isCompactLandscape}
         />
       )}
 
       {/* Pause Modal */}
-      {isReady && phase === 'paused' && !settingsOpen && (
+      {isReady && phase === 'paused' && !settingsOpen && !customizerOpen && (
         <PauseModal
           hud={hud}
           onResume={handleResume}
           onRestart={handleStart}
           onOpenSettings={() => setSettingsOpen(true)}
+          onOpenCustomizer={() => setCustomizerOpen(true)}
           onTitle={handleTitle}
+          compact={isCompactLandscape}
         />
       )}
 
@@ -347,11 +355,28 @@ export default function App() {
       )}
 
       {/* Settings Modal */}
-      {settingsOpen && (
+      {settingsOpen && !customizerOpen && (
         <SettingsModal
           settings={settings}
           onChange={handleSettingsChange}
           onClose={() => setSettingsOpen(false)}
+          onOpenCustomizer={() => {
+            setSettingsOpen(false);
+            setCustomizerOpen(true);
+          }}
+        />
+      )}
+
+      {/* Interactive Button Size & Position Customizer */}
+      {customizerOpen && (
+        <ControlCustomizerModal
+          settings={settings}
+          onChange={handleSettingsChange}
+          onClose={() => setCustomizerOpen(false)}
+          rotatedLandscape={isRotatedLandscape}
+          stageWidth={stageWidth}
+          stageHeight={stageHeight}
+          compact={isCompactLandscape}
         />
       )}
     </main>

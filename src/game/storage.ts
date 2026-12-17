@@ -1,8 +1,18 @@
-import type { GameSettings } from './types';
+import type { ControlCustomization, GameSettings } from './types';
 
 const STORAGE_KEY_SETTINGS = 'sky_island_survivor_settings_v1';
 const STORAGE_KEY_BEST_SCORE = 'sky_island_survivor_best_score_v1';
 const STORAGE_KEY_BEST_TIME = 'sky_island_survivor_best_time_v1';
+
+export const DEFAULT_CONTROL_CUSTOMIZATION: ControlCustomization = {
+  buttonScale: 1.15,
+  joystickScale: 1.1,
+  hudButtonScale: 1.05,
+  buttonOpacity: 0.92,
+  joyOffset: { x: 0, y: 0 },
+  jumpOffset: { x: 0, y: 0 },
+  sprintOffset: { x: 0, y: 0 },
+};
 
 export const DEFAULT_SETTINGS: GameSettings = {
   masterVolume: 0.7,
@@ -12,16 +22,39 @@ export const DEFAULT_SETTINGS: GameSettings = {
   graphicsQuality: 'high',
   cameraSensitivity: 1.0,
   touchControls: 'auto',
+  controls: {
+    ...DEFAULT_CONTROL_CUSTOMIZATION,
+    joyOffset: { ...DEFAULT_CONTROL_CUSTOMIZATION.joyOffset },
+    jumpOffset: { ...DEFAULT_CONTROL_CUSTOMIZATION.jumpOffset },
+    sprintOffset: { ...DEFAULT_CONTROL_CUSTOMIZATION.sprintOffset },
+  },
 };
 
 export function loadSettings(): GameSettings {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY_SETTINGS);
-    if (!raw) return { ...DEFAULT_SETTINGS };
+    if (!raw) return structuredClone ? structuredClone(DEFAULT_SETTINGS) : { ...DEFAULT_SETTINGS };
     const parsed = JSON.parse(raw) as Partial<GameSettings>;
+    const rawControls = parsed.controls;
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
+      controls: {
+        ...DEFAULT_CONTROL_CUSTOMIZATION,
+        ...(rawControls ?? {}),
+        joyOffset: {
+          ...DEFAULT_CONTROL_CUSTOMIZATION.joyOffset,
+          ...(rawControls?.joyOffset ?? {}),
+        },
+        jumpOffset: {
+          ...DEFAULT_CONTROL_CUSTOMIZATION.jumpOffset,
+          ...(rawControls?.jumpOffset ?? {}),
+        },
+        sprintOffset: {
+          ...DEFAULT_CONTROL_CUSTOMIZATION.sprintOffset,
+          ...(rawControls?.sprintOffset ?? {}),
+        },
+      },
     };
   } catch {
     return { ...DEFAULT_SETTINGS };

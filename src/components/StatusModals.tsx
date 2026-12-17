@@ -1,5 +1,5 @@
 import React from 'react';
-import { Home, Play, RotateCcw, Settings } from 'lucide-react';
+import { Home, Move, Play, RotateCcw, Settings } from 'lucide-react';
 import type { HudSnapshot, RunSummary } from '../game/types';
 
 function formatClock(seconds: number): string {
@@ -14,7 +14,9 @@ interface PauseModalProps {
   onResume: () => void;
   onRestart: () => void;
   onOpenSettings: () => void;
+  onOpenCustomizer?: () => void;
   onTitle: () => void;
+  compact?: boolean;
 }
 
 export const PauseModal: React.FC<PauseModalProps> = ({
@@ -22,7 +24,9 @@ export const PauseModal: React.FC<PauseModalProps> = ({
   onResume,
   onRestart,
   onOpenSettings,
+  onOpenCustomizer,
   onTitle,
+  compact = false,
 }) => {
   return (
     <div
@@ -31,24 +35,39 @@ export const PauseModal: React.FC<PauseModalProps> = ({
       aria-modal="true"
       aria-labelledby="pause-title"
     >
-      <div className="hud-panel rounded-xl w-full max-w-sm max-h-[94%] overflow-y-auto p-5 sm:p-6 text-center animate-modal-enter">
-        <h2 id="pause-title" className="font-display text-2xl font-bold text-white mb-1">
+      <div
+        className={`hud-panel rounded-xl w-full max-h-[94%] overflow-y-auto text-center animate-modal-enter ${
+          compact ? 'max-w-md p-4' : 'max-w-sm p-5 sm:p-6'
+        }`}
+      >
+        <h2
+          id="pause-title"
+          className={`font-display font-bold text-white ${
+            compact ? 'text-xl mb-0.5' : 'text-2xl mb-1'
+          }`}
+        >
           Journey Paused
         </h2>
-        <p className="text-xs text-slate-300 mb-5">
+        <p className={`text-xs text-slate-300 ${compact ? 'mb-3' : 'mb-5'}`}>
           Island {hud.islandId} · {hud.islandName}
         </p>
 
-        <div className="grid grid-cols-2 gap-3 mb-6 text-left bg-slate-900/75 rounded-lg p-3.5">
+        <div
+          className={`grid grid-cols-2 gap-3 text-left bg-slate-900/75 rounded-lg ${
+            compact ? 'mb-3 p-2.5' : 'mb-6 p-3.5'
+          }`}
+        >
           <div>
             <div className="text-[11px] uppercase tracking-wider text-slate-400">Crystals</div>
-            <div className="font-mono-num text-lg font-bold text-sky-300">
+            <div className="font-mono-num text-base sm:text-lg font-bold text-sky-300">
               {hud.crystalCount} / {hud.totalCrystals}
             </div>
           </div>
           <div>
             <div className="text-[11px] uppercase tracking-wider text-slate-400">Score</div>
-            <div className="font-mono-num text-lg font-bold text-amber-300">{hud.score}</div>
+            <div className="font-mono-num text-base sm:text-lg font-bold text-amber-300">
+              {hud.score}
+            </div>
           </div>
         </div>
 
@@ -56,38 +75,53 @@ export const PauseModal: React.FC<PauseModalProps> = ({
           <button
             type="button"
             onClick={onResume}
-            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm cursor-pointer"
+            className={`w-full inline-flex items-center justify-center gap-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm cursor-pointer ${
+              compact ? 'py-2.5' : 'py-3'
+            }`}
           >
             <Play className="w-4 h-4 fill-current" />
             <span>Resume</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onRestart}
-            className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 font-medium text-sm cursor-pointer"
-          >
-            <RotateCcw className="w-4 h-4" />
-            <span>Restart Adventure</span>
-          </button>
+          <div className={compact ? 'grid grid-cols-2 gap-2' : 'flex flex-col gap-2.5'}>
+            <button
+              type="button"
+              onClick={onRestart}
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 font-medium text-xs sm:text-sm cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4 shrink-0" />
+              <span>Restart</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 font-medium text-sm cursor-pointer"
-          >
-            <Settings className="w-4 h-4" />
-            <span>Settings</span>
-          </button>
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 font-medium text-xs sm:text-sm cursor-pointer"
+            >
+              <Settings className="w-4 h-4 shrink-0" />
+              <span>Settings</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={onTitle}
-            className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg border border-white/15 hover:bg-slate-800/70 text-slate-200 font-medium text-sm cursor-pointer"
-          >
-            <Home className="w-4 h-4" />
-            <span>Main Menu</span>
-          </button>
+            {onOpenCustomizer && (
+              <button
+                type="button"
+                onClick={onOpenCustomizer}
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/35 text-sky-200 font-medium text-xs sm:text-sm cursor-pointer"
+              >
+                <Move className="w-4 h-4 shrink-0" />
+                <span>Customize Buttons</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onTitle}
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg border border-white/15 hover:bg-slate-800/70 text-slate-200 font-medium text-xs sm:text-sm cursor-pointer"
+            >
+              <Home className="w-4 h-4 shrink-0" />
+              <span>Main Menu</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

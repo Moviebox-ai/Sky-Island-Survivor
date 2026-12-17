@@ -11,6 +11,7 @@ interface GameHudProps {
   onOpenSettings: () => void;
   isWideStage?: boolean;
   compact?: boolean;
+  hudButtonScale?: number;
 }
 
 const CRYSTAL_COLORS = ['#38bdf8', '#34d399', '#60a5fa', '#fbbf24', '#a78bfa'];
@@ -31,6 +32,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   onOpenSettings,
   isWideStage = true,
   compact = false,
+  hudButtonScale = 1.05,
 }) => {
   const [ghostHp, setGhostHp] = useState(hud.hp);
 
@@ -48,6 +50,9 @@ export const GameHud: React.FC<GameHudProps> = ({
   const hpPct = Math.max(0, Math.min(100, (hud.hp / hud.maxHp) * 100));
   const ghostPct = Math.max(hpPct, Math.min(100, (ghostHp / hud.maxHp) * 100));
   const isCriticalHp = hud.hp > 0 && hud.hp <= 35;
+  const clampedHudScale = Math.max(0.85, Math.min(1.45, hudButtonScale));
+  const hudBtnPx = Math.round((compact ? 42 : 44) * clampedHudScale);
+  const hudIconPx = Math.max(16, Math.round(hudBtnPx * 0.42));
 
   return (
     <div className="absolute inset-0 z-20 pointer-events-none">
@@ -170,7 +175,7 @@ export const GameHud: React.FC<GameHudProps> = ({
         )}
 
         {/* Top-Right Utility Controls */}
-        <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto shrink-0">
+        <div className="flex items-center gap-2 pointer-events-auto shrink-0">
           <button
             type="button"
             tabIndex={-1}
@@ -180,9 +185,14 @@ export const GameHud: React.FC<GameHudProps> = ({
               e.currentTarget.blur();
               onToggleMute();
             }}
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg hud-panel hover:bg-slate-800/95 flex items-center justify-center text-slate-100 transition-colors cursor-pointer"
+            style={{ width: `${hudBtnPx}px`, height: `${hudBtnPx}px` }}
+            className="rounded-lg hud-panel hover:bg-slate-800/95 flex items-center justify-center text-slate-100 transition-colors cursor-pointer"
           >
-            {muted ? <VolumeX className="w-4 h-4 text-rose-400" /> : <Volume2 className="w-4 h-4" />}
+            {muted ? (
+              <VolumeX style={{ width: `${hudIconPx}px`, height: `${hudIconPx}px` }} className="text-rose-400" />
+            ) : (
+              <Volume2 style={{ width: `${hudIconPx}px`, height: `${hudIconPx}px` }} />
+            )}
           </button>
 
           <button
@@ -194,9 +204,10 @@ export const GameHud: React.FC<GameHudProps> = ({
               e.currentTarget.blur();
               onOpenSettings();
             }}
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg hud-panel hover:bg-slate-800/95 flex items-center justify-center text-slate-100 transition-colors cursor-pointer"
+            style={{ width: `${hudBtnPx}px`, height: `${hudBtnPx}px` }}
+            className="rounded-lg hud-panel hover:bg-slate-800/95 flex items-center justify-center text-slate-100 transition-colors cursor-pointer"
           >
-            <Settings className="w-4 h-4" />
+            <Settings style={{ width: `${hudIconPx}px`, height: `${hudIconPx}px` }} />
           </button>
 
           <button
@@ -208,9 +219,10 @@ export const GameHud: React.FC<GameHudProps> = ({
               e.currentTarget.blur();
               onRestart();
             }}
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg hud-panel hover:bg-slate-800/95 flex items-center justify-center text-slate-100 transition-colors cursor-pointer"
+            style={{ width: `${hudBtnPx}px`, height: `${hudBtnPx}px` }}
+            className="rounded-lg hud-panel hover:bg-slate-800/95 flex items-center justify-center text-slate-100 transition-colors cursor-pointer"
           >
-            <RotateCcw className="w-4 h-4" />
+            <RotateCcw style={{ width: `${hudIconPx}px`, height: `${hudIconPx}px` }} />
           </button>
 
           <button
@@ -222,9 +234,10 @@ export const GameHud: React.FC<GameHudProps> = ({
               e.currentTarget.blur();
               onPause();
             }}
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg hud-panel hover:bg-slate-800/95 flex items-center justify-center text-slate-100 transition-colors cursor-pointer"
+            style={{ width: `${hudBtnPx}px`, height: `${hudBtnPx}px` }}
+            className="rounded-lg hud-panel hover:bg-slate-800/95 flex items-center justify-center text-slate-100 transition-colors cursor-pointer"
           >
-            <Pause className="w-4 h-4" />
+            <Pause style={{ width: `${hudIconPx}px`, height: `${hudIconPx}px` }} />
           </button>
         </div>
       </div>

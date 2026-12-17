@@ -84,6 +84,11 @@ interface CloudInstanceData {
   sz: number;
   speed: number;
   phase: number;
+  isOrbit: boolean;
+  orbitRadius: number;
+  orbitAngle: number;
+  lobeOffsetX: number;
+  lobeOffsetZ: number;
 }
 
 interface MoteInstanceData {
@@ -406,7 +411,7 @@ export class SkyWorldEngine {
   }
 
   private initCloudSea(): void {
-    const clusters = 70;
+    const clusters = 72;
     const count = clusters * 3;
     const puffGeo = new THREE.IcosahedronGeometry(1, 2);
     const puffMat = new THREE.MeshStandardMaterial({
@@ -421,50 +426,48 @@ export class SkyWorldEngine {
     this.cloudMesh = new THREE.InstancedMesh(puffGeo, puffMat, count);
     this.cloudMesh.frustumCulled = false;
 
+    const worldCenterX = 19;
+    const worldCenterZ = -46;
+
     for (let c = 0; c < clusters; c++) {
       const isHorizon = c % 3 === 2;
       const clusterAngle = (c / clusters) * Math.PI * 2 + (c % 5) * 0.16;
-      const radius = isHorizon ? 72 + (c % 5) * 16 : 18 + (c % 7) * 15;
-      const yBase = isHorizon ? -8 + (c % 4) * 2.2 : -24 + (c % 4) * 3.6;
-      const cx = Math.cos(clusterAngle) * radius + 14;
-      const cz = Math.sin(clusterAngle) * radius - 48;
-      const baseScale = isHorizon ? 6.2 + (c % 4) * 2.0 : 4.2 + (c % 5) * 1.5;
-      const speed = 0.5 + (c % 4) * 0.22;
       const phase = c * 0.65;
 
-      // Center crown lobe
-      this.cloudData.push({
-        x: cx,
-        y: yBase + baseScale * 0.2,
-        z: cz,
-        sx: baseScale * 1.25,
-        sy: baseScale * 0.62,
-        sz: baseScale * 1.1,
-        speed,
-        phase,
-      });
-      // Left shoulder lobe
-      this.cloudData.push({
-        x: cx - baseScale * 0.85,
-        y: yBase - baseScale * 0.08,
-        z: cz + baseScale * 0.18,
-        sx: baseScale * 0.92,
-        sy: baseScale * 0.46,
-        sz: baseScale * 0.88,
-        speed,
-        phase: phase + 0.3,
-      });
-      // Right shoulder lobe
-      this.cloudData.push({
-        x: cx + baseScale * 0.9,
-        y: yBase - baseScale * 0.1,
-        z: cz - baseScale * 0.22,
-        sx: baseScale * 0.96,
-        sy: baseScale * 0.46,
-        sz: baseScale * 0.86,
-        speed,
-        phase: phase + 0.6,
-      });
+      // Horizon clouds orbit well outside all islands & camera paths (archipelago outer radius ~78m).
+      // Under-world clouds drift strictly below y = -11 so they never cover any island, bridge, player, or camera.
+      const orbitRadius = isHorizon ? 108 + (c % 5) * 14 : 16 + (c % 7) * 13;
+      const baseScale = isHorizon ? 6.2 + (c % 4) * 1.8 : 4.0 + (c % 5) * 1.3;
+      const yBase = isHorizon ? -6 + (c % 4) * 3.0 : -26 + (c % 4) * 2.8;
+      const cx = Math.cos(clusterAngle) * orbitRadius + worldCenterX;
+      const cz = Math.sin(clusterAngle) * orbitRadius + worldCenterZ;
+      const speed = isHorizon ? 0.008 + (c % 4) * 0.003 : 0.48 + (c % 4) * 0.2;
+
+      const lobes: Array<[number, number, number, number, number, number, number]> = [
+        // [offsetX, offsetY, offsetZ, sx, sy, sz, phaseOffset]
+        [0, baseScale * 0.16, 0, baseScale * 1.25, baseScale * 0.56, baseScale * 1.1, 0],
+        [-baseScale * 0.85, -baseScale * 0.08, baseScale * 0.18, baseScale * 0.92, baseScale * 0.44, baseScale * 0.88, 0.3],
+        [baseScale * 0.9, -baseScale * 0.1, -baseScale * 0.22, baseScale * 0.96, baseScale * 0.44, baseScale * 0.86, 0.6],
+      ];
+
+      for (const [ox, oy, oz, sx, sy, sz, pOff] of lobes) {
+        const safeY = isHorizon ? yBase + oy : Math.min(yBase + oy, -11.5 - sy);
+        this.cloudData.push({
+          x: cx + ox,
+          y: safeY,
+          z: cz + oz,
+          sx,
+          sy,
+          sz,
+          speed,
+          phase: phase + pOff,
+          isOrbit: isHorizon,
+          orbitRadius,
+          orbitAngle: clusterAngle,
+          lobeOffsetX: ox,
+          lobeOffsetZ: oz,
+        });
+      }
     }
     this.scene.add(this.cloudMesh);
   }
@@ -1219,11 +1222,17 @@ export class SkyWorldEngine {
   }
 
   private updateParticlesAndClouds(dt: number): void {
-    // Drift clustered cumulus clouds gently
+    // Drift under-world cloud sea below islands & slowly orbit distant horizon ring outside archipelago
     for (let i = 0; i < this.cloudData.length; i++) {
       const c = this.cloudData[i];
-      c.x += c.speed * dt;
-      if (c.x > 135) c.x -= 250;
+      if (c.isOrbit) {
+        c.orbitAngle += c.speed * dt;
+        c.x = 19 + Math.cos(c.orbitAngle) * c.orbitRadius + c.lobeOffsetX;
+        c.z = -46 + Math.sin(c.orbitAngle) * c.orbitRadius + c.lobeOffsetZ;
+      } else {
+        c.x += c.speed * dt;
+        if (c.x > 145) c.x -= 255;
+      }
       _vec3.set(c.x, c.y + Math.sin(this.worldTime * 0.4 + c.phase) * 0.45, c.z);
       _quat.identity();
       _scaleVec.set(c.sx, c.sy, c.sz);

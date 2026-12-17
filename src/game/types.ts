@@ -4,6 +4,21 @@ export type GraphicsQuality = 'low' | 'medium' | 'high';
 
 export type TouchControlMode = 'auto' | 'on' | 'off';
 
+export interface ControlOffset {
+  x: number;
+  y: number;
+}
+
+export interface ControlCustomization {
+  buttonScale: number;
+  joystickScale: number;
+  hudButtonScale: number;
+  buttonOpacity: number;
+  joyOffset: ControlOffset;
+  jumpOffset: ControlOffset;
+  sprintOffset: ControlOffset;
+}
+
 export interface GameSettings {
   masterVolume: number;
   musicVolume: number;
@@ -12,6 +27,7 @@ export interface GameSettings {
   graphicsQuality: GraphicsQuality;
   cameraSensitivity: number;
   touchControls: TouchControlMode;
+  controls: ControlCustomization;
 }
 
 export interface IslandDef {

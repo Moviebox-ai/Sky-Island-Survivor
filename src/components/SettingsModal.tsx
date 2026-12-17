@@ -1,17 +1,19 @@
 import React from 'react';
-import { X } from 'lucide-react';
+import { Move, X } from 'lucide-react';
 import type { GameSettings, GraphicsQuality, TouchControlMode } from '../game/types';
 
 interface SettingsModalProps {
   settings: GameSettings;
   onChange: (next: GameSettings) => void;
   onClose: () => void;
+  onOpenCustomizer?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   settings,
   onChange,
   onClose,
+  onOpenCustomizer,
 }) => {
   const update = <K extends keyof GameSettings>(key: K, value: GameSettings[K]) => {
     onChange({ ...settings, [key]: value });
@@ -185,6 +187,73 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   {m.label}
                 </button>
               ))}
+            </div>
+          </div>
+
+          {/* Button Size & Layout Customization */}
+          <div className="rounded-lg bg-slate-900/75 border border-white/10 p-3 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-100 font-semibold text-xs uppercase tracking-wider">
+                Button Size & Layout
+              </span>
+              {onOpenCustomizer && (
+                <button
+                  type="button"
+                  onClick={onOpenCustomizer}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs cursor-pointer"
+                >
+                  <Move className="w-3.5 h-3.5" />
+                  <span>Customize Layout</span>
+                </button>
+              )}
+            </div>
+
+            <div>
+              <div className="flex justify-between text-slate-200 mb-1 text-xs">
+                <label htmlFor="set-btn-size">Jump & Sprint Size</label>
+                <span className="font-mono-num text-amber-300 font-semibold">
+                  {Math.round(settings.controls.buttonScale * 100)}%
+                </span>
+              </div>
+              <input
+                id="set-btn-size"
+                type="range"
+                min={0.85}
+                max={1.65}
+                step={0.05}
+                value={settings.controls.buttonScale}
+                onChange={(e) =>
+                  update('controls', {
+                    ...settings.controls,
+                    buttonScale: Number(e.target.value),
+                  })
+                }
+                className="w-full accent-amber-400"
+              />
+            </div>
+
+            <div>
+              <div className="flex justify-between text-slate-200 mb-1 text-xs">
+                <label htmlFor="set-hud-size">Top HUD Buttons Size</label>
+                <span className="font-mono-num text-emerald-300 font-semibold">
+                  {Math.round(settings.controls.hudButtonScale * 100)}%
+                </span>
+              </div>
+              <input
+                id="set-hud-size"
+                type="range"
+                min={0.9}
+                max={1.45}
+                step={0.05}
+                value={settings.controls.hudButtonScale}
+                onChange={(e) =>
+                  update('controls', {
+                    ...settings.controls,
+                    hudButtonScale: Number(e.target.value),
+                  })
+                }
+                className="w-full accent-emerald-400"
+              />
             </div>
           </div>
         </div>

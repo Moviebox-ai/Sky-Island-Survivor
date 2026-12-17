@@ -1,18 +1,24 @@
 import React, { useRef, useState } from 'react';
+import { computeControlLayout } from '../game/controlLayout';
+import type { ControlCustomization } from '../game/types';
 
 interface TouchControlsProps {
   onTouchInput: (joyX: number, joyY: number, jumpHeld: boolean, sprintHeld: boolean) => void;
   onCameraDrag: (dx: number, dy: number) => void;
+  controls: ControlCustomization;
   rotatedLandscape?: boolean;
-  viewportWidth?: number;
+  stageWidth: number;
+  stageHeight: number;
   compact?: boolean;
 }
 
 export const TouchControls: React.FC<TouchControlsProps> = ({
   onTouchInput,
   onCameraDrag,
+  controls,
   rotatedLandscape = false,
-  viewportWidth = 0,
+  stageWidth,
+  stageHeight,
   compact = false,
 }) => {
   const [knobOffset, setKnobOffset] = useState({ x: 0, y: 0 });
@@ -25,14 +31,15 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
   const camLast = useRef({ x: 0, y: 0 });
   const [sprintActive, setSprintActive] = useState(false);
 
+  const layout = computeControlLayout(controls, stageWidth, stageHeight, compact);
+  const maxRadius = layout.joyRadius;
+
   const emit = () => {
     onTouchInput(joyVec.current.x, joyVec.current.y, jumpRef.current, sprintRef.current);
   };
 
-  const maxRadius = compact ? 36 : 42;
-
   const toStageCoords = (clientX: number, clientY: number) => {
-    const liveWidth = typeof window !== 'undefined' ? window.innerWidth : viewportWidth;
+    const liveWidth = typeof window !== 'undefined' ? window.innerWidth : stageHeight;
     return rotatedLandscape
       ? { x: clientY, y: liveWidth - clientX }
       : { x: clientX, y: clientY };
@@ -62,7 +69,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
     setKnobOffset({ x: kx, y: ky });
     joyVec.current = {
       x: kx / maxRadius,
-      y: -ky / maxRadius, // stage up = forward (+moveZ)
+      y: -ky / maxRadius,
     };
     emit();
   };
@@ -82,11 +89,15 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
     emit();
   };
 
+  const knobSize = Math.round(layout.joySize * 0.42);
+  const sprintFont = Math.max(11, Math.round(layout.sprintSize * 0.2));
+  const jumpFont = Math.max(13, Math.round(layout.jumpSize * 0.21));
+
   return (
     <div className="absolute inset-0 z-25 pointer-events-none select-none">
       {/* Right-half camera look pad */}
       <div
-        className="absolute top-14 right-0 bottom-28 left-1/2 pointer-events-auto"
+        className="absolute top-16 right-0 bottom-0 left-1/2 pointer-events-auto"
         onPointerDown={(e) => {
           camPointerId.current = e.pointerId;
           camLast.current = { x: e.clientX, y: e.clientY };
@@ -116,65 +127,83 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
         onPointerMove={handleJoyMove}
         onPointerUp={handleJoyUp}
         onPointerCancel={handleJoyUp}
-        className={`pointer-events-auto absolute flex items-center justify-center rounded-full border-2 border-white/25 bg-slate-950/55 touch-none ${
-          compact ? 'bottom-4 left-5 w-24 h-24' : 'bottom-6 left-5 sm:bottom-8 sm:left-8 w-28 h-28'
-        }`}
+        style={{
+          left: `${layout.joyLeft}px`,
+          bottom: `${layout.joyBottom}px`,
+          width: `${layout.joySize}px`,
+          height: `${layout.joySize}px`,
+          opacity: layout.opacity,
+        }}
+        className="pointer-events-auto absolute flex items-center justify-center rounded-full border-2 border-white/30 bg-slate-950/60 touch-none"
       >
         <div
-          className={`${compact ? 'w-10 h-10' : 'w-12 h-12'} rounded-full bg-sky-400/85 border-2 border-white/80 shadow-md`}
+          className="rounded-full bg-sky-400/90 border-2 border-white/85 shadow-md"
           style={{
+            width: `${knobSize}px`,
+            height: `${knobSize}px`,
             transform: `translate(${knobOffset.x}px, ${knobOffset.y}px)`,
           }}
         />
       </div>
 
-      {/* Right Action Buttons: Sprint + Jump */}
-      <div
-        className={`pointer-events-auto absolute flex items-end gap-3 ${
-          compact ? 'bottom-4 right-5' : 'bottom-6 right-5 sm:bottom-8 sm:right-8'
+      {/* Sprint Button */}
+      <button
+        type="button"
+        aria-label="Toggle Sprint"
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          sprintRef.current = !sprintRef.current;
+          setSprintActive(sprintRef.current);
+          emit();
+        }}
+        style={{
+          right: `${layout.sprintRight}px`,
+          bottom: `${layout.sprintBottom}px`,
+          width: `${layout.sprintSize}px`,
+          height: `${layout.sprintSize}px`,
+          fontSize: `${sprintFont}px`,
+          opacity: layout.opacity,
+        }}
+        className={`pointer-events-auto absolute rounded-full border-2 font-bold tracking-wide transition-colors cursor-pointer touch-none ${
+          sprintActive
+            ? 'bg-amber-400 text-slate-950 border-amber-100 shadow-lg'
+            : 'bg-slate-950/70 text-slate-100 border-white/35 shadow-md'
         }`}
       >
-        <button
-          type="button"
-          aria-label="Toggle Sprint"
-          onPointerDown={(e) => {
-            e.stopPropagation();
-            sprintRef.current = !sprintRef.current;
-            setSprintActive(sprintRef.current);
-            emit();
-          }}
-          className={`${compact ? 'w-12 h-12 text-[11px]' : 'w-14 h-14 text-xs'} rounded-full border-2 font-semibold tracking-wide transition-colors cursor-pointer ${
-            sprintActive
-              ? 'bg-amber-400 text-slate-950 border-amber-100'
-              : 'bg-slate-950/65 text-slate-100 border-white/25'
-          }`}
-        >
-          Sprint
-        </button>
+        Sprint
+      </button>
 
-        <button
-          type="button"
-          aria-label="Jump"
-          onPointerDown={(e) => {
-            e.stopPropagation();
-            jumpRef.current = true;
-            emit();
-          }}
-          onPointerUp={(e) => {
-            e.stopPropagation();
-            jumpRef.current = false;
-            emit();
-          }}
-          onPointerCancel={(e) => {
-            e.stopPropagation();
-            jumpRef.current = false;
-            emit();
-          }}
-          className={`${compact ? 'w-16 h-16 text-xs' : 'w-20 h-20 text-sm'} rounded-full bg-sky-500/85 active:bg-sky-400 text-slate-950 font-bold border-2 border-white/75 shadow-lg cursor-pointer`}
-        >
-          Jump
-        </button>
-      </div>
+      {/* Jump Button */}
+      <button
+        type="button"
+        aria-label="Jump"
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          jumpRef.current = true;
+          emit();
+        }}
+        onPointerUp={(e) => {
+          e.stopPropagation();
+          jumpRef.current = false;
+          emit();
+        }}
+        onPointerCancel={(e) => {
+          e.stopPropagation();
+          jumpRef.current = false;
+          emit();
+        }}
+        style={{
+          right: `${layout.jumpRight}px`,
+          bottom: `${layout.jumpBottom}px`,
+          width: `${layout.jumpSize}px`,
+          height: `${layout.jumpSize}px`,
+          fontSize: `${jumpFont}px`,
+          opacity: layout.opacity,
+        }}
+        className="pointer-events-auto absolute rounded-full bg-sky-500/90 active:bg-sky-400 text-slate-950 font-extrabold border-2 border-white/80 shadow-lg cursor-pointer touch-none"
+      >
+        Jump
+      </button>
     </div>
   );
 };
