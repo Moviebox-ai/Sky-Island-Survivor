@@ -379,6 +379,7 @@ export default function App() {
           onRestart={handleStart}
           onAttack={handleAttack}
           onPotion={handlePotion}
+          onOpenInventory={() => setInventoryOpen(true)}
           onOpenSettings={() => {
             engineRef.current?.pauseGame();
             setSettingsOpen(true);
