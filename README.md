@@ -37,6 +37,35 @@ The production web bundle is generated in dist/ and can be used for the HTML5/Pl
 - src/components/ — React title screen, HUD, inventory, settings, outcome dialogs, and touch controls.
 - src/sdk/ — Playgama Bridge integration.
 
-## Android status
+## Android (Capacitor)
 
-The current project is a browser-based HTML5 game with touch controls and a landscape-oriented web manifest. It is not yet a native Android Studio/Capacitor project and does not produce an APK/AAB. Native Android packaging, Android lifecycle integration, and device testing remain a separate delivery step.
+The web game is wrapped with **Capacitor 8** so the same React + Three.js codebase can run as an Android application. The native project is generated from the checked-in Capacitor configuration; the Android build does not fork or duplicate the game UI.
+
+### Requirements
+
+- Node.js 22 or newer.
+- Android Studio with Android SDK Platform 36 and a compatible Android SDK Build Tools installation.
+- JDK 21 (Android Studio can provide the JDK).
+
+### First-time Android setup
+
+```bash
+npm install
+npm run build
+npm run android:init
+node scripts/prepare-android.mjs
+npx cap sync android
+npm run android:open
+```
+
+### Build a debug APK
+
+```bash
+npm run android:build
+```
+
+The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. The Android activity is configured for landscape orientation, matching the game controls and world layout.
+
+GitHub Actions also generates the native Android project, builds a debug APK, and uploads it as the `sky-island-survivor-android-debug` workflow artifact. This is a debug build, not a signed Play Store release. A production AAB still requires a release signing key and secure signing configuration.
+
+Minimum Android support follows Capacitor 8 (Android 7 / API 24+). Physical-device gameplay, performance, audio focus, and lifecycle behavior must still be validated before release.
