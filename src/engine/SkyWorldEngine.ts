@@ -55,7 +55,7 @@ import {
 } from '../game/storage';
 import { AudioManager } from './audio';
 import {
-  createSkyWardenBoss, damageBoss, recordBossDefeat, craftWeapon as craftWeaponFromInventory,
+  addMaterial, createSkyWardenBoss, damageBoss, recordBossDefeat, craftWeapon as craftWeaponFromInventory,
   resolveMeleeAttack, stepBoss, useHealingPotion, WEAPONS,
 } from '../game/adventure';
 import {
@@ -883,7 +883,12 @@ export class SkyWorldEngine {
           enemy.defeated = true;
           enemy.phase = 'recover';
           this.spawnBurst(enemy.x, enemy.y, enemy.z, 14, 0xfbbf24, 4.4, 0.9);
-          this.inventory = { ...this.inventory, materials: { ...this.inventory.materials, sky_shard: Math.min(999, this.inventory.materials.sky_shard + 1) } };
+          const drop = enemy.def.archetype === 'seeker_storm'
+            ? 'ember_core'
+            : enemy.def.archetype === 'tempest_orbiter'
+              ? 'frost_ore'
+              : 'sky_shard';
+          this.inventory = addMaterial(this.inventory, drop, 1);
           saveAdventureInventory(this.inventory);
           this.showBanner('Storm enemy defeated · +1 Sky Shard');
         } else {
