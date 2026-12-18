@@ -223,6 +223,9 @@ export class SkyWorldEngine {
   private resizeObserver: ResizeObserver | null = null;
   private frameId = 0;
   private lastFrameMs = 0;
+  private adaptiveDprScale = 1;
+  private slowFrameSeconds = 0;
+  private fastFrameSeconds = 0;
   private disposed = false;
 
   constructor(
@@ -664,11 +667,40 @@ export class SkyWorldEngine {
         : this.settings.graphicsQuality === 'medium'
           ? Math.min(window.devicePixelRatio, isTouchDevice ? 1.15 : 1.5)
           : 1;
-    this.renderer.setPixelRatio(maxDpr);
+    this.renderer.setPixelRatio(maxDpr * this.adaptiveDprScale);
     const shadowsOn = this.settings.graphicsQuality !== 'low';
     this.renderer.shadowMap.enabled = shadowsOn;
     if (this.sunLight) {
       this.sunLight.castShadow = shadowsOn;
+    }
+  }
+
+  private updateAdaptiveResolution(rawDt: number, dt: number): void {
+    if (this.isSoftwareGl || !window.matchMedia('(pointer: coarse)').matches || this.phase !== 'playing') {
+      this.slowFrameSeconds = 0;
+      this.fastFrameSeconds = 0;
+      return;
+    }
+
+    if (rawDt > 0.024) {
+      this.slowFrameSeconds += dt;
+      this.fastFrameSeconds = 0;
+    } else if (rawDt < 0.018) {
+      this.fastFrameSeconds += dt;
+      this.slowFrameSeconds = 0;
+    } else {
+      this.slowFrameSeconds = 0;
+      this.fastFrameSeconds = 0;
+    }
+
+    if (this.slowFrameSeconds >= 1.5 && this.adaptiveDprScale > 0.7) {
+      this.adaptiveDprScale = Math.max(0.7, this.adaptiveDprScale - 0.1);
+      this.slowFrameSeconds = 0;
+      this.applyQualitySettings();
+    } else if (this.fastFrameSeconds >= 5 && this.adaptiveDprScale < 1) {
+      this.adaptiveDprScale = Math.min(1, this.adaptiveDprScale + 0.05);
+      this.fastFrameSeconds = 0;
+      this.applyQualitySettings();
     }
   }
 
@@ -1143,6 +1175,8 @@ export class SkyWorldEngine {
     const rawDt = (nowMs - this.lastFrameMs) / 1000;
     this.lastFrameMs = nowMs;
     const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
+
+    this.updateAdaptiveResolution(rawDt, dt);
 
     this.worldTime += dt;
 
