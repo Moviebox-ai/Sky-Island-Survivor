@@ -74,6 +74,12 @@ const INITIAL_HUD: HudSnapshot = {
   checkpointId: 1,
   damageTaken: 0,
   bannerText: null,
+  bossHealth: 900,
+  bossMaxHealth: 900,
+  bossName: 'The Sky Warden',
+  bossActive: false,
+  healingPotions: 2,
+  weaponName: 'Wayfarer Blade',
 };
 
 export default function App() {
@@ -261,6 +267,14 @@ export default function App() {
     engineRef.current?.rotateCameraByDelta(dx, dy);
   }, []);
 
+  const handleAttack = useCallback(() => {
+    engineRef.current?.attack();
+  }, []);
+
+  const handlePotion = useCallback(() => {
+    engineRef.current?.usePotion();
+  }, []);
+
   const showTouchControls =
     phase === 'playing' &&
     !settingsOpen &&
@@ -348,6 +362,8 @@ export default function App() {
           onToggleMute={toggleMute}
           onPause={handlePause}
           onRestart={handleStart}
+          onAttack={handleAttack}
+          onPotion={handlePotion}
           onOpenSettings={() => {
             engineRef.current?.pauseGame();
             setSettingsOpen(true);
@@ -363,6 +379,8 @@ export default function App() {
         <TouchControls
           onTouchInput={handleTouchInput}
           onCameraDrag={handleCameraDrag}
+          onAttack={handleAttack}
+          onPotion={handlePotion}
           controls={settings.controls}
           rotatedLandscape={isRotatedLandscape}
           stageWidth={stageWidth}
