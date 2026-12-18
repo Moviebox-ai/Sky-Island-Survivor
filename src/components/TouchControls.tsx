@@ -103,6 +103,8 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
       <div
         className="absolute top-16 right-0 bottom-0 left-1/2 pointer-events-auto"
         onPointerDown={(e) => {
+          e.stopPropagation();
+          e.currentTarget.setPointerCapture(e.pointerId);
           camPointerId.current = e.pointerId;
           camLast.current = { x: e.clientX, y: e.clientY };
         }}
@@ -121,6 +123,9 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
         onPointerCancel={(e) => {
           if (camPointerId.current === e.pointerId) camPointerId.current = null;
         }}
+        onLostPointerCapture={(e) => {
+          if (camPointerId.current === e.pointerId) camPointerId.current = null;
+        }}
       />
 
       {/* Left Virtual Analog Joystick */}
@@ -132,8 +137,8 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
         onPointerUp={handleJoyUp}
         onPointerCancel={handleJoyUp}
         style={{
-          left: `${layout.joyLeft}px`,
-          bottom: `${layout.joyBottom}px`,
+          left: `calc(${layout.joyLeft}px + env(safe-area-inset-left))`,
+          bottom: `calc(${layout.joyBottom}px + env(safe-area-inset-bottom))`,
           width: `${layout.joySize}px`,
           height: `${layout.joySize}px`,
           opacity: layout.opacity,
@@ -154,15 +159,15 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
       <button
         type="button"
         aria-label="Toggle Sprint"
-        onPointerDown={(e) => {
+        onClick={(e) => {
           e.stopPropagation();
           sprintRef.current = !sprintRef.current;
           setSprintActive(sprintRef.current);
           emit();
         }}
         style={{
-          right: `${layout.sprintRight}px`,
-          bottom: `${layout.sprintBottom}px`,
+          right: `calc(${layout.sprintRight}px + env(safe-area-inset-right))`,
+          bottom: `calc(${layout.sprintBottom}px + env(safe-area-inset-bottom))`,
           width: `${layout.sprintSize}px`,
           height: `${layout.sprintSize}px`,
           fontSize: `${sprintFont}px`,
@@ -181,8 +186,8 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
       <button
         type="button"
         aria-label="Attack"
-        onPointerDown={(e) => { e.stopPropagation(); onAttack(); }}
-        style={{ right: `${layout.jumpRight}px`, bottom: `${layout.jumpBottom + layout.jumpSize + 12}px`, width: `${layout.jumpSize * 0.82}px`, height: `${layout.jumpSize * 0.82}px`, fontSize: `${Math.max(11, jumpFont - 1)}px`, opacity: layout.opacity }}
+        onClick={(e) => { e.stopPropagation(); onAttack(); }}
+        style={{ right: `calc(${layout.jumpRight}px + env(safe-area-inset-right))`, bottom: `calc(${layout.jumpBottom + layout.jumpSize + 12}px + env(safe-area-inset-bottom))`, width: `${layout.jumpSize * 0.82}px`, height: `${layout.jumpSize * 0.82}px`, fontSize: `${Math.max(11, jumpFont - 1)}px`, opacity: layout.opacity }}
         className="pointer-events-auto absolute rounded-full bg-rose-600/90 active:bg-rose-400 text-white font-extrabold border-2 border-white/80 shadow-lg cursor-pointer touch-none"
       >
         Attack
@@ -190,8 +195,8 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
       <button
         type="button"
         aria-label="Use healing potion"
-        onPointerDown={(e) => { e.stopPropagation(); onPotion(); }}
-        style={{ right: `${layout.sprintRight}px`, bottom: `${layout.sprintBottom + layout.sprintSize + 12}px`, width: `${layout.jumpSize * 0.68}px`, height: `${layout.jumpSize * 0.68}px`, fontSize: `${Math.max(10, jumpFont - 3)}px`, opacity: layout.opacity }}
+        onClick={(e) => { e.stopPropagation(); onPotion(); }}
+        style={{ right: `calc(${layout.sprintRight}px + env(safe-area-inset-right))`, bottom: `calc(${layout.sprintBottom + layout.sprintSize + 12}px + env(safe-area-inset-bottom))`, width: `${layout.jumpSize * 0.68}px`, height: `${layout.jumpSize * 0.68}px`, fontSize: `${Math.max(10, jumpFont - 3)}px`, opacity: layout.opacity }}
         className="pointer-events-auto absolute rounded-full bg-emerald-600/90 active:bg-emerald-400 text-white font-extrabold border-2 border-white/80 shadow-lg cursor-pointer touch-none"
       >
         Heal
@@ -203,6 +208,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
         aria-label="Jump"
         onPointerDown={(e) => {
           e.stopPropagation();
+          e.currentTarget.setPointerCapture(e.pointerId);
           jumpRef.current = true;
           emit();
         }}
@@ -216,9 +222,13 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
           jumpRef.current = false;
           emit();
         }}
+        onLostPointerCapture={() => {
+          jumpRef.current = false;
+          emit();
+        }}
         style={{
-          right: `${layout.jumpRight}px`,
-          bottom: `${layout.jumpBottom}px`,
+          right: `calc(${layout.jumpRight}px + env(safe-area-inset-right))`,
+          bottom: `calc(${layout.jumpBottom}px + env(safe-area-inset-bottom))`,
           width: `${layout.jumpSize}px`,
           height: `${layout.jumpSize}px`,
           fontSize: `${jumpFont}px`,
