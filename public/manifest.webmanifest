@@ -1,7 +1,7 @@
 {
   "name": "Sky Island Survivor",
   "short_name": "Sky Survivor",
-  "description": "Explore 5 floating sky islands, collect 5 sky crystals, evade Storm Sentinels, and awaken the ancient portal.",
+  "description": "Explore ten floating sky islands, battle Storm Sentinels and the Sky Warden, craft weapons, and awaken the ancient portal.",
   "start_url": "./",
   "display": "fullscreen",
   "orientation": "landscape",

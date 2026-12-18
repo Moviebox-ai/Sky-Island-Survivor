@@ -199,6 +199,9 @@ export interface EnemyState {
   targetZ: number;
   hitFlashTimer: number;
   hoverPhase: number;
+  health: number;
+  maxHealth: number;
+  defeated: boolean;
 }
 
 export interface StormBolt {
@@ -233,6 +236,17 @@ export interface HudSnapshot {
   checkpointId: number;
   damageTaken: number;
   bannerText: string | null;
+  bossHealth: number;
+  bossMaxHealth: number;
+  bossName: string;
+  bossActive: boolean;
+  bossDefeated: boolean;
+  healingPotions: number;
+  weaponName: string;
+  skyShards: number;
+  emberCores: number;
+  frostOre: number;
+  unlockedWeapons: string[];
 }
 
 export interface RunSummary {

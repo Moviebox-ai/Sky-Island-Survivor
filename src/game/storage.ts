@@ -190,3 +190,24 @@ export function saveUnlockedLand(islandId: number): number {
   return next;
 }
 
+
+
+import { createInventory, normalizeInventory, type InventoryState } from './adventure';
+const STORAGE_KEY_ADVENTURE = 'sky_island_survivor_adventure_v1';
+
+export function loadAdventureInventory(): InventoryState {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY_ADVENTURE);
+    return raw ? normalizeInventory(JSON.parse(raw)) : createInventory();
+  } catch {
+    return createInventory();
+  }
+}
+
+export function saveAdventureInventory(inventory: InventoryState): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY_ADVENTURE, JSON.stringify(normalizeInventory(inventory)));
+  } catch {
+    // Storage may be unavailable in embedded or private browsing contexts.
+  }
+}

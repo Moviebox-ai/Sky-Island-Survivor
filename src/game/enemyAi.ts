@@ -27,6 +27,9 @@ export function createEnemyStates(spawns: EnemySpawnDef[]): EnemyState[] {
     targetZ: def.homeZ,
     hitFlashTimer: 0,
     hoverPhase: idx * 1.1,
+    health: def.archetype === 'patrol_sentinel' ? 65 : def.archetype === 'seeker_storm' ? 85 : 55,
+    maxHealth: def.archetype === 'patrol_sentinel' ? 65 : def.archetype === 'seeker_storm' ? 85 : 55,
+    defeated: false,
   }));
 }
 
@@ -93,6 +96,7 @@ export function stepEnemiesAndBolts(
   // Crowd attack token pool: max 2 simultaneous enemies in windup/attack
   let activeAttackers = 0;
   for (let i = 0; i < enemies.length; i++) {
+    if (enemies[i].defeated) continue;
     if (enemies[i].phase === 'windup' || enemies[i].phase === 'attack') {
       activeAttackers++;
     }
@@ -100,6 +104,7 @@ export function stepEnemiesAndBolts(
 
   for (let i = 0; i < enemies.length; i++) {
     const e = enemies[i];
+    if (e.defeated) continue;
     e.hoverPhase += dt * 3.1;
     if (e.hitFlashTimer > 0) e.hitFlashTimer = Math.max(0, e.hitFlashTimer - dt);
 

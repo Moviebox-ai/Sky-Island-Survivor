@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ControlCustomizerModal } from './components/ControlCustomizerModal';
 import { GameHud } from './components/GameHud';
+import { InventoryModal } from './components/InventoryModal';
 import { SettingsModal } from './components/SettingsModal';
 import { OutcomeModal, PauseModal } from './components/StatusModals';
 import { TitleScreen } from './components/TitleScreen';
@@ -74,6 +75,17 @@ const INITIAL_HUD: HudSnapshot = {
   checkpointId: 1,
   damageTaken: 0,
   bannerText: null,
+  bossHealth: 900,
+  bossMaxHealth: 900,
+  bossName: 'The Sky Warden',
+  bossActive: false,
+  bossDefeated: false,
+  healingPotions: 2,
+  weaponName: 'Wayfarer Blade',
+  skyShards: 0,
+  emberCores: 0,
+  frostOre: 0,
+  unlockedWeapons: ['starter_blade'],
 };
 
 export default function App() {
@@ -88,6 +100,7 @@ export default function App() {
   const [savedJourney, setSavedJourney] = useState<SavedJourney | null>(() => loadSavedJourney());
   const [unlockedLands, setUnlockedLands] = useState<number>(() => loadUnlockedLands());
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [inventoryOpen, setInventoryOpen] = useState(false);
   const [customizerOpen, setCustomizerOpen] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const [contextLost, setContextLost] = useState(false);
@@ -261,9 +274,26 @@ export default function App() {
     engineRef.current?.rotateCameraByDelta(dx, dy);
   }, []);
 
+  const handleAttack = useCallback(() => {
+    engineRef.current?.attack();
+  }, []);
+
+  const handlePotion = useCallback(() => {
+    engineRef.current?.usePotion();
+  }, []);
+
+  const handleCraftWeapon = useCallback((weapon: 'storm_sabre' | 'frost_axe') => {
+    engineRef.current?.craftWeaponUpgrade(weapon);
+  }, []);
+
+  const handleEquipWeapon = useCallback((weapon: 'starter_blade' | 'storm_sabre' | 'frost_axe') => {
+    engineRef.current?.equipWeapon(weapon);
+  }, []);
+
   const showTouchControls =
     phase === 'playing' &&
     !settingsOpen &&
+    !inventoryOpen &&
     !customizerOpen &&
     (settings.touchControls === 'on' ||
       (settings.touchControls === 'auto' && isTouchCapable));
@@ -348,6 +378,9 @@ export default function App() {
           onToggleMute={toggleMute}
           onPause={handlePause}
           onRestart={handleStart}
+          onAttack={handleAttack}
+          onPotion={handlePotion}
+          onOpenInventory={() => setInventoryOpen(true)}
           onOpenSettings={() => {
             engineRef.current?.pauseGame();
             setSettingsOpen(true);
@@ -358,11 +391,22 @@ export default function App() {
         />
       )}
 
+      {inventoryOpen && phase === 'playing' && (
+        <InventoryModal
+          hud={hud}
+          onCraft={handleCraftWeapon}
+          onEquip={handleEquipWeapon}
+          onClose={() => setInventoryOpen(false)}
+        />
+      )}
+
       {/* Mobile Touch Controls */}
       {showTouchControls && (
         <TouchControls
           onTouchInput={handleTouchInput}
           onCameraDrag={handleCameraDrag}
+          onAttack={handleAttack}
+          onPotion={handlePotion}
           controls={settings.controls}
           rotatedLandscape={isRotatedLandscape}
           stageWidth={stageWidth}
