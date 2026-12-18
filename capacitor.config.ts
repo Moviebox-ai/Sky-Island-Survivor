@@ -4,7 +4,6 @@ const config: CapacitorConfig = {
   appId: 'com.movieboxai.skyislandsurvivor',
   appName: 'Sky Island Survivor',
   webDir: 'dist',
-  bundledWebRuntime: false,
   android: {
     allowMixedContent: false,
   },
