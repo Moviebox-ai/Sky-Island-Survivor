@@ -5,8 +5,6 @@ import type { ControlCustomization } from '../game/types';
 interface TouchControlsProps {
   onTouchInput: (joyX: number, joyY: number, jumpHeld: boolean, sprintHeld: boolean) => void;
   onCameraDrag: (dx: number, dy: number) => void;
-  onAttack: () => void;
-  onPotion: () => void;
   controls: ControlCustomization;
   rotatedLandscape?: boolean;
   stageWidth: number;
@@ -17,8 +15,6 @@ interface TouchControlsProps {
 export const TouchControls: React.FC<TouchControlsProps> = ({
   onTouchInput,
   onCameraDrag,
-  onAttack,
-  onPotion,
   controls,
   rotatedLandscape = false,
   stageWidth,
@@ -180,26 +176,6 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
         }`}
       >
         Sprint
-      </button>
-
-      {/* Combat and quick-heal buttons */}
-      <button
-        type="button"
-        aria-label="Attack"
-        onClick={(e) => { e.stopPropagation(); onAttack(); }}
-        style={{ right: `calc(${layout.jumpRight}px + env(safe-area-inset-right))`, bottom: `calc(${layout.jumpBottom + layout.jumpSize + 12}px + env(safe-area-inset-bottom))`, width: `${layout.jumpSize * 0.82}px`, height: `${layout.jumpSize * 0.82}px`, fontSize: `${Math.max(11, jumpFont - 1)}px`, opacity: layout.opacity }}
-        className="pointer-events-auto absolute rounded-full bg-rose-600/90 active:bg-rose-400 text-white font-extrabold border-2 border-white/80 shadow-lg cursor-pointer touch-none"
-      >
-        Attack
-      </button>
-      <button
-        type="button"
-        aria-label="Use healing potion"
-        onClick={(e) => { e.stopPropagation(); onPotion(); }}
-        style={{ right: `calc(${layout.sprintRight}px + env(safe-area-inset-right))`, bottom: `calc(${layout.sprintBottom + layout.sprintSize + 12}px + env(safe-area-inset-bottom))`, width: `${layout.jumpSize * 0.68}px`, height: `${layout.jumpSize * 0.68}px`, fontSize: `${Math.max(10, jumpFont - 3)}px`, opacity: layout.opacity }}
-        className="pointer-events-auto absolute rounded-full bg-emerald-600/90 active:bg-emerald-400 text-white font-extrabold border-2 border-white/80 shadow-lg cursor-pointer touch-none"
-      >
-        Heal
       </button>
 
       {/* Jump Button */}

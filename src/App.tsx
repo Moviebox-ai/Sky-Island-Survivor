@@ -295,14 +295,6 @@ export default function App() {
     engineRef.current?.rotateCameraByDelta(dx, dy);
   }, []);
 
-  const handleAttack = useCallback(() => {
-    engineRef.current?.attack();
-  }, []);
-
-  const handlePotion = useCallback(() => {
-    engineRef.current?.usePotion();
-  }, []);
-
   const handleCraftWeapon = useCallback((weapon: 'storm_sabre' | 'frost_axe') => {
     engineRef.current?.craftWeaponUpgrade(weapon);
   }, []);
@@ -399,8 +391,6 @@ export default function App() {
           onToggleMute={toggleMute}
           onPause={handlePause}
           onRestart={handleStart}
-          onAttack={handleAttack}
-          onPotion={handlePotion}
           onOpenInventory={() => setInventoryOpen(true)}
           onOpenSettings={() => {
             engineRef.current?.pauseGame();
@@ -426,8 +416,6 @@ export default function App() {
         <TouchControls
           onTouchInput={handleTouchInput}
           onCameraDrag={handleCameraDrag}
-          onAttack={handleAttack}
-          onPotion={handlePotion}
           controls={settings.controls}
           rotatedLandscape={isRotatedLandscape}
           stageWidth={stageWidth}

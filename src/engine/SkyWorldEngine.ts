@@ -213,6 +213,7 @@ export class SkyWorldEngine {
   private cameraYaw = 0;
   private cameraPitch = 0.34;
   private pointerDragging = false;
+  private manualCameraCooldown = 0;
   private lastPointerX = 0;
   private lastPointerY = 0;
   private rotatedLandscape = false;
@@ -732,6 +733,7 @@ export class SkyWorldEngine {
     this.cameraTrauma = 0;
     this.cameraYaw = 0;
     this.cameraPitch = 0.34;
+    this.manualCameraCooldown = 0;
     this.keysDown.clear();
     this.jumpJustPressed = false;
     this.showBanner('Sky Land 1/10 · Dawn Meadow Haven (Hold Jump in Air to Glide!)');
@@ -765,6 +767,7 @@ export class SkyWorldEngine {
     this.cameraTrauma = 0;
     this.cameraYaw = 0;
     this.cameraPitch = 0.34;
+    this.manualCameraCooldown = 0;
     this.keysDown.clear();
     this.jumpJustPressed = false;
 
@@ -1007,6 +1010,7 @@ export class SkyWorldEngine {
     const sens = 0.0045 * this.settings.cameraSensitivity;
     this.cameraYaw -= dx * sens;
     this.cameraPitch = THREE.MathUtils.clamp(this.cameraPitch + dy * sens, 0.12, 0.88);
+    this.manualCameraCooldown = 1.1;
   }
 
   private setPhase(next: GamePhase): void {
@@ -1262,6 +1266,32 @@ export class SkyWorldEngine {
     );
     this.jumpJustPressed = false;
 
+    // Smoothly rotate third-person camera behind player direction unless manually orbiting or stepping back
+    if (this.manualCameraCooldown > 0) {
+      this.manualCameraCooldown = Math.max(0, this.manualCameraCooldown - dt);
+    }
+    if (this.keysDown.has('KeyQ') || this.keysDown.has('KeyE') || this.pointerDragging) {
+      this.manualCameraCooldown = 1.1;
+    }
+    const horizSpeed = Math.hypot(this.player.vx, this.player.vz);
+    const backingStraightUp = moveZ < -0.35 && Math.abs(moveX) < 0.35;
+    if (
+      !this.pointerDragging &&
+      !this.keysDown.has('KeyQ') &&
+      !this.keysDown.has('KeyE') &&
+      this.manualCameraCooldown <= 0 &&
+      horizSpeed > 0.7 &&
+      !backingStraightUp
+    ) {
+      let diff = this.player.yaw - this.cameraYaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      const followLambda = 2.6 * Math.min(1, horizSpeed / 5.5);
+      this.cameraYaw += diff * (1 - Math.exp(-followLambda * dt));
+      while (this.cameraYaw > Math.PI) this.cameraYaw -= Math.PI * 2;
+      while (this.cameraYaw < -Math.PI) this.cameraYaw += Math.PI * 2;
+    }
+
     if (physEvents.jumped) {
       this.audio.playJump();
       this.spawnBurst(this.player.x, this.player.y + 0.1, this.player.z, 7, 0xe2e8f0, 2.8, 0.85);
@@ -1377,6 +1407,9 @@ export class SkyWorldEngine {
       this.applyPlayerDamage(30, 0, 0, true);
       if (this.phase === 'playing') {
         respawnAtCheckpoint(this.player, CHECKPOINTS);
+        const isl = ISLANDS.find((i) => i.id === this.player.currentIslandId) ?? ISLANDS[0];
+        this.orientCameraTowardIsland(isl);
+        this.snapCameraBehindPlayer();
         this.showBanner('Returned to Checkpoint');
       }
     }

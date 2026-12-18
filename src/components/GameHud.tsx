@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Backpack, FlaskConical, Pause, RotateCcw, Settings, Swords, Volume2, VolumeX } from 'lucide-react';
+import { Backpack, Pause, RotateCcw, Settings, Volume2, VolumeX } from 'lucide-react';
 import type { HudSnapshot } from '../game/types';
 
 interface GameHudProps {
@@ -8,8 +8,6 @@ interface GameHudProps {
   onToggleMute: () => void;
   onPause: () => void;
   onRestart: () => void;
-  onAttack: () => void;
-  onPotion: () => void;
   onOpenInventory: () => void;
   onOpenSettings: () => void;
   isWideStage?: boolean;
@@ -43,8 +41,6 @@ export const GameHud: React.FC<GameHudProps> = ({
   onToggleMute,
   onPause,
   onRestart,
-  onAttack,
-  onPotion,
   onOpenInventory,
   onOpenSettings,
   isWideStage = true,
@@ -218,28 +214,6 @@ export const GameHud: React.FC<GameHudProps> = ({
             className="rounded-lg hud-panel hover:bg-amber-900/80 flex items-center justify-center text-amber-200 transition-colors cursor-pointer"
           >
             <Backpack style={{ width: `${hudIconPx}px`, height: `${hudIconPx}px` }} />
-          </button>
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label="Attack (F)"
-            title="Attack (F)"
-            onClick={(e) => { e.currentTarget.blur(); onAttack(); }}
-            style={{ width: `${hudBtnPx}px`, height: `${hudBtnPx}px` }}
-            className="rounded-lg hud-panel hover:bg-rose-900/80 flex items-center justify-center text-rose-200 transition-colors cursor-pointer"
-          >
-            <Swords style={{ width: `${hudIconPx}px`, height: `${hudIconPx}px` }} />
-          </button>
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label={`Use healing potion (${hud.healingPotions} left)`}
-            title="Heal (H)"
-            onClick={(e) => { e.currentTarget.blur(); onPotion(); }}
-            style={{ width: `${hudBtnPx}px`, height: `${hudBtnPx}px` }}
-            className="rounded-lg hud-panel hover:bg-emerald-900/80 flex items-center justify-center text-emerald-200 transition-colors cursor-pointer"
-          >
-            <FlaskConical style={{ width: `${hudIconPx}px`, height: `${hudIconPx}px` }} />
           </button>
           <button
             type="button"
