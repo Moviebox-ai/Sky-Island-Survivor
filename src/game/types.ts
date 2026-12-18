@@ -240,6 +240,7 @@ export interface HudSnapshot {
   bossMaxHealth: number;
   bossName: string;
   bossActive: boolean;
+  bossDefeated: boolean;
   healingPotions: number;
   weaponName: string;
   skyShards: number;
