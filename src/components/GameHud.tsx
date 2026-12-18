@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pause, RotateCcw, Settings, Volume2, VolumeX } from 'lucide-react';
+import { FlaskConical, Pause, RotateCcw, Settings, Swords, Volume2, VolumeX } from 'lucide-react';
 import type { HudSnapshot } from '../game/types';
 
 interface GameHudProps {
@@ -8,6 +8,8 @@ interface GameHudProps {
   onToggleMute: () => void;
   onPause: () => void;
   onRestart: () => void;
+  onAttack: () => void;
+  onPotion: () => void;
   onOpenSettings: () => void;
   isWideStage?: boolean;
   compact?: boolean;
@@ -40,6 +42,8 @@ export const GameHud: React.FC<GameHudProps> = ({
   onToggleMute,
   onPause,
   onRestart,
+  onAttack,
+  onPotion,
   onOpenSettings,
   isWideStage = true,
   compact = false,
@@ -194,8 +198,36 @@ export const GameHud: React.FC<GameHudProps> = ({
           </div>
         )}
 
+        {/* Combat status */}
+        <div className="hidden sm:flex flex-col gap-1 hud-panel rounded-lg px-3 py-2 text-[11px] text-slate-200">
+          <span>Weapon <strong className="text-amber-200">{hud.weaponName}</strong></span>
+          <span>Potions <strong className="text-emerald-300">{hud.healingPotions}</strong> · F Attack · H Heal</span>
+        </div>
+
         {/* Top-Right Utility Controls */}
         <div className="flex items-center gap-2 pointer-events-auto shrink-0">
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="Attack (F)"
+            title="Attack (F)"
+            onClick={(e) => { e.currentTarget.blur(); onAttack(); }}
+            style={{ width: `${hudBtnPx}px`, height: `${hudBtnPx}px` }}
+            className="rounded-lg hud-panel hover:bg-rose-900/80 flex items-center justify-center text-rose-200 transition-colors cursor-pointer"
+          >
+            <Swords style={{ width: `${hudIconPx}px`, height: `${hudIconPx}px` }} />
+          </button>
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={`Use healing potion (${hud.healingPotions} left)`}
+            title="Heal (H)"
+            onClick={(e) => { e.currentTarget.blur(); onPotion(); }}
+            style={{ width: `${hudBtnPx}px`, height: `${hudBtnPx}px` }}
+            className="rounded-lg hud-panel hover:bg-emerald-900/80 flex items-center justify-center text-emerald-200 transition-colors cursor-pointer"
+          >
+            <FlaskConical style={{ width: `${hudIconPx}px`, height: `${hudIconPx}px` }} />
+          </button>
           <button
             type="button"
             tabIndex={-1}
@@ -273,6 +305,19 @@ export const GameHud: React.FC<GameHudProps> = ({
             <span className="text-xs text-slate-200">
               {hud.portalUnlocked ? 'Enter Portal!' : hud.islandName}
             </span>
+          </div>
+        </div>
+      )}
+
+      {/* Final boss health display */}
+      {hud.bossActive && (
+        <div className="absolute top-24 left-1/2 -translate-x-1/2 w-[min(420px,72vw)] hud-panel rounded-lg px-4 py-2">
+          <div className="flex items-center justify-between text-[11px] font-bold tracking-wider text-violet-100 mb-1">
+            <span>{hud.bossName}</span>
+            <span className="font-mono-num">{Math.ceil(hud.bossHealth)} / {hud.bossMaxHealth}</span>
+          </div>
+          <div className="h-2 rounded-full bg-slate-950/90 overflow-hidden border border-white/15">
+            <div className="h-full bg-gradient-to-r from-violet-600 to-fuchsia-400 transition-all duration-150" style={{ width: `${Math.max(0, hud.bossHealth / hud.bossMaxHealth * 100)}%` }} />
           </div>
         </div>
       )}
