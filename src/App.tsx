@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ControlCustomizerModal } from './components/ControlCustomizerModal';
 import { GameHud } from './components/GameHud';
+import { InventoryModal } from './components/InventoryModal';
 import { SettingsModal } from './components/SettingsModal';
 import { OutcomeModal, PauseModal } from './components/StatusModals';
 import { TitleScreen } from './components/TitleScreen';
@@ -80,6 +81,10 @@ const INITIAL_HUD: HudSnapshot = {
   bossActive: false,
   healingPotions: 2,
   weaponName: 'Wayfarer Blade',
+  skyShards: 0,
+  emberCores: 0,
+  frostOre: 0,
+  unlockedWeapons: ['starter_blade'],
 };
 
 export default function App() {
@@ -94,6 +99,7 @@ export default function App() {
   const [savedJourney, setSavedJourney] = useState<SavedJourney | null>(() => loadSavedJourney());
   const [unlockedLands, setUnlockedLands] = useState<number>(() => loadUnlockedLands());
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [inventoryOpen, setInventoryOpen] = useState(false);
   const [customizerOpen, setCustomizerOpen] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const [contextLost, setContextLost] = useState(false);
@@ -275,9 +281,18 @@ export default function App() {
     engineRef.current?.usePotion();
   }, []);
 
+  const handleCraftWeapon = useCallback((weapon: 'storm_sabre' | 'frost_axe') => {
+    engineRef.current?.craftWeaponUpgrade(weapon);
+  }, []);
+
+  const handleEquipWeapon = useCallback((weapon: 'starter_blade' | 'storm_sabre' | 'frost_axe') => {
+    engineRef.current?.equipWeapon(weapon);
+  }, []);
+
   const showTouchControls =
     phase === 'playing' &&
     !settingsOpen &&
+    !inventoryOpen &&
     !customizerOpen &&
     (settings.touchControls === 'on' ||
       (settings.touchControls === 'auto' && isTouchCapable));
@@ -371,6 +386,15 @@ export default function App() {
           isWideStage={isWideStage}
           compact={isCompactLandscape}
           hudButtonScale={settings.controls.hudButtonScale}
+        />
+      )}
+
+      {inventoryOpen && phase === 'playing' && (
+        <InventoryModal
+          hud={hud}
+          onCraft={handleCraftWeapon}
+          onEquip={handleEquipWeapon}
+          onClose={() => setInventoryOpen(false)}
         />
       )}
 
