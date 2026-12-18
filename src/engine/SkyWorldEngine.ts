@@ -1824,6 +1824,7 @@ export class SkyWorldEngine {
       bossMaxHealth: this.boss.maxHealth,
       bossName: this.boss.name,
       bossActive: this.boss.phase !== 'dormant' && !this.boss.defeated,
+      bossDefeated: this.boss.defeated,
       healingPotions: this.inventory.healingPotions,
       weaponName: WEAPONS[this.inventory.equippedWeapon].name,
       skyShards: this.inventory.materials.sky_shard,
