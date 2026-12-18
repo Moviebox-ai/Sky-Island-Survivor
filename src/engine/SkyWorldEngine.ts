@@ -812,6 +812,11 @@ export class SkyWorldEngine {
     if (this.phase !== 'playing') return;
     this.keysDown.clear();
     this.jumpJustPressed = false;
+    this.touchJumpHeld = false;
+    this.touchSprintHeld = false;
+    this.joyX = 0;
+    this.joyY = 0;
+    this.pointerDragging = false;
     this.audio.setPaused(true);
     this.setPhase('paused');
     this.emitHudSnapshot();

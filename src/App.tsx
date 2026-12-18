@@ -250,6 +250,20 @@ export default function App() {
     playgama.notifyGameplayStop();
   }, []);
 
+  useEffect(() => {
+    const pauseWhenBackgrounded = () => {
+      if (document.visibilityState === 'hidden' && phase === 'playing') {
+        handlePause();
+      }
+    };
+    document.addEventListener('visibilitychange', pauseWhenBackgrounded);
+    window.addEventListener('pagehide', pauseWhenBackgrounded);
+    return () => {
+      document.removeEventListener('visibilitychange', pauseWhenBackgrounded);
+      window.removeEventListener('pagehide', pauseWhenBackgrounded);
+    };
+  }, [phase, handlePause]);
+
   const handleResume = useCallback(() => {
     setSettingsOpen(false);
     engineRef.current?.resumeGame();
