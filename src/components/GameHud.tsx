@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { FlaskConical, Pause, RotateCcw, Settings, Swords, Volume2, VolumeX } from 'lucide-react';
+import { Backpack, FlaskConical, Pause, RotateCcw, Settings, Swords, Volume2, VolumeX } from 'lucide-react';
 import type { HudSnapshot } from '../game/types';
 
 interface GameHudProps {
@@ -10,6 +10,7 @@ interface GameHudProps {
   onRestart: () => void;
   onAttack: () => void;
   onPotion: () => void;
+  onOpenInventory: () => void;
   onOpenSettings: () => void;
   isWideStage?: boolean;
   compact?: boolean;
@@ -44,6 +45,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   onRestart,
   onAttack,
   onPotion,
+  onOpenInventory,
   onOpenSettings,
   isWideStage = true,
   compact = false,
@@ -206,6 +208,17 @@ export const GameHud: React.FC<GameHudProps> = ({
 
         {/* Top-Right Utility Controls */}
         <div className="flex items-center gap-2 pointer-events-auto shrink-0">
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="Open inventory"
+            title="Inventory"
+            onClick={(e) => { e.currentTarget.blur(); onOpenInventory(); }}
+            style={{ width: `${hudBtnPx}px`, height: `${hudBtnPx}px` }}
+            className="rounded-lg hud-panel hover:bg-amber-900/80 flex items-center justify-center text-amber-200 transition-colors cursor-pointer"
+          >
+            <Backpack style={{ width: `${hudIconPx}px`, height: `${hudIconPx}px` }} />
+          </button>
           <button
             type="button"
             tabIndex={-1}
