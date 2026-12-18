@@ -79,6 +79,7 @@ const INITIAL_HUD: HudSnapshot = {
   bossMaxHealth: 900,
   bossName: 'The Sky Warden',
   bossActive: false,
+  bossDefeated: false,
   healingPotions: 2,
   weaponName: 'Wayfarer Blade',
   skyShards: 0,
