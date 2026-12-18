@@ -242,6 +242,10 @@ export interface HudSnapshot {
   bossActive: boolean;
   healingPotions: number;
   weaponName: string;
+  skyShards: number;
+  emberCores: number;
+  frostOre: number;
+  unlockedWeapons: string[];
 }
 
 export interface RunSummary {
