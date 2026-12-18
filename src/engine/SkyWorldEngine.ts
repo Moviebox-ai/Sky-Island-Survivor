@@ -680,6 +680,11 @@ export class SkyWorldEngine {
     this.player = createInitialPlayerState();
     this.enemies = createEnemyStates(ENEMY_SPAWNS);
     this.boss = createSkyWardenBoss();
+    if (this.inventory.defeatedBossIds.includes(this.boss.id)) {
+      this.boss.health = 0;
+      this.boss.defeated = true;
+      this.boss.phase = 'defeated';
+    }
     this.attackCooldown = 0;
     this.bossVisual.visible = false;
     this.bolts = createStormBoltPool(BOLT_POOL_SIZE);
@@ -827,6 +832,11 @@ export class SkyWorldEngine {
     this.player = createInitialPlayerState();
     this.enemies = createEnemyStates(ENEMY_SPAWNS);
     this.boss = createSkyWardenBoss();
+    if (this.inventory.defeatedBossIds.includes(this.boss.id)) {
+      this.boss.health = 0;
+      this.boss.defeated = true;
+      this.boss.phase = 'defeated';
+    }
     this.bossVisual.visible = false;
     this.crystalsCollected = CRYSTALS.map(() => false);
     this.relicsCollected = SKY_RELICS.map(() => false);
@@ -1359,7 +1369,7 @@ export class SkyWorldEngine {
     }
 
     // Portal Victory Check
-    if (checkPortalEntry(this.player, PORTAL_DEF, this.portalUnlocked) && this.boss.defeated) {
+    if (this.phase === 'playing' && checkPortalEntry(this.player, PORTAL_DEF, this.portalUnlocked) && this.boss.defeated) {
       this.finishRun('victory');
     }
   }
