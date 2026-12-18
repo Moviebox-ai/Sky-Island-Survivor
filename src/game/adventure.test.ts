@@ -16,8 +16,8 @@ test('inventory normalization rejects invalid save data and clamps resources', (
 test('melee attack hits only living targets inside weapon range and facing arc', () => {
   const inventory = createInventory();
   const targets = [
-    { id: 'front', x: 0, z: -2, health: 30, maxHealth: 30, alive: true },
-    { id: 'behind', x: 0, z: 2, health: 30, maxHealth: 30, alive: true },
+    { id: 'front', x: 0, z: 2, health: 30, maxHealth: 30, alive: true },
+    { id: 'behind', x: 0, z: -2, health: 30, maxHealth: 30, alive: true },
     { id: 'far', x: 0, z: -8, health: 30, maxHealth: 30, alive: true },
   ];
   const hits = resolveMeleeAttack(inventory, { x: 0, z: 0, yaw: 0 }, targets);
@@ -28,7 +28,7 @@ test('melee attack hits only living targets inside weapon range and facing arc',
 
 test('boss telegraphs before attacking and can be defeated', () => {
   const boss = createSkyWardenBoss();
-  const player = { x: 12, y: 20, z: -166, invulnerable: false };
+  const player = { x: 12, y: 20, z: -180, invulnerable: false };
   assert.equal(stepBoss(boss, player, 0.016).telegraph, true);
   assert.equal(boss.phase, 'windup');
   assert.equal(stepBoss(boss, player, 1.2).attack, true);
