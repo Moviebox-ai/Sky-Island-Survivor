@@ -194,7 +194,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             </div>
             <div className="text-[11px] font-medium text-sky-200 tracking-wide">
               {hud.portalUnlocked
-                ? 'Portal Awakened · Reach the Summit Gate'
+                ? hud.bossDefeated ? 'Portal Awakened · Reach the Summit Gate' : 'Crystals gathered · Defeat the Sky Warden'
                 : `Gather ${hud.totalCrystals} Sky Crystals to Open Portal`}
             </div>
           </div>
