@@ -55,7 +55,7 @@ import {
 } from '../game/storage';
 import { AudioManager } from './audio';
 import {
-  createInventory, createSkyWardenBoss, damageBoss, recordBossDefeat,
+  createSkyWardenBoss, damageBoss, recordBossDefeat, craftWeapon as craftWeaponFromInventory,
   resolveMeleeAttack, stepBoss, useHealingPotion, WEAPONS,
 } from '../game/adventure';
 import {
@@ -656,11 +656,13 @@ export class SkyWorldEngine {
       this.renderer.shadowMap.enabled = false;
       return;
     }
+    const isTouchDevice = window.matchMedia('(pointer: coarse)').matches;
+    const dprCap = isTouchDevice ? 1.5 : 2;
     const maxDpr =
       this.settings.graphicsQuality === 'high'
-        ? Math.min(window.devicePixelRatio, 2)
+        ? Math.min(window.devicePixelRatio, dprCap)
         : this.settings.graphicsQuality === 'medium'
-          ? Math.min(window.devicePixelRatio, 1.5)
+          ? Math.min(window.devicePixelRatio, isTouchDevice ? 1.15 : 1.5)
           : 1;
     this.renderer.setPixelRatio(maxDpr);
     const shadowsOn = this.settings.graphicsQuality !== 'low';
@@ -893,6 +895,29 @@ export class SkyWorldEngine {
       this.spawnBurst(this.player.x + Math.sin(this.player.yaw) * 1.5, this.player.y + 1, this.player.z + Math.cos(this.player.yaw) * 1.5, 4, 0x93c5fd, 2.4, 0.45);
     }
     this.emitHudSnapshot();
+  }
+
+  public craftWeaponUpgrade(weaponId: 'storm_sabre' | 'frost_axe'): boolean {
+    const next = craftWeaponFromInventory(this.inventory, weaponId);
+    if (!next) {
+      this.showBanner('Not enough crafting materials');
+      this.emitHudSnapshot();
+      return false;
+    }
+    this.inventory = next;
+    saveAdventureInventory(this.inventory);
+    this.showBanner(`${WEAPONS[weaponId].name} crafted! Equip it from Inventory.`);
+    this.emitHudSnapshot();
+    return true;
+  }
+
+  public equipWeapon(weaponId: 'starter_blade' | 'storm_sabre' | 'frost_axe'): boolean {
+    if (!this.inventory.unlockedWeapons.includes(weaponId)) return false;
+    this.inventory = { ...this.inventory, equippedWeapon: weaponId };
+    saveAdventureInventory(this.inventory);
+    this.showBanner(`${WEAPONS[weaponId].name} equipped`);
+    this.emitHudSnapshot();
+    return true;
   }
 
   public usePotion(): void {
@@ -1796,6 +1821,10 @@ export class SkyWorldEngine {
       bossActive: this.boss.phase !== 'dormant' && !this.boss.defeated,
       healingPotions: this.inventory.healingPotions,
       weaponName: WEAPONS[this.inventory.equippedWeapon].name,
+      skyShards: this.inventory.materials.sky_shard,
+      emberCores: this.inventory.materials.ember_core,
+      frostOre: this.inventory.materials.frost_ore,
+      unlockedWeapons: [...this.inventory.unlockedWeapons],
     });
   }
 
