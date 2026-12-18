@@ -182,7 +182,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
         type="button"
         aria-label="Attack"
         onPointerDown={(e) => { e.stopPropagation(); onAttack(); }}
-        style={{ right: `${layout.jumpRight + layout.jumpSize + 12}px`, bottom: `${layout.jumpBottom + 8}px`, width: `${layout.jumpSize * 0.82}px`, height: `${layout.jumpSize * 0.82}px`, fontSize: `${Math.max(11, jumpFont - 1)}px`, opacity: layout.opacity }}
+        style={{ right: `${layout.jumpRight}px`, bottom: `${layout.jumpBottom + layout.jumpSize + 12}px`, width: `${layout.jumpSize * 0.82}px`, height: `${layout.jumpSize * 0.82}px`, fontSize: `${Math.max(11, jumpFont - 1)}px`, opacity: layout.opacity }}
         className="pointer-events-auto absolute rounded-full bg-rose-600/90 active:bg-rose-400 text-white font-extrabold border-2 border-white/80 shadow-lg cursor-pointer touch-none"
       >
         Attack
@@ -191,7 +191,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
         type="button"
         aria-label="Use healing potion"
         onPointerDown={(e) => { e.stopPropagation(); onPotion(); }}
-        style={{ right: `${layout.jumpRight + layout.jumpSize * 0.9 + 20}px`, bottom: `${layout.jumpBottom + layout.jumpSize * 0.9 + 18}px`, width: `${layout.jumpSize * 0.68}px`, height: `${layout.jumpSize * 0.68}px`, fontSize: `${Math.max(10, jumpFont - 3)}px`, opacity: layout.opacity }}
+        style={{ right: `${layout.sprintRight}px`, bottom: `${layout.sprintBottom + layout.sprintSize + 12}px`, width: `${layout.jumpSize * 0.68}px`, height: `${layout.jumpSize * 0.68}px`, fontSize: `${Math.max(10, jumpFont - 3)}px`, opacity: layout.opacity }}
         className="pointer-events-auto absolute rounded-full bg-emerald-600/90 active:bg-emerald-400 text-white font-extrabold border-2 border-white/80 shadow-lg cursor-pointer touch-none"
       >
         Heal
