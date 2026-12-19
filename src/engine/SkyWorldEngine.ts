@@ -80,6 +80,7 @@ import {
   type WindUpdraftVisual,
 } from './models';
 import { createProceduralTextures, type ProceduralTextureSet } from './textures';
+import { getPortalProgression } from '../game/progression';
 
 export interface EngineCallbacks {
   onHudUpdate: (hud: HudSnapshot) => void;
@@ -1539,7 +1540,7 @@ export class SkyWorldEngine {
 
     // Portal Victory Check
     if (this.phase === 'playing' && checkPortalEntry(this.player, PORTAL_DEF, this.portalUnlocked)) {
-      if (this.currentLevel === 1) {
+      if (getPortalProgression(this.currentLevel) === 'advance-to-level-two') {
         this.advanceToLevelTwo();
       } else {
         this.finishRun('victory');
