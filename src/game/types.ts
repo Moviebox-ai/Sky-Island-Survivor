@@ -248,6 +248,8 @@ export interface HudSnapshot {
 
 export interface RunSummary {
   outcome: 'victory' | 'defeat';
+  level: number;
+  environmentName: string;
   score: number;
   bestScore: number;
   crystalsCount: number;
