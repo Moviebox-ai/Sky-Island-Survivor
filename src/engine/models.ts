@@ -446,7 +446,8 @@ export function buildIslandGroup(
 
   // Top walkable biome plateau
   const topCapHeight = 1.1;
-  const topGeo = new THREE.CylinderGeometry(island.radius, island.radius * 0.985, topCapHeight, 44, 1);
+  const terrainSegments = graphicsQuality === 'high' && !isSoftwareGl ? 64 : 44;
+  const topGeo = new THREE.CylinderGeometry(island.radius, island.radius * 0.985, topCapHeight, terrainSegments, 2);
   const useBasaltTex = pal.surface === 'basalt';
   const useGrassTex = pal.surface === 'grass';
   const useSandTex = pal.surface === 'sand';
@@ -472,7 +473,7 @@ export function buildIslandGroup(
           ? textures.snowBump
           : textures.grassBump;
 
-  const topMat = new THREE.MeshStandardMaterial({
+  const topMat = new THREE.MeshPhysicalMaterial({
     color: isSanctum ? 0xf8fafc : useSandTex || useSnowTex ? 0xffffff : pal.topColor,
     map: topMap,
     bumpMap: topBump,
@@ -480,6 +481,8 @@ export function buildIslandGroup(
     roughnessMap: useGrassTex ? textures.grassRough : useBasaltTex ? textures.stoneRough : null,
     roughness: isSanctum ? 0.38 : useSnowTex ? 0.68 : useSandTex ? 0.9 : 0.84,
     metalness: isSanctum ? 0.14 : useBasaltTex ? 0.14 : 0.03,
+    clearcoat: isSanctum ? 0.32 : useSnowTex ? 0.18 : 0.08,
+    clearcoatRoughness: isSanctum ? 0.34 : 0.72,
   });
   const topMesh = new THREE.Mesh(topGeo, topMat);
   topMesh.position.set(island.x, island.yTop - topCapHeight * 0.5, island.z);
@@ -507,7 +510,7 @@ export function buildIslandGroup(
   group.add(overhangRing);
 
   // Stone cliff collar just under rim
-  const rimGeo = new THREE.CylinderGeometry(island.radius * 0.98, island.radius * 0.87, 2.4, 28, 1);
+  const rimGeo = new THREE.CylinderGeometry(island.radius * 0.98, island.radius * 0.87, 2.4, graphicsQuality === 'high' && !isSoftwareGl ? 40 : 28, 2);
   const rockMat = new THREE.MeshStandardMaterial({
     color: pal.rockColor,
     map: textures.stoneMap,
@@ -526,7 +529,7 @@ export function buildIslandGroup(
 
   // Tapered underside rock spire with rich crag displacement
   const spireHeight = island.depth - 2.8;
-  const spireGeo = new THREE.ConeGeometry(island.radius * 0.86, spireHeight, 16, 4);
+  const spireGeo = new THREE.ConeGeometry(island.radius * 0.86, spireHeight, graphicsQuality === 'high' && !isSoftwareGl ? 20 : 16, 5);
   spireGeo.rotateX(Math.PI);
   const posAttr = spireGeo.attributes.position;
   for (let i = 0; i < posAttr.count; i++) {
@@ -943,6 +946,91 @@ export function buildIslandGroup(
         strand.rotation.x = Math.sin(angle) * 0.18;
         feature.add(strand);
       }
+      // High-detail tropical canopy: layered waxy leaves with subtle sheen and natural variation.
+      const leafMat = new THREE.MeshPhysicalMaterial({
+        color: 0x2d9a52,
+        roughness: 0.58,
+        metalness: 0.0,
+        sheen: 0.32,
+        sheenRoughness: 0.78,
+        side: THREE.DoubleSide,
+      });
+      const leafGeo = new THREE.SphereGeometry(0.2, 9, 6);
+      const leafCount = graphicsQuality === 'high' && !isSoftwareGl ? 24 : 12;
+      const leafInstances = new THREE.InstancedMesh(leafGeo, leafMat, leafCount);
+      const leafDummy = new THREE.Object3D();
+      const leafTint = new THREE.Color();
+      for (let leaf = 0; leaf < leafCount; leaf++) {
+        const angle = leaf * 2.39996 + idx * 0.71;
+        const layer = leaf % 3;
+        const radius = 0.65 + (leaf % 4) * 0.19;
+        leafDummy.position.set(
+          Math.cos(angle) * radius,
+          3.85 + layer * 0.68 + Math.sin(leaf * 1.7) * 0.18,
+          Math.sin(angle) * radius,
+        );
+        leafDummy.rotation.set(
+          0.35 + Math.sin(angle) * 0.42,
+          -angle,
+          Math.cos(angle) * 0.28,
+        );
+        leafDummy.scale.set(0.72 + (leaf % 3) * 0.16, 0.12, 1.55 + (leaf % 4) * 0.12);
+        leafDummy.updateMatrix();
+        leafInstances.setMatrixAt(leaf, leafDummy.matrix);
+        leafTint.setHex([0x1d7540, 0x2d9951, 0x55b96a, 0x17633a][leaf % 4]);
+        leafInstances.setColorAt(leaf, leafTint);
+      }
+      leafInstances.instanceMatrix.needsUpdate = true;
+      if (leafInstances.instanceColor) leafInstances.instanceColor.needsUpdate = true;
+      leafInstances.computeBoundingSphere();
+      leafInstances.castShadow = !isSoftwareGl;
+      feature.add(leafInstances);
+
+      // Fern undergrowth around the trunk; instancing keeps the added detail inexpensive.
+      const fernGeo = new THREE.ConeGeometry(0.105, 0.78, 5);
+      const fernMat = new THREE.MeshStandardMaterial({
+        color: 0x247c43,
+        roughness: 0.86,
+        side: THREE.DoubleSide,
+      });
+      const fernCount = graphicsQuality === 'high' && !isSoftwareGl ? 16 : 8;
+      const ferns = new THREE.InstancedMesh(fernGeo, fernMat, fernCount);
+      const fernDummy = new THREE.Object3D();
+      for (let fern = 0; fern < fernCount; fern++) {
+        const angle = fern * 2.39996 + idx;
+        const radius = 0.72 + (fern % 4) * 0.2;
+        fernDummy.position.set(Math.cos(angle) * radius, 0.34, Math.sin(angle) * radius);
+        fernDummy.rotation.set(Math.sin(angle) * 0.24, angle, Math.cos(angle) * 0.24);
+        fernDummy.scale.set(0.72, 0.8 + (fern % 3) * 0.16, 0.72);
+        fernDummy.updateMatrix();
+        ferns.setMatrixAt(fern, fernDummy.matrix);
+      }
+      ferns.instanceMatrix.needsUpdate = true;
+      ferns.computeBoundingSphere();
+      ferns.castShadow = !isSoftwareGl;
+      feature.add(ferns);
+
+      // Damp moss cushions and weathered stones at the roots add grounded surface detail.
+      const mossMat = new THREE.MeshStandardMaterial({ color: 0x397b42, roughness: 1.0 });
+      for (let patch = 0; patch < 4; patch++) {
+        const angle = patch * Math.PI * 0.5 + idx * 0.4;
+        const moss = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), mossMat);
+        moss.position.set(Math.cos(angle) * 0.78, 0.12, Math.sin(angle) * 0.78);
+        moss.scale.set(1.35, 0.22, 0.9);
+        feature.add(moss);
+      }
+      const lianaCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.55, 5.0, 0.15),
+        new THREE.Vector3(-0.78, 4.2, 0.3),
+        new THREE.Vector3(-0.62, 3.25, 0.55),
+        new THREE.Vector3(-0.82, 2.35, 0.48),
+      ]);
+      const liana = new THREE.Mesh(
+        new THREE.TubeGeometry(lianaCurve, 14, 0.035, 5, false),
+        new THREE.MeshStandardMaterial({ color: 0x286c3b, roughness: 0.92 }),
+      );
+      feature.add(liana);
+
       const ruinStone = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.9, 0.62), pillarMat);
       ruinStone.position.set(1.15, 0.95, -0.45);
       ruinStone.rotation.y = 0.22;
@@ -999,6 +1087,44 @@ export function buildIslandGroup(
       const crown4 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62, 0), canopyMat);
       crown4.position.set(0.05, 3.95, 0.12);
       feature.add(crown4);
+
+      if (island.theme === 'meadow' || island.theme === 'blossom') {
+        const leafColor = island.theme === 'blossom' ? 0xf5a6cf : 0x3f9149;
+        const leafMat = new THREE.MeshPhysicalMaterial({
+          color: leafColor,
+          roughness: 0.68,
+          sheen: 0.28,
+          sheenRoughness: 0.82,
+          side: THREE.DoubleSide,
+        });
+        const leafGeo = new THREE.SphereGeometry(0.17, 8, 6);
+        const leafCount = graphicsQuality === 'high' && !isSoftwareGl ? 18 : 9;
+        const leaves = new THREE.InstancedMesh(leafGeo, leafMat, leafCount);
+        const leafDummy = new THREE.Object3D();
+        const leafTint = new THREE.Color();
+        for (let leaf = 0; leaf < leafCount; leaf++) {
+          const angle = leaf * 2.39996 + idx * 0.6;
+          const height = 2.8 + (leaf % 4) * 0.36;
+          leafDummy.position.set(
+            Math.cos(angle) * (0.72 + (leaf % 3) * 0.2),
+            height,
+            Math.sin(angle) * (0.72 + (leaf % 3) * 0.2),
+          );
+          leafDummy.rotation.set(0.35, -angle, Math.cos(angle) * 0.32);
+          leafDummy.scale.set(0.72, 0.12, 1.35);
+          leafDummy.updateMatrix();
+          leaves.setMatrixAt(leaf, leafDummy.matrix);
+          leafTint.setHex(island.theme === 'blossom'
+            ? [0xf9a8d4, 0xfbcfe8, 0xec7db4][leaf % 3]
+            : [0x287a3a, 0x459d4d, 0x66ad55][leaf % 3]);
+          leaves.setColorAt(leaf, leafTint);
+        }
+        leaves.instanceMatrix.needsUpdate = true;
+        if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true;
+        leaves.computeBoundingSphere();
+        leaves.castShadow = !isSoftwareGl;
+        feature.add(leaves);
+      }
     }
 
     group.add(feature);
