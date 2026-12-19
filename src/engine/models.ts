@@ -1424,8 +1424,17 @@ export function createSentinelVisual(spawn: EnemySpawnDef): SentinelVisual {
 
   const isPatrol = spawn.archetype === 'patrol_sentinel';
   const isSeeker = spawn.archetype === 'seeker_storm';
-  const primaryHex = isPatrol ? 0x6366f1 : isSeeker ? 0xe11d48 : 0xf59e0b;
-  const armorHex = isPatrol ? 0x1e293b : isSeeker ? 0x31102f : 0x1c1917;
+  const isVineStalker = spawn.archetype === 'vine_stalker';
+  const isSporeShaman = spawn.archetype === 'spore_shaman';
+  const isCanopyHunter = spawn.archetype === 'canopy_hunter';
+  const primaryHex = isVineStalker ? 0x84cc16
+    : isSporeShaman ? 0x86efac
+      : isCanopyHunter ? 0xfacc15
+        : isPatrol ? 0x6366f1 : isSeeker ? 0xe11d48 : 0xf59e0b;
+  const armorHex = isVineStalker ? 0x365314
+    : isSporeShaman ? 0x14532d
+      : isCanopyHunter ? 0x713f12
+        : isPatrol ? 0x1e293b : isSeeker ? 0x31102f : 0x1c1917;
 
   const armorMat = new THREE.MeshStandardMaterial({
     color: armorHex,
@@ -1476,6 +1485,81 @@ export function createSentinelVisual(spawn: EnemySpawnDef): SentinelVisual {
     wings.add(tipShard);
   }
   group.add(wings);
+
+  if (isVineStalker) {
+    const body = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.28, 0.72, 5, 8),
+      new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.94 }),
+    );
+    body.rotation.z = Math.PI * 0.5;
+    body.position.y = -0.08;
+    group.add(body);
+    const vineMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.82 });
+    for (let tendril = 0; tendril < 4; tendril++) {
+      const angle = (tendril / 4) * Math.PI * 2;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(Math.cos(angle) * 0.18, 0.0, Math.sin(angle) * 0.18),
+        new THREE.Vector3(Math.cos(angle) * 0.68, -0.18, Math.sin(angle) * 0.68),
+        new THREE.Vector3(Math.cos(angle + 0.45) * 0.9, -0.62, Math.sin(angle + 0.45) * 0.9),
+      ]);
+      group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.055, 5, false), vineMat));
+    }
+    const thornMat = new THREE.MeshStandardMaterial({ color: 0xd9f99d, roughness: 0.55 });
+    for (let thorn = 0; thorn < 3; thorn++) {
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.32, 5), thornMat);
+      spike.position.set(-0.18 + thorn * 0.18, 0.36, 0);
+      spike.rotation.z = -0.6;
+      group.add(spike);
+    }
+  } else if (isSporeShaman) {
+    const stem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.16, 0.25, 0.85, 9),
+      new THREE.MeshStandardMaterial({ color: 0xd6d3a8, roughness: 0.96 }),
+    );
+    stem.position.y = -0.18;
+    group.add(stem);
+    const cap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.72, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      new THREE.MeshPhysicalMaterial({ color: 0x16a34a, roughness: 0.38, sheen: 0.4 }),
+    );
+    cap.position.y = 0.45;
+    group.add(cap);
+    const spotMat = new THREE.MeshStandardMaterial({ color: 0xd9f99d, roughness: 0.7 });
+    for (let spot = 0; spot < 7; spot++) {
+      const angle = spot * 2.39996;
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 6, 5), spotMat);
+      dot.position.set(Math.cos(angle) * 0.48, 0.66 + (spot % 3) * 0.08, Math.sin(angle) * 0.48);
+      group.add(dot);
+    }
+    const sporeMat = new THREE.MeshBasicMaterial({ color: 0xa3e635 });
+    for (let spore = 0; spore < 3; spore++) {
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 7, 6), sporeMat);
+      const angle = spore * Math.PI * 2 / 3;
+      orb.position.set(Math.cos(angle) * 1.0, 0.2 + spore * 0.18, Math.sin(angle) * 1.0);
+      group.add(orb);
+    }
+  } else if (isCanopyHunter) {
+    const mask = new THREE.Mesh(
+      new THREE.SphereGeometry(0.38, 12, 10),
+      new THREE.MeshStandardMaterial({ color: 0x854d0e, roughness: 0.62, metalness: 0.08 }),
+    );
+    mask.scale.set(1.0, 0.72, 0.78);
+    mask.position.y = 0.08;
+    group.add(mask);
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.075, 7, 6), eyeMat);
+      eye.position.set(side * 0.17, 0.12, 0.3);
+      group.add(eye);
+      const claw = new THREE.Mesh(
+        new THREE.ConeGeometry(0.13, 0.7, 5),
+        new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.72 }),
+      );
+      claw.position.set(side * 0.78, -0.3, 0.12);
+      claw.rotation.z = side * -0.55;
+      group.add(claw);
+    }
+  }
 
   const telegraphMat = new THREE.MeshBasicMaterial({
     color: 0xff3b30,
