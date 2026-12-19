@@ -27,8 +27,16 @@ export function createEnemyStates(spawns: EnemySpawnDef[]): EnemyState[] {
     targetZ: def.homeZ,
     hitFlashTimer: 0,
     hoverPhase: idx * 1.1,
-    health: def.archetype === 'patrol_sentinel' ? 65 : def.archetype === 'seeker_storm' ? 85 : 55,
-    maxHealth: def.archetype === 'patrol_sentinel' ? 65 : def.archetype === 'seeker_storm' ? 85 : 55,
+    health: def.archetype === 'patrol_sentinel' ? 65
+      : def.archetype === 'seeker_storm' ? 85
+        : def.archetype === 'vine_stalker' ? 105
+          : def.archetype === 'spore_shaman' ? 72
+            : def.archetype === 'canopy_hunter' ? 92 : 55,
+    maxHealth: def.archetype === 'patrol_sentinel' ? 65
+      : def.archetype === 'seeker_storm' ? 85
+        : def.archetype === 'vine_stalker' ? 105
+          : def.archetype === 'spore_shaman' ? 72
+            : def.archetype === 'canopy_hunter' ? 92 : 55,
     defeated: false,
   }));
 }
@@ -237,20 +245,133 @@ export function stepEnemiesAndBolts(
         }
         if (e.phaseTimer <= 0) e.phase = 'patrol';
       }
+    } else if (e.def.archetype === 'vine_stalker') {
+      // Jungle archetype 1: a ground hunter that tracks the player, then performs a fast pounce.
+      if (e.phase === 'patrol') {
+        const goalX = sameZone ? player.x : e.def.homeX + Math.cos(e.orbitAngle) * e.def.orbitRadius;
+        const goalZ = sameZone ? player.z : e.def.homeZ + Math.sin(e.orbitAngle) * e.def.orbitRadius;
+        e.orbitAngle += dt * 0.7;
+        const dx = goalX - e.x;
+        const dz = goalZ - e.z;
+        const d = Math.max(0.01, Math.hypot(dx, dz));
+        e.x += (dx / d) * Math.min(d, e.def.speed * (sameZone ? 0.92 : 0.48) * dt);
+        e.z += (dz / d) * Math.min(d, e.def.speed * (sameZone ? 0.92 : 0.48) * dt);
+        e.y = e.def.homeY + Math.sin(e.hoverPhase * 0.7) * 0.08;
+        e.yaw = Math.atan2(dx, dz);
+        if (sameZone && distP < 5.2 && activeAttackers < 2) {
+          e.phase = 'windup';
+          e.phaseTimer = 0.38;
+          e.targetX = player.x;
+          e.targetZ = player.z;
+          activeAttackers++;
+          events.telegraphsStarted.push(e.def.id);
+        }
+      } else if (e.phase === 'windup') {
+        e.phaseTimer -= dt;
+        e.targetX = player.x;
+        e.targetZ = player.z;
+        e.yaw = Math.atan2(e.targetX - e.x, e.targetZ - e.z);
+        if (e.phaseTimer <= 0) {
+          e.phase = 'attack';
+          e.phaseTimer = 0.34;
+          const dx = e.targetX - e.x;
+          const dz = e.targetZ - e.z;
+          const d = Math.max(0.01, Math.hypot(dx, dz));
+          e.vx = (dx / d) * (e.def.speed * 2.55);
+          e.vz = (dz / d) * (e.def.speed * 2.55);
+          events.attacksFired.push(e.def.id);
+        }
+      } else if (e.phase === 'attack') {
+        e.phaseTimer -= dt;
+        e.x += e.vx * dt;
+        e.z += e.vz * dt;
+        if (e.phaseTimer <= 0) {
+          e.phase = 'recover';
+          e.phaseTimer = 0.95;
+        }
+      } else {
+        e.phaseTimer -= dt;
+        const dx = e.def.homeX - e.x;
+        const dz = e.def.homeZ - e.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.2) {
+          e.x += (dx / d) * e.def.speed * 0.7 * dt;
+          e.z += (dz / d) * e.def.speed * 0.7 * dt;
+        }
+        if (e.phaseTimer <= 0) e.phase = 'patrol';
+      }
+    } else if (e.def.archetype === 'canopy_hunter') {
+      // Jungle archetype 2: an elevated ambusher that dives toward the player's last position.
+      e.orbitAngle += dt * 0.72;
+      const orbitX = e.def.homeX + Math.cos(e.orbitAngle) * e.def.orbitRadius;
+      const orbitZ = e.def.homeZ + Math.sin(e.orbitAngle) * e.def.orbitRadius;
+      if (e.phase === 'patrol') {
+        e.x += (orbitX - e.x) * (1 - Math.exp(-2.6 * dt));
+        e.z += (orbitZ - e.z) * (1 - Math.exp(-2.6 * dt));
+        e.y = e.def.homeY + Math.sin(e.hoverPhase * 0.8) * 0.32;
+        e.yaw = Math.atan2(dxP, dzP);
+        if (sameZone && distP < 8.0 && activeAttackers < 2) {
+          e.phase = 'windup';
+          e.phaseTimer = 0.72;
+          e.targetX = player.x;
+          e.targetY = player.y + 0.8;
+          e.targetZ = player.z;
+          activeAttackers++;
+          events.telegraphsStarted.push(e.def.id);
+        }
+      } else if (e.phase === 'windup') {
+        e.phaseTimer -= dt;
+        e.targetX = player.x;
+        e.targetY = player.y + 0.8;
+        e.targetZ = player.z;
+        e.y = e.def.homeY + 0.45 + Math.sin(elapsed * 18) * 0.12;
+        e.yaw = Math.atan2(e.targetX - e.x, e.targetZ - e.z);
+        if (e.phaseTimer <= 0) {
+          e.phase = 'attack';
+          e.phaseTimer = 0.52;
+          const dx = e.targetX - e.x;
+          const dz = e.targetZ - e.z;
+          const d = Math.max(0.01, Math.hypot(dx, dz));
+          e.vx = (dx / d) * (e.def.speed * 2.1);
+          e.vz = (dz / d) * (e.def.speed * 2.1);
+          e.vy = -3.2;
+          events.attacksFired.push(e.def.id);
+        }
+      } else if (e.phase === 'attack') {
+        e.phaseTimer -= dt;
+        e.x += e.vx * dt;
+        e.z += e.vz * dt;
+        e.y += e.vy * dt;
+        e.vy -= 8.5 * dt;
+        if (e.phaseTimer <= 0) {
+          e.phase = 'recover';
+          e.phaseTimer = 1.15;
+          e.vy = 0;
+          e.y = e.def.homeY;
+        }
+      } else {
+        e.phaseTimer -= dt;
+        e.x += (orbitX - e.x) * (1 - Math.exp(-2.0 * dt));
+        e.z += (orbitZ - e.z) * (1 - Math.exp(-2.0 * dt));
+        e.y += (e.def.homeY - e.y) * (1 - Math.exp(-2.5 * dt));
+        if (e.phaseTimer <= 0) e.phase = 'patrol';
+      }
     } else {
-      // Archetype 3: Tempest Orbiter (elevated flanker that circles high and fires telegraphed lightning bolts)
-      e.orbitAngle += dt * 0.95;
-      const targetOrbX = e.def.homeX + Math.cos(e.orbitAngle) * e.def.orbitRadius;
-      const targetOrbZ = e.def.homeZ + Math.sin(e.orbitAngle) * e.def.orbitRadius;
+      // Storm Orbiter / Jungle Spore Shaman: ranged caster with a distinct slow poison-spore volley.
+      const isSporeShaman = e.def.archetype === 'spore_shaman';
+      e.orbitAngle += dt * (isSporeShaman ? 0.42 : 0.95);
+      const radius = e.def.orbitRadius * (isSporeShaman ? 0.48 : 1);
+      const targetOrbX = e.def.homeX + Math.cos(e.orbitAngle) * radius;
+      const targetOrbZ = e.def.homeZ + Math.sin(e.orbitAngle) * radius;
       e.x += (targetOrbX - e.x) * (1 - Math.exp(-3.5 * dt));
       e.z += (targetOrbZ - e.z) * (1 - Math.exp(-3.5 * dt));
-      e.y = e.def.homeY + Math.sin(e.hoverPhase) * 0.4;
+      e.y = e.def.homeY + Math.sin(e.hoverPhase) * (isSporeShaman ? 0.16 : 0.4);
       e.yaw = Math.atan2(dxP, dzP);
 
       if (e.phase === 'patrol') {
         if (sameZone && activeAttackers < 2) {
           e.phase = 'windup';
-          e.phaseTimer = 0.65;
+          e.phaseTimer = isSporeShaman ? 0.92 : 0.65;
           e.targetX = player.x;
           e.targetY = player.y + 0.9;
           e.targetZ = player.z;
@@ -269,7 +390,7 @@ export function stepEnemiesAndBolts(
           const by = e.targetY - e.y;
           const bz = e.targetZ - e.z;
           const bLen = Math.max(0.01, Math.hypot(bx, by, bz));
-          const boltSpeed = 14.5;
+          const boltSpeed = isSporeShaman ? 9.5 : 14.5;
           spawnBolt(
             bolts,
             e.x,
