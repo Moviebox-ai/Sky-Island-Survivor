@@ -35,7 +35,7 @@ jobs:
         run: bun run lint
 
       - name: Unit tests
-        run: bun test src/game/physics.test.ts src/game/adventure.test.ts
+        run: bun run test
 
       - name: Production build
         run: bun run build
