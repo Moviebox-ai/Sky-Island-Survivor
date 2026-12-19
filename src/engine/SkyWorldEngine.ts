@@ -187,7 +187,7 @@ export class SkyWorldEngine {
   private boltMesh!: THREE.InstancedMesh;
 
   private player: PlayerState = createInitialPlayerState();
-  private enemies: EnemyState[] = createEnemyStates(ENEMY_SPAWNS);
+  private enemies: EnemyState[] = createEnemyStates(this.currentLevel === 2 ? LEVEL_TWO_ENEMY_SPAWNS : ENEMY_SPAWNS);
   private inventory = loadAdventureInventory();
   private attackCooldown = 0;
   private bolts: StormBolt[] = createStormBoltPool(BOLT_POOL_SIZE);
@@ -817,7 +817,7 @@ export class SkyWorldEngine {
     this.player.hp = this.player.maxHp;
     this.player.invulnTimer = 2.0;
 
-    this.enemies = createEnemyStates(ENEMY_SPAWNS);
+    this.enemies = createEnemyStates(this.currentLevel === 2 ? LEVEL_TWO_ENEMY_SPAWNS : ENEMY_SPAWNS);
     this.bolts = createStormBoltPool(BOLT_POOL_SIZE);
     this.crystalsCollected = CRYSTALS.map((_, idx) => Boolean(journey.crystalsCollected[idx]));
     this.relicsCollected = SKY_RELICS.map((_, idx) => Boolean(journey.relicsCollected[idx]));
@@ -910,7 +910,7 @@ export class SkyWorldEngine {
   private advanceToLevelTwo(): void {
     this.applyLevelEnvironment(2);
     this.player = createInitialPlayerState();
-    this.enemies = createEnemyStates(ENEMY_SPAWNS);
+    this.enemies = createEnemyStates(this.currentLevel === 2 ? LEVEL_TWO_ENEMY_SPAWNS : ENEMY_SPAWNS);
     this.bolts = createStormBoltPool(BOLT_POOL_SIZE);
     this.crystalsCollected = CRYSTALS.map(() => false);
     this.relicsCollected = SKY_RELICS.map(() => false);
@@ -1007,7 +1007,7 @@ export class SkyWorldEngine {
     this.currentLevel = 1;
     this.applyLevelEnvironment(1);
     this.player = createInitialPlayerState();
-    this.enemies = createEnemyStates(ENEMY_SPAWNS);
+    this.enemies = createEnemyStates(this.currentLevel === 2 ? LEVEL_TWO_ENEMY_SPAWNS : ENEMY_SPAWNS);
     this.crystalsCollected = CRYSTALS.map(() => false);
     this.relicsCollected = SKY_RELICS.map(() => false);
     this.shrineCooldowns = HEALING_SHRINES.map(() => 0);
