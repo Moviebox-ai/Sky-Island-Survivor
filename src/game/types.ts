@@ -99,7 +99,13 @@ export interface CheckpointDef {
   z: number;
 }
 
-export type EnemyArchetype = 'patrol_sentinel' | 'seeker_storm' | 'tempest_orbiter';
+export type EnemyArchetype =
+  | 'patrol_sentinel'
+  | 'seeker_storm'
+  | 'tempest_orbiter'
+  | 'vine_stalker'
+  | 'spore_shaman'
+  | 'canopy_hunter';
 
 export interface EnemySpawnDef {
   id: string;
