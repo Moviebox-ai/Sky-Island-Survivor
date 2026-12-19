@@ -31,6 +31,19 @@ import {
   stepEnemiesAndBolts,
 } from './enemyAi';
 
+test('portal victory trigger accepts a forgiving landing area but still requires all crystals', () => {
+  const player = createInitialPlayerState();
+  player.x = PORTAL_DEF.x + 3.5;
+  player.y = PORTAL_DEF.y + 0.5;
+  player.z = PORTAL_DEF.z;
+
+  assert.equal(checkPortalEntry(player, PORTAL_DEF, false), false);
+  assert.equal(checkPortalEntry(player, PORTAL_DEF, true), true);
+
+  player.x = PORTAL_DEF.x + 5;
+  assert.equal(checkPortalEntry(player, PORTAL_DEF, true), false);
+});
+
 test('world layout has 10 distinct biome sky lands, 10 crystals, 10 checkpoints, 8 relics, 5 updrafts, 5 shrines, and >= 3 enemy archetypes', () => {
   assert.equal(ISLANDS.length, 10);
   assert.equal(CRYSTALS.length, 10);
