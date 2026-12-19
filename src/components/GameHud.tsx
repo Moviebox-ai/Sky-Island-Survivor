@@ -190,7 +190,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             </div>
             <div className="text-[11px] font-medium text-sky-200 tracking-wide">
               {hud.portalUnlocked
-                ? hud.bossDefeated ? 'Portal Awakened · Reach the Summit Gate' : 'Crystals gathered · Defeat the Sky Warden'
+                ? 'Portal Awakened · Reach the Summit Gate'
                 : `Gather ${hud.totalCrystals} Sky Crystals to Open Portal`}
             </div>
           </div>
@@ -292,19 +292,6 @@ export const GameHud: React.FC<GameHudProps> = ({
             <span className="text-xs text-slate-200">
               {hud.portalUnlocked ? 'Enter Portal!' : hud.islandName}
             </span>
-          </div>
-        </div>
-      )}
-
-      {/* Final boss health display */}
-      {hud.bossActive && (
-        <div className="absolute top-24 left-1/2 -translate-x-1/2 w-[min(420px,72vw)] hud-panel rounded-lg px-4 py-2">
-          <div className="flex items-center justify-between text-[11px] font-bold tracking-wider text-violet-100 mb-1">
-            <span>{hud.bossName}</span>
-            <span className="font-mono-num">{Math.ceil(hud.bossHealth)} / {hud.bossMaxHealth}</span>
-          </div>
-          <div className="h-2 rounded-full bg-slate-950/90 overflow-hidden border border-white/15">
-            <div className="h-full bg-gradient-to-r from-violet-600 to-fuchsia-400 transition-all duration-150" style={{ width: `${Math.max(0, hud.bossHealth / hud.bossMaxHealth * 100)}%` }} />
           </div>
         </div>
       )}
