@@ -6,6 +6,7 @@ import type {
   EnemySpawnDef,
   HealingShrineDef,
   IslandDef,
+  GraphicsQuality,
   PortalDef,
   SkyRelicDef,
   WindUpdraftDef,
@@ -256,6 +257,7 @@ export function buildIslandGroup(
   island: IslandDef,
   textures: ProceduralTextureSet,
   isSoftwareGl: boolean,
+  graphicsQuality: GraphicsQuality,
 ): THREE.Group {
   const group = new THREE.Group();
 
@@ -539,8 +541,12 @@ export function buildIslandGroup(
     metalness: 0.02,
   });
 
-  const clusterCount = 36;
-  const bladesPerCluster = 3;
+  const clusterCount = isSoftwareGl || graphicsQuality === 'low'
+    ? 28
+    : graphicsQuality === 'high'
+      ? 64
+      : 44;
+  const bladesPerCluster = graphicsQuality === 'high' && !isSoftwareGl ? 4 : 3;
   const tuftCount = clusterCount * bladesPerCluster;
   const tuftInst = new THREE.InstancedMesh(scatterGeo, scatterMat, tuftCount);
   const dummy = new THREE.Object3D();
