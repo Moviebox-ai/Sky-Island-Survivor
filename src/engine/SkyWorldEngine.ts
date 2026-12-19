@@ -55,12 +55,11 @@ import {
 } from '../game/storage';
 import { AudioManager } from './audio';
 import {
-  addMaterial, createSkyWardenBoss, damageBoss, recordBossDefeat, craftWeapon as craftWeaponFromInventory,
-  resolveMeleeAttack, stepBoss, useHealingPotion, WEAPONS,
+  addMaterial, craftWeapon as craftWeaponFromInventory,
+  resolveMeleeAttack, useHealingPotion, WEAPONS,
 } from '../game/adventure';
 import {
   buildIslandGroup,
-  createBossVisual,
   createBoxPlatformMesh,
   createCheckpointVisual,
   createCrystalVisual,
@@ -70,7 +69,6 @@ import {
   createSentinelVisual,
   createSkyRelicVisual,
   createWindUpdraftVisual,
-  type BossVisual,
   type CheckpointVisual,
   type CrystalVisual,
   type HealingShrineVisual,
@@ -185,8 +183,6 @@ export class SkyWorldEngine {
   private player: PlayerState = createInitialPlayerState();
   private enemies: EnemyState[] = createEnemyStates(ENEMY_SPAWNS);
   private inventory = loadAdventureInventory();
-  private boss = createSkyWardenBoss();
-  private bossVisual: BossVisual;
   private attackCooldown = 0;
   private bolts: StormBolt[] = createStormBoltPool(BOLT_POOL_SIZE);
   private crystalsCollected: boolean[] = CRYSTALS.map(() => false);
@@ -497,12 +493,6 @@ export class SkyWorldEngine {
     this.portalVisual = createPortalVisual(PORTAL_DEF, this.textures);
     this.scene.add(this.portalVisual.group);
 
-    // Final-island Sky Warden composite guardian
-    this.bossVisual = createBossVisual(this.isSoftwareGl);
-    this.bossVisual.group.position.set(this.boss.x, this.boss.y, this.boss.z);
-    this.bossVisual.group.visible = false;
-    this.scene.add(this.bossVisual.group);
-
     // Build Hero Explorer
     this.playerRig = createPlayerRig(this.textures);
     this.scene.add(this.playerRig.root);
@@ -772,14 +762,7 @@ export class SkyWorldEngine {
     this.audio.setPaused(false);
     this.player = createInitialPlayerState();
     this.enemies = createEnemyStates(ENEMY_SPAWNS);
-    this.boss = createSkyWardenBoss();
-    if (this.inventory.defeatedBossIds.includes(this.boss.id)) {
-      this.boss.health = 0;
-      this.boss.defeated = true;
-      this.boss.phase = 'defeated';
-    }
     this.attackCooldown = 0;
-    this.bossVisual.group.visible = false;
     this.bolts = createStormBoltPool(BOLT_POOL_SIZE);
     this.crystalsCollected = CRYSTALS.map(() => false);
     this.relicsCollected = SKY_RELICS.map(() => false);
@@ -931,13 +914,6 @@ export class SkyWorldEngine {
     this.audio.setPaused(false);
     this.player = createInitialPlayerState();
     this.enemies = createEnemyStates(ENEMY_SPAWNS);
-    this.boss = createSkyWardenBoss();
-    if (this.inventory.defeatedBossIds.includes(this.boss.id)) {
-      this.boss.health = 0;
-      this.boss.defeated = true;
-      this.boss.phase = 'defeated';
-    }
-    this.bossVisual.group.visible = false;
     this.crystalsCollected = CRYSTALS.map(() => false);
     this.relicsCollected = SKY_RELICS.map(() => false);
     this.shrineCooldowns = HEALING_SHRINES.map(() => 0);
@@ -958,34 +934,11 @@ export class SkyWorldEngine {
       maxHealth: enemy.maxHealth,
       alive: !enemy.defeated,
     }));
-    if (!this.boss.defeated && this.player.currentIslandId === TOTAL_ISLANDS) {
-      targets.push({
-        id: this.boss.id,
-        x: this.boss.x,
-        z: this.boss.z,
-        health: this.boss.health,
-        maxHealth: this.boss.maxHealth,
-        alive: true,
-      });
-    }
     const hits = resolveMeleeAttack(this.inventory, {
       x: this.player.x, z: this.player.z, yaw: this.player.yaw,
     }, targets);
     for (const hit of hits) {
-      if (hit.targetId === this.boss.id) {
-        damageBoss(this.boss, hit.damage);
-        this.spawnBurst(this.boss.x, this.boss.y, this.boss.z, 18, 0xa78bfa, 5.2, 1.2);
-        if (this.boss.defeated) {
-          this.inventory = recordBossDefeat(this.inventory, this.boss.id);
-          saveAdventureInventory(this.inventory);
-          this.showBanner('Sky Warden defeated! +3 Sky Shards · +2 Potions');
-          this.audio.playRelicCollect();
-          saveUnlockedLand(TOTAL_ISLANDS);
-          this.persistProgress();
-        } else {
-          this.showBanner(`Sky Warden hit for ${hit.damage}`);
-        }
-      } else {
+      {
         const enemy = this.enemies.find((entry) => entry.def.id === hit.targetId);
         if (!enemy) continue;
         enemy.health = Math.max(0, enemy.health - hit.damage);
@@ -1490,20 +1443,8 @@ export class SkyWorldEngine {
       );
     }
 
-    // Sky Warden boss encounter on the final island.
-    if (this.player.currentIslandId === TOTAL_ISLANDS && !this.boss.defeated) {
-      const bossEvents = stepBoss(this.boss, {
-        x: this.player.x, y: this.player.y, z: this.player.z,
-        invulnerable: this.player.invulnTimer > 0,
-      }, dt);
-      if (bossEvents.telegraph) this.showBanner('Sky Warden is charging! Dodge now!');
-      if (bossEvents.playerDamage > 0) {
-        this.applyPlayerDamage(bossEvents.playerDamage, bossEvents.knockbackX, bossEvents.knockbackZ, false);
-      }
-    }
-
     // Portal Victory Check
-    if (this.phase === 'playing' && checkPortalEntry(this.player, PORTAL_DEF, this.portalUnlocked) && this.boss.defeated) {
+    if (this.phase === 'playing' && checkPortalEntry(this.player, PORTAL_DEF, this.portalUnlocked)) {
       this.finishRun('victory');
     }
   }
@@ -1731,36 +1672,6 @@ export class SkyWorldEngine {
       );
       vis.flame.rotation.y += dt * (active ? 2.2 : 0.6);
       vis.flame.position.y = 1.78 + Math.sin(this.worldTime * 3 + i) * 0.09;
-    }
-
-    // Final-island Sky Warden visual and defeat state.
-    const bossVisible = this.player.currentIslandId === TOTAL_ISLANDS && !this.boss.defeated;
-    this.bossVisual.group.visible = bossVisible;
-    if (bossVisible) {
-      this.bossVisual.group.position.set(
-        this.boss.x,
-        this.boss.y + Math.sin(this.worldTime * 2.1) * 0.35,
-        this.boss.z,
-      );
-      this.bossVisual.core.rotation.y += dt * (this.boss.phase === 'charge' ? 5.5 : 0.9);
-      this.bossVisual.core.rotation.x = Math.sin(this.worldTime * 1.2) * 0.14;
-      this.bossVisual.outerRing.rotation.z += dt * (this.boss.phase === 'charge' ? 4.2 : 1.3);
-      this.bossVisual.innerRing.rotation.x -= dt * 1.7;
-      this.bossVisual.satellites.rotation.y -= dt * (this.boss.phase === 'windup' ? 3.8 : 1.5);
-      const bossHex =
-        this.boss.phase === 'windup'
-          ? 0xf59e0b
-          : this.boss.phase === 'charge'
-            ? 0xef4444
-            : 0x7c3aed;
-      const bossIntensity =
-        this.boss.phase === 'windup' ? 0.75 : this.boss.phase === 'charge' ? 0.95 : 0.35;
-      this.bossVisual.coreMat.emissive.setHex(bossHex);
-      this.bossVisual.coreMat.emissiveIntensity = bossIntensity;
-      this.bossVisual.light.color.setHex(bossHex);
-      this.bossVisual.light.intensity = bossIntensity * 1.1;
-    } else {
-      this.bossVisual.light.intensity = 0;
     }
 
     // Storm Sentinels + telegraph warning rings
@@ -1998,11 +1909,11 @@ export class SkyWorldEngine {
       checkpointId: this.player.activeCheckpointId,
       damageTaken: this.damageTaken,
       bannerText: this.bannerText,
-      bossHealth: this.boss.health,
-      bossMaxHealth: this.boss.maxHealth,
-      bossName: this.boss.name,
-      bossActive: this.boss.phase !== 'dormant' && !this.boss.defeated,
-      bossDefeated: this.boss.defeated,
+      bossHealth: 0,
+      bossMaxHealth: 0,
+      bossName: '',
+      bossActive: false,
+      bossDefeated: false,
       healingPotions: this.inventory.healingPotions,
       weaponName: WEAPONS[this.inventory.equippedWeapon].name,
       skyShards: this.inventory.materials.sky_shard,
