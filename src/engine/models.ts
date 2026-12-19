@@ -23,6 +23,8 @@ export interface PlayerRig {
   leftLeg: THREE.Group;
   rightLeg: THREE.Group;
   cape: THREE.Mesh;
+  leftWing: THREE.Mesh;
+  rightWing: THREE.Mesh;
   contactShadow: THREE.Mesh;
 }
 
@@ -33,36 +35,36 @@ export function createPlayerRig(textures: ProceduralTextureSet): PlayerRig {
 
   const tunicMat = new THREE.MeshStandardMaterial({
     color: 0x1d4ed8,
-    roughness: 0.68,
-    metalness: 0.1,
+    roughness: 0.62,
+    metalness: 0.12,
   });
   const cloakMat = new THREE.MeshStandardMaterial({
     color: 0x0f766e,
-    roughness: 0.78,
-    metalness: 0.06,
+    roughness: 0.84,
+    metalness: 0.02,
     side: THREE.DoubleSide,
   });
   const leatherMat = new THREE.MeshStandardMaterial({
     color: 0x78350f,
-    roughness: 0.74,
-    metalness: 0.1,
+    roughness: 0.78,
+    metalness: 0.06,
   });
   const brassMat = new THREE.MeshStandardMaterial({
     color: 0xf59e0b,
-    roughness: 0.22,
-    metalness: 0.88,
+    roughness: 0.42,
+    metalness: 0.65,
   });
   const skinMat = new THREE.MeshStandardMaterial({
     color: 0xf1c7a5,
-    roughness: 0.6,
+    roughness: 0.68,
     metalness: 0.0,
   });
   const visorMat = new THREE.MeshStandardMaterial({
     color: 0x38bdf8,
-    emissive: 0x38bdf8,
-    emissiveIntensity: 1.85,
-    roughness: 0.18,
-    metalness: 0.3,
+    emissive: 0x0284c7,
+    emissiveIntensity: 0.45,
+    roughness: 0.35,
+    metalness: 0.15,
   });
 
   // Legs (pivoted at hip y = 0.72)
@@ -135,6 +137,32 @@ export function createPlayerRig(textures: ProceduralTextureSet): PlayerRig {
   const packCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), visorMat);
   packCore.position.set(0, 0.38, 0.35);
   torso.add(packCore);
+
+  // Deployable Sky Glider Wings (tucked neatly on pack, unfurl when gliding)
+  const wingShape = new THREE.Shape();
+  wingShape.moveTo(0, 0.14);
+  wingShape.lineTo(1.22, 0.28);
+  wingShape.lineTo(1.02, -0.26);
+  wingShape.lineTo(0.18, -0.18);
+  wingShape.closePath();
+  const wingGeo = new THREE.ShapeGeometry(wingShape);
+  const wingMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    roughness: 0.55,
+    metalness: 0.08,
+    transparent: true,
+    opacity: 0.88,
+    side: THREE.DoubleSide,
+  });
+  const leftWing = new THREE.Mesh(wingGeo, wingMat);
+  leftWing.position.set(-0.18, 0.44, 0.29);
+  leftWing.scale.set(-0.08, 0.25, 1);
+  leftWing.rotation.set(0.25, 0.3, 0.35);
+  const rightWing = new THREE.Mesh(wingGeo, wingMat);
+  rightWing.position.set(0.18, 0.44, 0.29);
+  rightWing.scale.set(0.08, 0.25, 1);
+  rightWing.rotation.set(0.25, -0.3, -0.35);
+  torso.add(leftWing, rightWing);
 
   // Flowing cape (positioned cleanly behind backpack so it never clips)
   const capeGeo = new THREE.PlaneGeometry(0.5, 0.76, 3, 5);
@@ -218,6 +246,8 @@ export function createPlayerRig(textures: ProceduralTextureSet): PlayerRig {
     leftLeg,
     rightLeg,
     cape,
+    leftWing,
+    rightWing,
     contactShadow,
   };
 }
@@ -325,17 +355,40 @@ export function buildIslandGroup(
 
   // Top walkable biome plateau
   const topCapHeight = 1.1;
-  const topGeo = new THREE.CylinderGeometry(island.radius, island.radius * 0.985, topCapHeight, 36, 1);
+  const topGeo = new THREE.CylinderGeometry(island.radius, island.radius * 0.985, topCapHeight, 44, 1);
   const useBasaltTex = pal.surface === 'basalt';
   const useGrassTex = pal.surface === 'grass';
+  const useSandTex = pal.surface === 'sand';
+  const useSnowTex = pal.surface === 'snow';
+  const isSanctum = island.theme === 'sanctum';
+
+  const topMap = isSanctum
+    ? textures.marbleMap
+    : useGrassTex
+      ? textures.grassMap
+      : useSandTex
+        ? textures.sandMap
+        : useSnowTex
+          ? textures.snowMap
+          : textures.stoneMap;
+  const topBump = isSanctum
+    ? textures.marbleBump
+    : useBasaltTex
+      ? textures.stoneBump
+      : useSandTex
+        ? textures.sandBump
+        : useSnowTex
+          ? textures.snowBump
+          : textures.grassBump;
+
   const topMat = new THREE.MeshStandardMaterial({
-    color: pal.topColor,
-    map: useGrassTex ? textures.grassMap : useBasaltTex ? textures.stoneMap : null,
-    bumpMap: useBasaltTex ? textures.stoneBump : textures.grassBump,
-    bumpScale: pal.surface === 'snow' ? 0.07 : pal.surface === 'sand' ? 0.14 : 0.13,
+    color: isSanctum ? 0xf8fafc : useSandTex || useSnowTex ? 0xffffff : pal.topColor,
+    map: topMap,
+    bumpMap: topBump,
+    bumpScale: useSnowTex ? 0.1 : useSandTex ? 0.16 : isSanctum ? 0.06 : 0.14,
     roughnessMap: useGrassTex ? textures.grassRough : useBasaltTex ? textures.stoneRough : null,
-    roughness: pal.surface === 'snow' ? 0.92 : pal.surface === 'sand' ? 0.94 : 0.86,
-    metalness: pal.surface === 'basalt' ? 0.12 : 0.03,
+    roughness: isSanctum ? 0.38 : useSnowTex ? 0.68 : useSandTex ? 0.9 : 0.84,
+    metalness: isSanctum ? 0.14 : useBasaltTex ? 0.14 : 0.03,
   });
   const topMesh = new THREE.Mesh(topGeo, topMat);
   topMesh.position.set(island.x, island.yTop - topCapHeight * 0.5, island.z);
@@ -346,15 +399,15 @@ export function buildIslandGroup(
 
   // Biome overhanging collar seated cleanly below top surface (zero z-fighting)
   const overhangMat = new THREE.MeshStandardMaterial({
-    color: pal.surface === 'snow' ? 0xdbeafe : pal.topColor,
-    map: useGrassTex ? textures.grassMap : useBasaltTex ? textures.stoneMap : null,
-    bumpMap: useBasaltTex ? textures.stoneBump : textures.grassBump,
+    color: useSnowTex ? 0xdbeafe : isSanctum ? 0xe2e8f0 : pal.topColor,
+    map: topMap,
+    bumpMap: topBump,
     bumpScale: 0.1,
-    roughness: 0.9,
-    metalness: 0.02,
+    roughness: isSanctum ? 0.45 : 0.88,
+    metalness: isSanctum ? 0.12 : 0.02,
   });
   const overhangRing = new THREE.Mesh(
-    new THREE.TorusGeometry(island.radius * 0.985, 0.26, 8, 36),
+    new THREE.TorusGeometry(island.radius * 0.985, 0.28, 10, 44),
     overhangMat,
   );
   overhangRing.rotation.x = Math.PI / 2;
@@ -416,6 +469,55 @@ export function buildIslandGroup(
     group.add(spur);
   }
 
+  // Orbiting floating satellite rocks around island underside for dramatic depth
+  for (let i = 0; i < 4; i++) {
+    const fAng = (i / 4) * Math.PI * 2 + island.id * 1.1;
+    const fDist = island.radius + 1.8 + (i % 2) * 1.4;
+    const fRock = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.55 + (i % 3) * 0.25, 0),
+      rockMat,
+    );
+    fRock.position.set(
+      island.x + Math.cos(fAng) * fDist,
+      island.yTop - 2.6 - (i % 3) * 1.6,
+      island.z + Math.sin(fAng) * fDist,
+    );
+    fRock.rotation.set(i * 0.7, fAng, i * 0.4);
+    group.add(fRock);
+  }
+
+  // Cascading sky-waterfalls on lush/celestial islands (positioned away from bridges)
+  if (
+    island.theme === 'meadow' ||
+    island.theme === 'blossom' ||
+    island.theme === 'azure' ||
+    island.theme === 'sanctum'
+  ) {
+    const wfAngle = island.id === 1 ? 2.45 : island.id === 3 ? 0.65 : island.id === 4 ? 0.55 : 2.35;
+    const wfX = island.x + Math.cos(wfAngle) * (island.radius + 0.15);
+    const wfZ = island.z + Math.sin(wfAngle) * (island.radius + 0.15);
+    const wfMat = new THREE.MeshStandardMaterial({
+      color: 0x7dd3fc,
+      roughness: 0.5,
+      metalness: 0.02,
+      transparent: true,
+      opacity: 0.62,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const fallStream = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 1.15, 13.5, 10, 1, true), wfMat);
+    fallStream.position.set(wfX, island.yTop - 6.9, wfZ);
+    group.add(fallStream);
+
+    const mistRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.05, 0.28, 6, 16),
+      new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.42, depthWrite: false }),
+    );
+    mistRing.rotation.x = Math.PI / 2;
+    mistRing.position.set(wfX, island.yTop - 13.2, wfZ);
+    group.add(mistRing);
+  }
+
   // Biome-adaptive surface scatter: grass tufts / sakura petals / frost shards / desert scrub / ember shards
   const scatterGeo =
     island.theme === 'blossom'
@@ -431,10 +533,10 @@ export function buildIslandGroup(
 
   const scatterMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    emissive: island.theme === 'obsidian' ? 0x7c2d12 : island.theme === 'frost' ? 0x0e7490 : 0x000000,
-    emissiveIntensity: island.theme === 'obsidian' ? 0.85 : island.theme === 'frost' ? 0.3 : 0,
-    roughness: island.theme === 'frost' || island.theme === 'obsidian' ? 0.35 : 0.9,
-    metalness: 0.05,
+    emissive: island.theme === 'obsidian' ? 0x7c2d12 : 0x000000,
+    emissiveIntensity: island.theme === 'obsidian' ? 0.25 : 0,
+    roughness: 0.9,
+    metalness: 0.02,
   });
 
   const clusterCount = 36;
@@ -498,20 +600,20 @@ export function buildIslandGroup(
   });
 
   const pillarMat = new THREE.MeshStandardMaterial({
-    color: island.theme === 'sanctum' ? 0xe2e8f0 : island.theme === 'desert' ? 0xd4a36a : 0x475569,
-    map: island.theme === 'sanctum' ? null : textures.stoneMap,
-    bumpMap: textures.stoneBump,
+    color: island.theme === 'sanctum' ? 0xf8fafc : island.theme === 'desert' ? 0xd4a36a : 0x475569,
+    map: island.theme === 'sanctum' ? textures.marbleMap : textures.stoneMap,
+    bumpMap: island.theme === 'sanctum' ? textures.marbleBump : textures.stoneBump,
     bumpScale: 0.1,
-    roughness: island.theme === 'sanctum' ? 0.35 : 0.65,
-    metalness: island.theme === 'sanctum' ? 0.18 : 0.2,
+    roughness: island.theme === 'sanctum' ? 0.3 : 0.65,
+    metalness: island.theme === 'sanctum' ? 0.22 : 0.2,
   });
 
   const lanternGlowMat = new THREE.MeshStandardMaterial({
     color: pal.lanternColor,
     emissive: pal.lanternColor,
-    emissiveIntensity: 1.9,
-    roughness: 0.2,
-    metalness: 0.1,
+    emissiveIntensity: 0.45,
+    roughness: 0.4,
+    metalness: 0.05,
   });
 
   const isClearOfPathAndSpawn = (px: number, pz: number, minDist = 4.2): boolean => {
@@ -646,8 +748,8 @@ export function buildIslandGroup(
       const magmaMat = new THREE.MeshStandardMaterial({
         color: 0xff6b2c,
         emissive: 0xff4500,
-        emissiveIntensity: 2.1,
-        roughness: 0.3,
+        emissiveIntensity: 0.65,
+        roughness: 0.45,
       });
       const basePool = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.15, 0.16, 8), magmaMat);
       basePool.position.y = 0.08;
@@ -676,9 +778,9 @@ export function buildIslandGroup(
       const crystalMat = new THREE.MeshStandardMaterial({
         color: pal.accentColor,
         emissive: pal.lanternColor,
-        emissiveIntensity: 1.25,
-        roughness: 0.18,
-        metalness: 0.3,
+        emissiveIntensity: 0.3,
+        roughness: 0.38,
+        metalness: 0.2,
       });
       const mainShard = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 0), crystalMat);
       mainShard.scale.set(0.75, 2.6, 0.75);
@@ -779,16 +881,16 @@ export function buildIslandGroup(
     } else if (island.theme === 'frost') {
       // Jagged Glacial Ice Pillar
       const shard = new THREE.Mesh(
-        new THREE.ConeGeometry(0.34, 2.1, 5),
+        new THREE.ConeGeometry(0.36, 2.2, 5),
         new THREE.MeshStandardMaterial({
           color: 0xbae6fd,
-          emissive: 0x0284c7,
-          emissiveIntensity: 0.75,
-          roughness: 0.18,
-          metalness: 0.15,
+          roughness: 0.42,
+          metalness: 0.08,
+          transparent: true,
+          opacity: 0.9,
         }),
       );
-      shard.position.y = 1.05;
+      shard.position.y = 1.1;
       post.add(shard);
     } else {
       const col = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.5, 6), pillarMat);
@@ -815,7 +917,11 @@ export function buildIslandGroup(
 
     const boulderMat =
       island.theme === 'frost'
-        ? new THREE.MeshStandardMaterial({ color: 0xa5f3fc, roughness: 0.22, metalness: 0.15 })
+        ? new THREE.MeshStandardMaterial({
+            color: 0xa5f3fc,
+            roughness: 0.48,
+            metalness: 0.06,
+          })
         : rockMat;
     const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(0.68 + (idx % 2) * 0.32, 0), boulderMat);
     boulder.position.set(bx, island.yTop + 0.25, bz);
@@ -840,13 +946,13 @@ export function createBoxPlatformMesh(
   const isAltar = box.kind === 'altar';
 
   const mat = new THREE.MeshStandardMaterial({
-    color: isWood ? 0xa3734a : isAltar ? 0x9aa9be : 0x828ea0,
-    map: isWood ? textures.woodMap : textures.stoneMap,
-    bumpMap: isWood ? textures.woodBump : textures.stoneBump,
-    bumpScale: isWood ? 0.1 : 0.14,
-    ...(isWood ? {} : { roughnessMap: textures.stoneRough }),
-    roughness: isWood ? 0.76 : 0.68,
-    metalness: isAltar ? 0.22 : 0.08,
+    color: isWood ? 0xa3734a : isAltar ? 0xf1f5f9 : 0x828ea0,
+    map: isWood ? textures.woodMap : isAltar ? textures.marbleMap : textures.stoneMap,
+    bumpMap: isWood ? textures.woodBump : isAltar ? textures.marbleBump : textures.stoneBump,
+    bumpScale: isWood ? 0.12 : isAltar ? 0.08 : 0.15,
+    ...(isWood || isAltar ? {} : { roughnessMap: textures.stoneRough }),
+    roughness: isWood ? 0.74 : isAltar ? 0.38 : 0.68,
+    metalness: isAltar ? 0.18 : 0.08,
   });
 
   const slab = new THREE.Mesh(new THREE.BoxGeometry(box.width, box.height, box.depth), mat);
@@ -855,11 +961,17 @@ export function createBoxPlatformMesh(
   slab.userData.camCollider = true;
   g.add(slab);
 
-  const trimMat = new THREE.MeshStandardMaterial({
-    color: isAltar ? 0xfbbf24 : isWood ? 0x5c3a21 : 0x475569,
-    roughness: isAltar ? 0.26 : 0.75,
-    metalness: isAltar ? 0.82 : 0.12,
-  });
+  const trimMat = isAltar
+    ? new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        roughness: 0.42,
+        metalness: 0.65,
+      })
+    : new THREE.MeshStandardMaterial({
+        color: isWood ? 0x5c3a21 : 0x475569,
+        roughness: 0.78,
+        metalness: 0.1,
+      });
   // Seated 0.03m below slab top face so coplanar faces never z-fight
   const trim = new THREE.Mesh(
     new THREE.BoxGeometry(box.width + 0.14, 0.1, box.depth + 0.14),
@@ -870,12 +982,20 @@ export function createBoxPlatformMesh(
   g.add(trim);
 
   if (isWood) {
-    const postGeo = new THREE.CylinderGeometry(0.08, 0.09, 0.78, 6);
+    // Underside timber cross-beam supports
+    const beam = new THREE.Mesh(
+      new THREE.BoxGeometry(box.width * 0.86, 0.22, box.depth * 0.86),
+      trimMat,
+    );
+    beam.position.y = -box.height * 0.5 - 0.1;
+    g.add(beam);
+
+    const postGeo = new THREE.CylinderGeometry(0.08, 0.09, 0.78, 8);
     const lanternMat = new THREE.MeshStandardMaterial({
       color: 0xfde68a,
       emissive: 0xf59e0b,
-      emissiveIntensity: 1.5,
-      roughness: 0.2,
+      emissiveIntensity: 0.45,
+      roughness: 0.38,
     });
     const offsets = [
       [-box.width * 0.45, -box.depth * 0.42],
@@ -888,7 +1008,7 @@ export function createBoxPlatformMesh(
       post.position.set(ox, box.height * 0.5 + 0.35, oz);
       g.add(post);
 
-      const capGlow = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), lanternMat);
+      const capGlow = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), lanternMat);
       capGlow.position.set(ox, box.height * 0.5 + 0.8, oz);
       g.add(capGlow);
     }
@@ -923,20 +1043,14 @@ export function createCrystalVisual(
   plinth.receiveShadow = !isSoftwareGl;
   group.add(plinth);
 
-  const gemMat = new THREE.MeshPhysicalMaterial({
+  const gemMat = new THREE.MeshStandardMaterial({
     color: def.colorHex,
     emissive: def.colorHex,
-    emissiveIntensity: 1.15,
-    roughness: 0.1,
-    metalness: 0.12,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.06,
-    transmission: isSoftwareGl ? 0 : 0.48,
-    transparent: true,
-    opacity: isSoftwareGl ? 0.9 : 0.98,
-    ior: 1.85,
+    emissiveIntensity: 0.45,
+    roughness: 0.28,
+    metalness: 0.18,
   });
-  const gemGeo = new THREE.OctahedronGeometry(0.58, 0);
+  const gemGeo = new THREE.OctahedronGeometry(0.6, 0);
   gemGeo.scale(0.75, 1.5, 0.75);
   const gem = new THREE.Mesh(gemGeo, gemMat);
   gem.position.y = 1.28;
@@ -945,11 +1059,11 @@ export function createCrystalVisual(
   const ringMat = new THREE.MeshStandardMaterial({
     color: 0xfde68a,
     emissive: def.colorHex,
-    emissiveIntensity: 1.1,
-    roughness: 0.22,
-    metalness: 0.85,
+    emissiveIntensity: 0.25,
+    roughness: 0.42,
+    metalness: 0.65,
   });
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.045, 10, 32), ringMat);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.045, 10, 36), ringMat);
   ring.position.y = 1.28;
   ring.rotation.x = Math.PI * 0.38;
   group.add(ring);
@@ -957,17 +1071,17 @@ export function createCrystalVisual(
   const beamMat = new THREE.MeshBasicMaterial({
     color: def.colorHex,
     transparent: true,
-    opacity: 0.18,
+    opacity: 0.11,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.62, 8.2, 14, 1, true), beamMat);
-  beam.position.y = 4.1;
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.64, 8.6, 16, 1, true), beamMat);
+  beam.position.y = 4.3;
   group.add(beam);
 
   let light: THREE.PointLight | null = null;
   if (addPointLight) {
-    light = new THREE.PointLight(def.colorHex, 2.8, 10, 2);
+    light = new THREE.PointLight(def.colorHex, 1.2, 8, 2);
     light.position.y = 1.45;
     group.add(light);
   }
@@ -993,9 +1107,9 @@ export function createCheckpointVisual(def: CheckpointDef): CheckpointVisual {
   const ringMat = new THREE.MeshStandardMaterial({
     color: 0x64748b,
     emissive: 0x38bdf8,
-    emissiveIntensity: def.id === 1 ? 1.4 : 0.15,
-    roughness: 0.28,
-    metalness: 0.65,
+    emissiveIntensity: def.id === 1 ? 0.45 : 0.05,
+    roughness: 0.42,
+    metalness: 0.45,
   });
   const runeRing = new THREE.Mesh(new THREE.TorusGeometry(0.94, 0.03, 8, 28), ringMat);
   runeRing.rotation.x = -Math.PI / 2;
@@ -1011,8 +1125,8 @@ export function createCheckpointVisual(def: CheckpointDef): CheckpointVisual {
     new THREE.MeshStandardMaterial({
       color: def.id === 1 ? 0x38bdf8 : 0x64748b,
       emissive: def.id === 1 ? 0x38bdf8 : 0x334155,
-      emissiveIntensity: def.id === 1 ? 1.8 : 0.2,
-      roughness: 0.2,
+      emissiveIntensity: def.id === 1 ? 0.55 : 0.1,
+      roughness: 0.35,
     }),
   );
   flame.position.set(-1.1, 1.82, 0);
@@ -1048,9 +1162,9 @@ export function createSentinelVisual(spawn: EnemySpawnDef): SentinelVisual {
   const coreMat = new THREE.MeshStandardMaterial({
     color: primaryHex,
     emissive: primaryHex,
-    emissiveIntensity: 1.85,
-    roughness: 0.18,
-    metalness: 0.25,
+    emissiveIntensity: 0.45,
+    roughness: 0.35,
+    metalness: 0.2,
   });
 
   const core = new THREE.Mesh(
@@ -1108,26 +1222,30 @@ export function createSentinelVisual(spawn: EnemySpawnDef): SentinelVisual {
 export interface PortalVisual {
   group: THREE.Group;
   vortex: THREE.Mesh;
-  vortexMat: THREE.MeshBasicMaterial;
+  vortexMat: THREE.ShaderMaterial;
   outerRing: THREE.Mesh;
   innerRing: THREE.Mesh;
   ringMat: THREE.MeshStandardMaterial;
+  light: THREE.PointLight;
 }
 
-export function createPortalVisual(def: PortalDef): PortalVisual {
+export function createPortalVisual(def: PortalDef, textures: ProceduralTextureSet): PortalVisual {
   const group = new THREE.Group();
   group.position.set(def.x, def.y, def.z);
   group.rotation.y = def.facingYaw;
 
   const stoneMat = new THREE.MeshStandardMaterial({
-    color: 0x475569,
-    roughness: 0.68,
-    metalness: 0.24,
+    color: 0xe2e8f0,
+    map: textures.marbleMap,
+    bumpMap: textures.marbleBump,
+    bumpScale: 0.08,
+    roughness: 0.38,
+    metalness: 0.2,
   });
   const goldMat = new THREE.MeshStandardMaterial({
     color: 0xf59e0b,
-    roughness: 0.24,
-    metalness: 0.88,
+    roughness: 0.42,
+    metalness: 0.65,
   });
 
   const pillarGeo = new THREE.BoxGeometry(0.88, 4.5, 0.98);
@@ -1137,42 +1255,83 @@ export function createPortalVisual(def: PortalDef): PortalVisual {
   rightPillar.position.set(2.15, 2.25, 0);
   group.add(leftPillar, rightPillar);
 
+  const plinthGeo = new THREE.BoxGeometry(1.18, 0.35, 1.24);
+  const leftBase = new THREE.Mesh(plinthGeo, goldMat);
+  leftBase.position.set(-2.15, 0.18, 0);
+  const rightBase = new THREE.Mesh(plinthGeo, goldMat);
+  rightBase.position.set(2.15, 0.18, 0);
+  group.add(leftBase, rightBase);
+
   const lintel = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.88, 1.18), stoneMat);
   lintel.position.set(0, 4.7, 0);
   group.add(lintel);
 
-  const keystone = new THREE.Mesh(new THREE.OctahedronGeometry(0.58, 0), goldMat);
-  keystone.position.set(0, 5.32, 0);
+  const keystone = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), goldMat);
+  keystone.position.set(0, 5.36, 0);
   group.add(keystone);
 
   const ringMat = new THREE.MeshStandardMaterial({
     color: 0x38bdf8,
     emissive: 0x0ea5e9,
-    emissiveIntensity: 0.45,
-    roughness: 0.22,
-    metalness: 0.72,
+    emissiveIntensity: 0.25,
+    roughness: 0.38,
+    metalness: 0.55,
   });
 
-  const outerRing = new THREE.Mesh(new THREE.TorusGeometry(1.78, 0.13, 12, 40), ringMat);
+  const outerRing = new THREE.Mesh(new THREE.TorusGeometry(1.78, 0.13, 14, 48), ringMat);
   outerRing.position.set(0, 2.32, 0);
   group.add(outerRing);
 
-  const innerRing = new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.08, 10, 36), goldMat);
+  const innerRing = new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.08, 12, 42), goldMat);
   innerRing.position.set(0, 2.32, 0);
   group.add(innerRing);
 
-  const vortexMat = new THREE.MeshBasicMaterial({
-    color: 0x1e293b,
+  const vortexMat = new THREE.ShaderMaterial({
     transparent: true,
-    opacity: 0.34,
-    side: THREE.DoubleSide,
     depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uUnlocked: { value: 0 },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform float uUnlocked;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = (vUv - 0.5) * 2.0;
+        float r = length(p);
+        float a = atan(p.y, p.x);
+        float swirl = sin(a * 5.0 - r * 9.0 + uTime * 3.8);
+        float swirl2 = cos(a * 3.0 + r * 6.0 - uTime * 2.4);
+        float wave = 0.5 + 0.5 * (swirl * 0.6 + swirl2 * 0.4);
+        float core = smoothstep(0.95, 0.05, r);
+        float rim = smoothstep(0.68, 0.98, r) * (1.0 - smoothstep(0.95, 1.0, r));
+        vec3 lockedCol = mix(vec3(0.08, 0.12, 0.22), vec3(0.18, 0.28, 0.48), wave);
+        vec3 activeCol = mix(vec3(0.05, 0.52, 0.95), vec3(0.65, 0.92, 1.0), wave * core + rim);
+        activeCol += vec3(0.45, 0.35, 0.95) * (1.0 - core) * 0.55;
+        vec3 col = mix(lockedCol, activeCol, uUnlocked);
+        float alpha = mix(0.32 * core, (0.45 + 0.52 * wave) * smoothstep(1.0, 0.18, r), uUnlocked);
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
   });
-  const vortex = new THREE.Mesh(new THREE.CircleGeometry(1.65, 36), vortexMat);
+  const vortex = new THREE.Mesh(new THREE.CircleGeometry(1.68, 44), vortexMat);
   vortex.position.set(0, 2.32, 0);
   group.add(vortex);
 
-  return { group, vortex, vortexMat, outerRing, innerRing, ringMat };
+  const light = new THREE.PointLight(0x38bdf8, 0, 14, 2);
+  light.position.set(0, 2.35, 0.8);
+  group.add(light);
+
+  return { group, vortex, vortexMat, outerRing, innerRing, ringMat, light };
 }
 
 export interface SkyRelicVisual {
@@ -1197,9 +1356,9 @@ export function createSkyRelicVisual(def: SkyRelicDef): SkyRelicVisual {
   const goldMat = new THREE.MeshStandardMaterial({
     color: 0xfde047,
     emissive: 0xf59e0b,
-    emissiveIntensity: 1.45,
-    roughness: 0.18,
-    metalness: 0.9,
+    emissiveIntensity: 0.35,
+    roughness: 0.38,
+    metalness: 0.65,
   });
   const starGeo = new THREE.OctahedronGeometry(0.42, 0);
   starGeo.scale(1, 1.15, 0.5);
@@ -1297,9 +1456,9 @@ export function createHealingShrineVisual(def: HealingShrineDef): HealingShrineV
   const crystalMat = new THREE.MeshStandardMaterial({
     color: 0x34d399,
     emissive: 0x10b981,
-    emissiveIntensity: 1.6,
-    roughness: 0.2,
-    metalness: 0.2,
+    emissiveIntensity: 0.45,
+    roughness: 0.35,
+    metalness: 0.15,
   });
   const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), crystalMat);
   crystal.scale.set(0.9, 1.35, 0.9);
@@ -1308,4 +1467,72 @@ export function createHealingShrineVisual(def: HealingShrineDef): HealingShrineV
 
   return { group, crystal, crystalMat, ringMat };
 }
+
+export interface BossVisual {
+  group: THREE.Group;
+  core: THREE.Mesh;
+  coreMat: THREE.MeshStandardMaterial;
+  outerRing: THREE.Mesh;
+  innerRing: THREE.Mesh;
+  satellites: THREE.Group;
+  light: THREE.PointLight;
+}
+
+export function createBossVisual(isSoftwareGl: boolean): BossVisual {
+  const group = new THREE.Group();
+
+  const coreMat = new THREE.MeshStandardMaterial({
+    color: 0x312e81,
+    emissive: 0x7c3aed,
+    emissiveIntensity: 0.35,
+    roughness: 0.4,
+    metalness: 0.45,
+  });
+  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1.65, 1), coreMat);
+  core.castShadow = !isSoftwareGl;
+  core.receiveShadow = true;
+  group.add(core);
+
+  const armorMat = new THREE.MeshStandardMaterial({
+    color: 0x1e1b4b,
+    roughness: 0.45,
+    metalness: 0.65,
+  });
+  const crown = new THREE.Mesh(
+    new THREE.SphereGeometry(1.85, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.42),
+    armorMat,
+  );
+  crown.position.y = 0.22;
+  group.add(crown);
+
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: 0xfbbf24,
+    roughness: 0.42,
+    metalness: 0.65,
+  });
+  const outerRing = new THREE.Mesh(new THREE.TorusGeometry(2.55, 0.11, 10, 40), goldMat);
+  outerRing.rotation.x = Math.PI * 0.35;
+  group.add(outerRing);
+
+  const innerRing = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.08, 10, 36), coreMat);
+  innerRing.rotation.y = Math.PI * 0.4;
+  group.add(innerRing);
+
+  const satellites = new THREE.Group();
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), goldMat);
+    shard.scale.set(0.75, 1.8, 0.75);
+    shard.position.set(Math.cos(a) * 2.85, 0, Math.sin(a) * 2.85);
+    shard.rotation.z = 0.28;
+    satellites.add(shard);
+  }
+  group.add(satellites);
+
+  const light = new THREE.PointLight(0xa78bfa, 3.2, 16, 2);
+  group.add(light);
+
+  return { group, core, coreMat, outerRing, innerRing, satellites, light };
+}
+
 

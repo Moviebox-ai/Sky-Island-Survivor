@@ -60,6 +60,7 @@ import {
 } from '../game/adventure';
 import {
   buildIslandGroup,
+  createBossVisual,
   createBoxPlatformMesh,
   createCheckpointVisual,
   createCrystalVisual,
@@ -69,6 +70,7 @@ import {
   createSentinelVisual,
   createSkyRelicVisual,
   createWindUpdraftVisual,
+  type BossVisual,
   type CheckpointVisual,
   type CrystalVisual,
   type HealingShrineVisual,
@@ -154,10 +156,13 @@ export class SkyWorldEngine {
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private sunLight: THREE.DirectionalLight;
+  private rimLight: THREE.DirectionalLight;
+  private skyMat: THREE.ShaderMaterial;
   private textures: ProceduralTextureSet;
   private envRenderTarget: THREE.WebGLRenderTarget;
 
   private playerRig: PlayerRig;
+  private wingDeploy = 0;
   private crystalVisuals: CrystalVisual[] = [];
   private relicVisuals: SkyRelicVisual[] = [];
   private updraftVisuals: WindUpdraftVisual[] = [];
@@ -181,7 +186,7 @@ export class SkyWorldEngine {
   private enemies: EnemyState[] = createEnemyStates(ENEMY_SPAWNS);
   private inventory = loadAdventureInventory();
   private boss = createSkyWardenBoss();
-  private bossVisual!: THREE.Mesh;
+  private bossVisual: BossVisual;
   private attackCooldown = 0;
   private bolts: StormBolt[] = createStormBoltPool(BOLT_POOL_SIZE);
   private crystalsCollected: boolean[] = CRYSTALS.map(() => false);
@@ -258,7 +263,7 @@ export class SkyWorldEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.toneMappingExposure = 0.98;
     this.renderer.shadowMap.enabled = !this.isSoftwareGl && settings.graphicsQuality !== 'low';
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -275,7 +280,7 @@ export class SkyWorldEngine {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x5ea9f0);
-    this.scene.fog = new THREE.FogExp2(0x8bc7f7, 0.0009);
+    this.scene.fog = new THREE.FogExp2(0x9bd1fa, 0.0006);
 
     this.camera = new THREE.PerspectiveCamera(aspect < 0.8 ? 68 : 58, aspect, 0.25, 560);
 
@@ -285,22 +290,23 @@ export class SkyWorldEngine {
     this.scene.environment = this.envRenderTarget.texture;
     pmrem.dispose();
 
-    // Atmospheric Gradient Sky Dome with Sun Halo (calibrated for ACESFilmic exposure 1.02)
+    // Atmospheric Gradient Sky Dome with Sun Corona & Drifting FBM Cirrus Clouds
     const sunDir = new THREE.Vector3().setFromSphericalCoords(
       1,
       THREE.MathUtils.degToRad(52),
       THREE.MathUtils.degToRad(26),
     );
-    const skyGeo = new THREE.SphereGeometry(460, 32, 20);
-    const skyMat = new THREE.ShaderMaterial({
+    const skyGeo = new THREE.SphereGeometry(460, 40, 24);
+    this.skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
       fog: false,
       uniforms: {
+        uTime: { value: 0 },
         uSunDir: { value: sunDir },
-        uZenith: { value: new THREE.Color(0x1659c2) },
-        uMidSky: { value: new THREE.Color(0x4ba1f2) },
-        uHorizon: { value: new THREE.Color(0xcceaff) },
+        uZenith: { value: new THREE.Color(0x134fb5) },
+        uMidSky: { value: new THREE.Color(0x479df0) },
+        uHorizon: { value: new THREE.Color(0xd2ecff) },
         uSunGlow: { value: new THREE.Color(0xfff1c9) },
       },
       vertexShader: `
@@ -311,37 +317,84 @@ export class SkyWorldEngine {
         }
       `,
       fragmentShader: `
+        uniform float uTime;
         uniform vec3 uSunDir;
         uniform vec3 uZenith;
         uniform vec3 uMidSky;
         uniform vec3 uHorizon;
         uniform vec3 uSunGlow;
         varying vec3 vWorldDir;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+
+        float noise2(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+            mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
+        float fbm(vec2 p) {
+          float v = 0.0;
+          float a = 0.5;
+          mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
+          for (int i = 0; i < 5; i++) {
+            v += a * noise2(p);
+            p = rot * p * 2.08 + vec2(17.1, 31.7);
+            a *= 0.48;
+          }
+          return v;
+        }
+
         void main() {
           vec3 dir = normalize(vWorldDir);
           float h = clamp(dir.y, 0.0, 1.0);
-          vec3 skyCol = mix(uHorizon, uMidSky, pow(h, 0.42));
-          skyCol = mix(skyCol, uZenith, smoothstep(0.18, 0.88, h));
+          vec3 skyCol = mix(uHorizon, uMidSky, pow(h, 0.44));
+          skyCol = mix(skyCol, uZenith, smoothstep(0.16, 0.86, h));
+
           float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-          skyCol += uSunGlow * (pow(sunDot, 12.0) * 0.28 + pow(sunDot, 180.0) * 0.75);
+          skyCol += uSunGlow * (pow(sunDot, 22.0) * 0.08 + pow(sunDot, 280.0) * 0.42);
+
+          // Crisp high-altitude drifting clouds with sharp edges and subtle shading
+          if (dir.y > 0.05) {
+            vec2 cloudUv = dir.xz / (dir.y + 0.18) * 1.65 + vec2(uTime * 0.009, uTime * 0.003);
+            float baseShape = fbm(cloudUv * 1.35);
+            float detail = fbm(cloudUv * 3.8 + vec2(4.2, -1.7));
+            float density = baseShape * 0.72 + detail * 0.28;
+            float mask = smoothstep(0.51, 0.61, density) * smoothstep(0.05, 0.18, dir.y) * (1.0 - smoothstep(0.72, 0.98, dir.y));
+            float shade = smoothstep(0.52, 0.74, density + 0.06 * pow(sunDot, 2.0));
+            vec3 shadowCol = vec3(0.72, 0.82, 0.95);
+            vec3 litCol = mix(vec3(0.95, 0.97, 1.0), vec3(1.0, 0.96, 0.9), pow(sunDot, 4.0));
+            vec3 cloudCol = mix(shadowCol, litCol, shade);
+            skyCol = mix(skyCol, cloudCol, mask * 0.72);
+          }
+
           gl_FragColor = vec4(skyCol, 1.0);
         }
       `,
     });
-    this.scene.add(new THREE.Mesh(skyGeo, skyMat));
+    this.scene.add(new THREE.Mesh(skyGeo, this.skyMat));
 
-    // Warm/Cool Lighting Contrast (<= 1 shadow caster)
-    const hemi = new THREE.HemisphereLight(0xc2e9ff, 0x3b4d3b, 0.98);
+    // Warm/Cool Three-Point Sky Lighting Contrast (<= 1 shadow caster)
+    const hemi = new THREE.HemisphereLight(0xc8ecff, 0x3f4e3d, 1.04);
     this.scene.add(hemi);
 
-    this.sunLight = new THREE.DirectionalLight(0xffe9c4, 2.45);
+    this.sunLight = new THREE.DirectionalLight(0xfff1d6, 2.6);
     this.sunLight.position.set(45, 72, 35);
     this.sunLight.castShadow = !this.isSoftwareGl && settings.graphicsQuality !== 'low';
     this.sunLight.shadow.mapSize.set(
       settings.graphicsQuality === 'high' ? 2048 : 1024,
       settings.graphicsQuality === 'high' ? 2048 : 1024,
     );
-    const d = 26;
+    const d = 28;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
@@ -350,8 +403,15 @@ export class SkyWorldEngine {
     this.sunLight.shadow.camera.far = 160;
     this.sunLight.shadow.bias = -0.0005;
     this.sunLight.shadow.normalBias = 0.025;
+    this.sunLight.shadow.radius = 2.6;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
+
+    this.rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.72);
+    this.rimLight.position.set(-42, 24, -36);
+    this.rimLight.castShadow = false;
+    this.scene.add(this.rimLight);
+    this.scene.add(this.rimLight.target);
 
     // Procedural textures
     this.textures = createProceduralTextures(this.renderer.capabilities.getMaxAnisotropy());
@@ -434,25 +494,14 @@ export class SkyWorldEngine {
     }
 
     // Build Ancient Sky Portal
-    this.portalVisual = createPortalVisual(PORTAL_DEF);
+    this.portalVisual = createPortalVisual(PORTAL_DEF, this.textures);
     this.scene.add(this.portalVisual.group);
 
-    // Final-island boss: a procedural, GPU-lightweight guardian mesh.
-    this.bossVisual = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(2.25, 2),
-      new THREE.MeshStandardMaterial({
-        color: 0x312e81,
-        emissive: 0x7c3aed,
-        emissiveIntensity: 1.15,
-        roughness: 0.32,
-        metalness: 0.55,
-      }),
-    );
-    this.bossVisual.position.set(this.boss.x, this.boss.y, this.boss.z);
-    this.bossVisual.visible = false;
-    this.bossVisual.castShadow = !this.isSoftwareGl;
-    this.bossVisual.receiveShadow = true;
-    this.scene.add(this.bossVisual);
+    // Final-island Sky Warden composite guardian
+    this.bossVisual = createBossVisual(this.isSoftwareGl);
+    this.bossVisual.group.position.set(this.boss.x, this.boss.y, this.boss.z);
+    this.bossVisual.group.visible = false;
+    this.scene.add(this.bossVisual.group);
 
     // Build Hero Explorer
     this.playerRig = createPlayerRig(this.textures);
@@ -464,7 +513,7 @@ export class SkyWorldEngine {
     this.initParticlePool();
     this.initBoltPoolMesh();
 
-    // Pre-warm shaders on hardware GPU (native MSAA rendering stays razor-sharp without bloom blur)
+    // Pre-warm shaders & configure quality on hardware GPU (direct MSAA rendering without bloom glow)
     if (!this.isSoftwareGl) {
       this.applyQualitySettings();
       this.renderer.compile(this.scene, this.camera);
@@ -492,13 +541,10 @@ export class SkyWorldEngine {
     const count = clusters * 3;
     const puffGeo = new THREE.IcosahedronGeometry(1, 2);
     const puffMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      emissive: 0xdbeafe,
-      emissiveIntensity: 0.14,
-      roughness: 0.86,
+      color: 0xeaf2fb,
+      roughness: 0.94,
       metalness: 0.0,
-      transparent: true,
-      opacity: 0.96,
+      envMapIntensity: 0.15,
     });
     this.cloudMesh = new THREE.InstancedMesh(puffGeo, puffMat, count);
     this.cloudMesh.frustumCulled = false;
@@ -554,7 +600,8 @@ export class SkyWorldEngine {
     const mat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.52,
+      depthWrite: false,
     });
     this.moteMesh = new THREE.InstancedMesh(geo, mat, count);
     this.moteMesh.frustumCulled = false;
@@ -668,7 +715,8 @@ export class SkyWorldEngine {
         : this.settings.graphicsQuality === 'medium'
           ? Math.min(window.devicePixelRatio, isTouchDevice ? 1.15 : 1.5)
           : 1;
-    this.renderer.setPixelRatio(maxDpr * this.adaptiveDprScale);
+    const pixelRatio = maxDpr * this.adaptiveDprScale;
+    this.renderer.setPixelRatio(pixelRatio);
     const shadowsOn = this.settings.graphicsQuality !== 'low';
     this.renderer.shadowMap.enabled = shadowsOn;
     if (this.sunLight) {
@@ -719,7 +767,7 @@ export class SkyWorldEngine {
       this.boss.phase = 'defeated';
     }
     this.attackCooldown = 0;
-    this.bossVisual.visible = false;
+    this.bossVisual.group.visible = false;
     this.bolts = createStormBoltPool(BOLT_POOL_SIZE);
     this.crystalsCollected = CRYSTALS.map(() => false);
     this.relicsCollected = SKY_RELICS.map(() => false);
@@ -877,7 +925,7 @@ export class SkyWorldEngine {
       this.boss.defeated = true;
       this.boss.phase = 'defeated';
     }
-    this.bossVisual.visible = false;
+    this.bossVisual.group.visible = false;
     this.crystalsCollected = CRYSTALS.map(() => false);
     this.relicsCollected = SKY_RELICS.map(() => false);
     this.shrineCooldowns = HEALING_SHRINES.map(() => 0);
@@ -1197,12 +1245,14 @@ export class SkyWorldEngine {
     this.updateParticlesAndClouds(dt);
     this.updateCamera(dt);
 
-    // Move sun shadow frustum around player/camera focus
+    // Move sun shadow frustum and cool rim light around player/camera focus
     const focusX = this.phase === 'title' ? 12 : this.player.x;
     const focusY = this.phase === 'title' ? 2 : this.player.y;
     const focusZ = this.phase === 'title' ? -35 : this.player.z;
     this.sunLight.target.position.set(focusX, focusY, focusZ);
     this.sunLight.position.set(focusX + 35, focusY + 55, focusZ + 28);
+    this.rimLight.target.position.set(focusX, focusY, focusZ);
+    this.rimLight.position.set(focusX - 38, focusY + 22, focusZ - 32);
 
     this.renderFrame();
 
@@ -1523,6 +1573,8 @@ export class SkyWorldEngine {
   }
 
   private syncVisualsFromState(dt: number): void {
+    this.skyMat.uniforms.uTime.value = this.worldTime;
+
     // Smooth small grounded stair step-ups while keeping jumps/falls/respawns crisp
     if (this.player.grounded && Math.abs(this.player.y - this.visualPlayerY) < 0.72) {
       this.visualPlayerY += (this.player.y - this.visualPlayerY) * (1 - Math.exp(-26 * dt));
@@ -1548,6 +1600,17 @@ export class SkyWorldEngine {
 
     const p = this.player.gaitPhase;
     const anim = this.player.animState;
+    const targetWing = anim === 'glide' ? 1 : 0;
+    this.wingDeploy += (targetWing - this.wingDeploy) * (1 - Math.exp(-14 * dt));
+    const wingScale = 0.08 + this.wingDeploy * 0.92;
+    const wingFlap = anim === 'glide' ? Math.sin(this.worldTime * 11) * 0.09 : 0;
+    this.playerRig.leftWing.visible = this.wingDeploy > 0.04;
+    this.playerRig.rightWing.visible = this.wingDeploy > 0.04;
+    this.playerRig.leftWing.scale.set(wingScale, wingScale, 1);
+    this.playerRig.rightWing.scale.set(wingScale, wingScale, 1);
+    this.playerRig.leftWing.rotation.y = 0.25 + this.wingDeploy * 0.14 + wingFlap;
+    this.playerRig.rightWing.rotation.y = -0.25 - this.wingDeploy * 0.14 - wingFlap;
+
     if (anim === 'glide') {
       this.playerRig.leftLeg.rotation.x = 0.25;
       this.playerRig.rightLeg.rotation.x = -0.18;
@@ -1641,16 +1704,16 @@ export class SkyWorldEngine {
       const ready = this.shrineCooldowns[i] <= 0;
       sv.crystal.rotation.y += dt * (ready ? 1.8 : 0.4);
       sv.crystal.position.y = 0.95 + Math.sin(this.worldTime * 2.8 + i) * 0.12;
-      sv.crystalMat.emissiveIntensity = ready ? 1.65 : 0.15;
-      sv.ringMat.opacity = ready ? 0.55 + Math.sin(this.worldTime * 4) * 0.12 : 0.14;
+      sv.crystalMat.emissiveIntensity = ready ? 0.5 : 0.05;
+      sv.ringMat.opacity = ready ? 0.42 : 0.14;
     }
 
-    // Checkpoints glow
+    // Checkpoints
     for (let i = 0; i < this.checkpointVisuals.length; i++) {
       const cp = CHECKPOINTS[i];
       const vis = this.checkpointVisuals[i];
       const active = cp.id <= this.player.activeCheckpointId;
-      vis.ringMat.emissiveIntensity = active ? 1.15 : 0.12;
+      vis.ringMat.emissiveIntensity = active ? 0.45 : 0.05;
       (vis.flame.material as THREE.MeshBasicMaterial).color.setHex(
         active ? 0x38bdf8 : 0x64748b,
       );
@@ -1659,13 +1722,34 @@ export class SkyWorldEngine {
     }
 
     // Final-island Sky Warden visual and defeat state.
-    this.bossVisual.visible = this.player.currentIslandId === TOTAL_ISLANDS && !this.boss.defeated;
-    this.bossVisual.position.set(this.boss.x, this.boss.y + Math.sin(this.worldTime * 2.1) * 0.35, this.boss.z);
-    this.bossVisual.rotation.y += dt * (this.boss.phase === 'charge' ? 5.5 : 0.8);
-    this.bossVisual.rotation.x = Math.sin(this.worldTime * 1.2) * 0.12;
-    const bossMaterial = this.bossVisual.material as THREE.MeshStandardMaterial;
-    bossMaterial.emissiveIntensity = this.boss.phase === 'windup' ? 2.6 : this.boss.phase === 'charge' ? 3.2 : 1.15;
-    bossMaterial.emissive.setHex(this.boss.phase === 'windup' ? 0xf59e0b : this.boss.phase === 'charge' ? 0xef4444 : 0x7c3aed);
+    const bossVisible = this.player.currentIslandId === TOTAL_ISLANDS && !this.boss.defeated;
+    this.bossVisual.group.visible = bossVisible;
+    if (bossVisible) {
+      this.bossVisual.group.position.set(
+        this.boss.x,
+        this.boss.y + Math.sin(this.worldTime * 2.1) * 0.35,
+        this.boss.z,
+      );
+      this.bossVisual.core.rotation.y += dt * (this.boss.phase === 'charge' ? 5.5 : 0.9);
+      this.bossVisual.core.rotation.x = Math.sin(this.worldTime * 1.2) * 0.14;
+      this.bossVisual.outerRing.rotation.z += dt * (this.boss.phase === 'charge' ? 4.2 : 1.3);
+      this.bossVisual.innerRing.rotation.x -= dt * 1.7;
+      this.bossVisual.satellites.rotation.y -= dt * (this.boss.phase === 'windup' ? 3.8 : 1.5);
+      const bossHex =
+        this.boss.phase === 'windup'
+          ? 0xf59e0b
+          : this.boss.phase === 'charge'
+            ? 0xef4444
+            : 0x7c3aed;
+      const bossIntensity =
+        this.boss.phase === 'windup' ? 0.75 : this.boss.phase === 'charge' ? 0.95 : 0.35;
+      this.bossVisual.coreMat.emissive.setHex(bossHex);
+      this.bossVisual.coreMat.emissiveIntensity = bossIntensity;
+      this.bossVisual.light.color.setHex(bossHex);
+      this.bossVisual.light.intensity = bossIntensity * 1.1;
+    } else {
+      this.bossVisual.light.intensity = 0;
+    }
 
     // Storm Sentinels + telegraph warning rings
     for (let i = 0; i < this.enemies.length; i++) {
@@ -1681,12 +1765,12 @@ export class SkyWorldEngine {
       if (e.phase === 'windup') {
         const pulse = 0.5 + 0.5 * Math.sin(this.worldTime * 24);
         vis.coreMat.emissive.setHex(0xffb703);
-        vis.coreMat.emissiveIntensity = 2.4;
+        vis.coreMat.emissiveIntensity = 0.85;
         vis.telegraphMat.opacity = 0.45 + pulse * 0.4;
         vis.telegraphRing.scale.setScalar(1.0 + pulse * 0.25);
       } else if (e.phase === 'attack') {
         vis.coreMat.emissive.setHex(0xff2a55);
-        vis.coreMat.emissiveIntensity = 2.6;
+        vis.coreMat.emissiveIntensity = 0.95;
         vis.telegraphMat.opacity = 0.65;
       } else {
         const baseHex =
@@ -1696,7 +1780,7 @@ export class SkyWorldEngine {
               ? 0xe11d48
               : 0xf59e0b;
         vis.coreMat.emissive.setHex(baseHex);
-        vis.coreMat.emissiveIntensity = 1.3;
+        vis.coreMat.emissiveIntensity = 0.4;
         vis.telegraphMat.opacity = 0;
       }
     }
@@ -1723,14 +1807,14 @@ export class SkyWorldEngine {
     // Ancient Sky Portal animation
     this.portalVisual.outerRing.rotation.z += dt * (this.portalUnlocked ? 1.4 : 0.25);
     this.portalVisual.innerRing.rotation.z -= dt * (this.portalUnlocked ? 2.1 : 0.4);
+    this.portalVisual.vortexMat.uniforms.uTime.value = this.worldTime;
+    this.portalVisual.vortexMat.uniforms.uUnlocked.value = this.portalUnlocked ? 1 : 0;
     if (this.portalUnlocked) {
-      this.portalVisual.vortexMat.color.setHex(0x38bdf8);
-      this.portalVisual.vortexMat.opacity = 0.68 + Math.sin(this.worldTime * 5) * 0.12;
-      this.portalVisual.ringMat.emissiveIntensity = 2.0;
+      this.portalVisual.ringMat.emissiveIntensity = 0.65;
+      this.portalVisual.light.intensity = 1.4;
     } else {
-      this.portalVisual.vortexMat.color.setHex(0x1e293b);
-      this.portalVisual.vortexMat.opacity = 0.28;
-      this.portalVisual.ringMat.emissiveIntensity = 0.3;
+      this.portalVisual.ringMat.emissiveIntensity = 0.1;
+      this.portalVisual.light.intensity = 0;
     }
   }
 
