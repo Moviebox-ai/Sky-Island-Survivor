@@ -264,7 +264,7 @@ export class SkyWorldEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = settings.graphicsQuality === 'high' ? 1.04 : 0.98;
+    this.renderer.toneMappingExposure = settings.graphicsQuality === 'high' ? 1.07 : settings.graphicsQuality === 'medium' ? 1.0 : 0.96;
     this.renderer.shadowMap.enabled = !this.isSoftwareGl && settings.graphicsQuality !== 'low';
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -289,6 +289,7 @@ export class SkyWorldEngine {
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envRenderTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
     this.scene.environment = this.envRenderTarget.texture;
+    this.scene.environmentIntensity = settings.graphicsQuality === 'high' ? 1.18 : settings.graphicsQuality === 'medium' ? 1.08 : 0.96;
     pmrem.dispose();
 
     // Atmospheric Gradient Sky Dome with Sun Corona & Drifting FBM Cirrus Clouds
