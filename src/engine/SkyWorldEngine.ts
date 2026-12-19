@@ -25,6 +25,7 @@ import {
   ENEMY_SPAWNS,
   HEALING_SHRINES,
   ISLANDS,
+  LEVEL_TWO_ISLANDS,
   MOVING_PLATFORMS,
   PORTAL_DEF,
   SKY_RELICS,
@@ -168,6 +169,9 @@ export class SkyWorldEngine {
   private checkpointVisuals: CheckpointVisual[] = [];
   private sentinelVisuals: SentinelVisual[] = [];
   private portalVisual: PortalVisual;
+  private levelOneIslandGroups: THREE.Group[] = [];
+  private levelTwoWorldGroup = new THREE.Group();
+  private currentLevel = 1;
   private movingPlatformMeshes: Map<string, THREE.Group> = new Map();
   private collidableMeshes: THREE.Object3D[] = [];
 
@@ -412,14 +416,23 @@ export class SkyWorldEngine {
     // Procedural textures
     this.textures = createProceduralTextures(this.renderer.capabilities.getMaxAnisotropy());
 
-    // Build 5 Floating Islands
+    // Level 1: the original floating sky archipelago.
     for (const isl of ISLANDS) {
       const grp = buildIslandGroup(isl, this.textures, this.isSoftwareGl, this.settings.graphicsQuality);
       this.scene.add(grp);
+      this.levelOneIslandGroups.push(grp);
       grp.traverse((child) => {
         if (child.userData.camCollider) this.collidableMeshes.push(child);
       });
     }
+
+    // Level 2: a separate lush jungle biome using the same proven traversal/collision layout.
+    this.levelTwoWorldGroup.visible = false;
+    for (const isl of LEVEL_TWO_ISLANDS) {
+      const grp = buildIslandGroup(isl, this.textures, this.isSoftwareGl, this.settings.graphicsQuality);
+      this.levelTwoWorldGroup.add(grp);
+    }
+    this.scene.add(this.levelTwoWorldGroup);
 
     // Build Bridges & Stone Platforms
     for (const box of BOX_PLATFORMS) {
@@ -760,6 +773,8 @@ export class SkyWorldEngine {
       this.audio.unlock();
     }
     this.audio.setPaused(false);
+    this.currentLevel = 1;
+    this.applyLevelEnvironment(1);
     this.player = createInitialPlayerState();
     this.enemies = createEnemyStates(ENEMY_SPAWNS);
     this.attackCooldown = 0;
@@ -779,7 +794,7 @@ export class SkyWorldEngine {
     this.manualCameraCooldown = 0;
     this.keysDown.clear();
     this.jumpJustPressed = false;
-    this.showBanner('Sky Land 1/10 · Dawn Meadow Haven (Hold Jump in Air to Glide!)');
+    this.showBanner('LEVEL 1 · SKY ISLANDS — Gather 10 Sky Crystals and reach the portal!');
     this.setPhase('playing');
     this.snapCameraBehindPlayer();
     this.emitHudSnapshot();
@@ -790,6 +805,8 @@ export class SkyWorldEngine {
       this.audio.unlock();
     }
     this.audio.setPaused(false);
+    this.currentLevel = journey.level === 2 ? 2 : 1;
+    this.applyLevelEnvironment(this.currentLevel);
     this.player = createInitialPlayerState();
     this.player.activeCheckpointId = Math.max(1, Math.min(TOTAL_ISLANDS, journey.checkpointId));
     respawnAtCheckpoint(this.player, CHECKPOINTS);
@@ -814,9 +831,10 @@ export class SkyWorldEngine {
     this.keysDown.clear();
     this.jumpJustPressed = false;
 
-    const isl = ISLANDS.find((i) => i.id === this.player.currentIslandId) ?? ISLANDS[0];
+    const activeIslands = this.getActiveIslands();
+    const isl = activeIslands.find((i) => i.id === this.player.currentIslandId) ?? activeIslands[0];
     this.orientCameraTowardIsland(isl);
-    this.showBanner(`Resumed Sky Land ${isl.id}/${TOTAL_ISLANDS} · ${isl.name}`);
+    this.showBanner(`Resumed Level ${this.currentLevel} · ${isl.name}`);
     this.setPhase('playing');
     this.snapCameraBehindPlayer();
     this.emitHudSnapshot();
@@ -833,9 +851,77 @@ export class SkyWorldEngine {
     this.keysDown.clear();
     this.jumpJustPressed = false;
 
-    const isl = ISLANDS.find((i) => i.id === this.player.currentIslandId) ?? ISLANDS[0];
+    const activeIslands = this.getActiveIslands();
+    const isl = activeIslands.find((i) => i.id === this.player.currentIslandId) ?? activeIslands[0];
     this.orientCameraTowardIsland(isl);
-    this.showBanner(`Continued at Sky Land ${isl.id}/${TOTAL_ISLANDS} · ${isl.name}`);
+    this.showBanner(`Continued in Level ${this.currentLevel} · ${isl.name}`);
+    this.setPhase('playing');
+    this.persistProgress();
+    this.snapCameraBehindPlayer();
+    this.emitHudSnapshot();
+  }
+
+  private getActiveIslands() {
+    return this.currentLevel === 2 ? LEVEL_TWO_ISLANDS : ISLANDS;
+  }
+
+  private applyLevelEnvironment(level: number): void {
+    this.currentLevel = level === 2 ? 2 : 1;
+    const jungle = this.currentLevel === 2;
+    this.levelOneIslandGroups.forEach((group) => { group.visible = !jungle; });
+    this.levelTwoWorldGroup.visible = jungle;
+    if (this.cloudMesh) this.cloudMesh.visible = !jungle;
+
+    (this.scene.background as THREE.Color).setHex(jungle ? 0x173b2d : 0x5ea9f0);
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      this.scene.fog.color.setHex(jungle ? 0x477b55 : 0x9bd1fa);
+      this.scene.fog.density = jungle ? 0.009 : 0.0006;
+    }
+    this.skyMat.uniforms.uZenith.value.setHex(jungle ? 0x102d25 : 0x134fb5);
+    this.skyMat.uniforms.uMidSky.value.setHex(jungle ? 0x2d7550 : 0x479df0);
+    this.skyMat.uniforms.uHorizon.value.setHex(jungle ? 0x9bc78b : 0xd2ecff);
+    this.skyMat.uniforms.uSunGlow.value.setHex(jungle ? 0xffd58a : 0xfff1c9);
+    this.sunLight.color.setHex(jungle ? 0xffe0a3 : 0xfff1d6);
+    this.rimLight.color.setHex(jungle ? 0x55d68a : 0x7dd3fc);
+
+    const runeColors = [0x65e6a4, 0x9ae66e, 0x40c98b, 0xb2e86d, 0x54d6c8,
+      0x8bcf55, 0x5de0a1, 0xc1e879, 0x38c98d, 0xf6c85f];
+    this.crystalVisuals.forEach((visual, index) => {
+      const color = jungle ? runeColors[index % runeColors.length] : CRYSTALS[index].colorHex;
+      const gemMat = visual.gem.material as THREE.MeshStandardMaterial;
+      gemMat.color.setHex(color);
+      gemMat.emissive.setHex(color);
+      const ringMat = visual.ring.material as THREE.MeshStandardMaterial;
+      ringMat.emissive.setHex(color);
+      const beamMat = visual.beam.material as THREE.MeshBasicMaterial;
+      beamMat.color.setHex(color);
+      if (visual.light) visual.light.color.setHex(color);
+    });
+
+    this.portalVisual.ringMat.color.setHex(jungle ? 0x86efac : 0x38bdf8);
+    this.portalVisual.ringMat.emissive.setHex(jungle ? 0x22c55e : 0x0ea5e9);
+    this.portalVisual.light.color.setHex(jungle ? 0x4ade80 : 0x38bdf8);
+  }
+
+  private advanceToLevelTwo(): void {
+    this.applyLevelEnvironment(2);
+    this.player = createInitialPlayerState();
+    this.enemies = createEnemyStates(ENEMY_SPAWNS);
+    this.bolts = createStormBoltPool(BOLT_POOL_SIZE);
+    this.crystalsCollected = CRYSTALS.map(() => false);
+    this.relicsCollected = SKY_RELICS.map(() => false);
+    this.shrineCooldowns = HEALING_SHRINES.map(() => 0);
+    this.portalUnlocked = false;
+    this.windBoostCooldown = 0;
+    this.glideParticleAccum = 0;
+    this.hitstopTimer = 0;
+    this.cameraTrauma = 0.45;
+    this.cameraYaw = 0;
+    this.cameraPitch = 0.34;
+    this.manualCameraCooldown = 0;
+    this.keysDown.clear();
+    this.jumpJustPressed = false;
+    this.showBanner('LEVEL 2 UNLOCKED · ANCIENT JUNGLE REALM — Find 10 Ancient Runes!');
     this.setPhase('playing');
     this.persistProgress();
     this.snapCameraBehindPlayer();
@@ -871,9 +957,11 @@ export class SkyWorldEngine {
   }
 
   private persistProgress(): void {
-    const isl = ISLANDS.find((i) => i.id === this.player.currentIslandId) ?? ISLANDS[0];
+    const activeIslands = this.getActiveIslands();
+    const isl = activeIslands.find((i) => i.id === this.player.currentIslandId) ?? activeIslands[0];
     saveUnlockedLand(isl.id);
     saveSavedJourney({
+      level: this.currentLevel,
       checkpointId: this.player.activeCheckpointId,
       islandId: isl.id,
       islandName: isl.name,
@@ -912,6 +1000,8 @@ export class SkyWorldEngine {
   public returnToTitle(): void {
     this.keysDown.clear();
     this.audio.setPaused(false);
+    this.currentLevel = 1;
+    this.applyLevelEnvironment(1);
     this.player = createInitialPlayerState();
     this.enemies = createEnemyStates(ENEMY_SPAWNS);
     this.crystalsCollected = CRYSTALS.map(() => false);
@@ -1409,7 +1499,9 @@ export class SkyWorldEngine {
         this.portalUnlocked = true;
         this.audio.playPortalActivate();
         this.cameraTrauma = Math.min(1, this.cameraTrauma + 0.35);
-        this.showBanner(`All ${TOTAL_CRYSTALS} Crystals Gathered! Enter the Summit Portal!`);
+        this.showBanner(this.currentLevel === 2
+          ? `All ${TOTAL_CRYSTALS} Ancient Runes Gathered! Enter the Jungle Gate!`
+          : `All ${TOTAL_CRYSTALS} Sky Crystals Gathered! Enter the Summit Portal!`);
       } else {
         this.showBanner(`Sky Crystal ${count} / ${TOTAL_CRYSTALS} Collected`);
       }
@@ -1422,7 +1514,8 @@ export class SkyWorldEngine {
       this.applyPlayerDamage(30, 0, 0, true);
       if (this.phase === 'playing') {
         respawnAtCheckpoint(this.player, CHECKPOINTS);
-        const isl = ISLANDS.find((i) => i.id === this.player.currentIslandId) ?? ISLANDS[0];
+        const activeIslands = this.getActiveIslands();
+        const isl = activeIslands.find((i) => i.id === this.player.currentIslandId) ?? activeIslands[0];
         this.orientCameraTowardIsland(isl);
         this.snapCameraBehindPlayer();
         this.showBanner('Returned to Checkpoint');
@@ -1445,7 +1538,11 @@ export class SkyWorldEngine {
 
     // Portal Victory Check
     if (this.phase === 'playing' && checkPortalEntry(this.player, PORTAL_DEF, this.portalUnlocked)) {
-      this.finishRun('victory');
+      if (this.currentLevel === 1) {
+        this.advanceToLevelTwo();
+      } else {
+        this.finishRun('victory');
+      }
     }
   }
 
@@ -1508,7 +1605,8 @@ export class SkyWorldEngine {
     this.setPhase(outcome);
     this.emitHudSnapshot();
 
-    const isl = ISLANDS.find((i) => i.id === this.player.currentIslandId) ?? ISLANDS[0];
+    const activeIslands = this.getActiveIslands();
+    const isl = activeIslands.find((i) => i.id === this.player.currentIslandId) ?? activeIslands[0];
     this.callbacks.onRunComplete({
       outcome,
       score: finalScore,
@@ -1876,7 +1974,8 @@ export class SkyWorldEngine {
   private emitHudSnapshot(): void {
     const count = this.crystalsCollected.filter(Boolean).length;
     const relicCount = this.relicsCollected.filter(Boolean).length;
-    const isl = ISLANDS.find((i) => i.id === this.player.currentIslandId) ?? ISLANDS[0];
+    const activeIslands = this.getActiveIslands();
+    const isl = activeIslands.find((i) => i.id === this.player.currentIslandId) ?? activeIslands[0];
     const liveScore =
       this.phase === 'title'
         ? 0
@@ -1904,6 +2003,8 @@ export class SkyWorldEngine {
       islandId: isl.id,
       islandName: isl.name,
       totalIslands: TOTAL_ISLANDS,
+      level: this.currentLevel,
+      environmentName: this.currentLevel === 2 ? 'Ancient Jungle Realm' : 'Sky Islands',
       portalUnlocked: this.portalUnlocked,
       elapsedSeconds: this.elapsedRunSeconds,
       checkpointId: this.player.activeCheckpointId,
