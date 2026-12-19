@@ -433,6 +433,14 @@ export function buildIslandGroup(
       lanternColor: 0xa78bfa,
       surface: 'grass',
     },
+    ancient_jungle: {
+      topColor: 0x315f35,
+      rockColor: 0x394b3b,
+      foliageColor: 0x0f8b50,
+      accentColor: 0x6ee7a0,
+      lanternColor: 0xfbbf24,
+      surface: 'grass',
+    },
   };
   const pal = themePalette[island.theme];
 
@@ -574,7 +582,8 @@ export function buildIslandGroup(
     island.theme === 'meadow' ||
     island.theme === 'blossom' ||
     island.theme === 'azure' ||
-    island.theme === 'sanctum'
+    island.theme === 'sanctum' ||
+    island.theme === 'ancient_jungle'
   ) {
     const wfAngle = island.id === 1 ? 2.45 : island.id === 3 ? 0.65 : island.id === 4 ? 0.55 : 2.35;
     const wfX = island.x + Math.cos(wfAngle) * (island.radius + 0.15);
@@ -890,6 +899,57 @@ export function buildIslandGroup(
         ring.rotation.x = Math.PI * 0.38;
         feature.add(ring);
       }
+    } else if (island.theme === 'ancient_jungle') {
+      // Giant rainforest tree with buttress roots, layered canopy and hanging vines.
+      const rootMat = new THREE.MeshStandardMaterial({ color: 0x5b3d26, map: textures.barkMap, roughness: 0.94 });
+      const root = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.68, 1.15, 9), rootMat);
+      root.position.y = 0.55;
+      feature.add(root);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.42, 3.8, 9), trunkMat);
+      trunk.position.y = 2.45;
+      trunk.castShadow = !isSoftwareGl;
+      feature.add(trunk);
+      for (let r = 0; r < 4; r++) {
+        const angle = r * Math.PI * 0.5 + idx * 0.35;
+        const buttress = new THREE.Mesh(new THREE.ConeGeometry(0.34, 1.8, 5), rootMat);
+        buttress.position.set(Math.cos(angle) * 0.55, 0.72, Math.sin(angle) * 0.55);
+        buttress.rotation.z = -Math.cos(angle) * 0.45;
+        buttress.rotation.x = Math.sin(angle) * 0.45;
+        feature.add(buttress);
+      }
+      for (let layer = 0; layer < 3; layer++) {
+        const crown = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(1.35 - layer * 0.18, 1),
+          new THREE.MeshStandardMaterial({
+            color: [0x176b3a, 0x238447, 0x39a85d][(idx + layer) % 3],
+            roughness: 0.84,
+          }),
+        );
+        crown.position.set(
+          Math.sin(layer * 2.1 + idx) * 0.34,
+          4.1 + layer * 0.72,
+          Math.cos(layer * 1.7 + idx) * 0.28,
+        );
+        crown.scale.set(1.22, 0.72, 1.08);
+        crown.castShadow = !isSoftwareGl;
+        feature.add(crown);
+      }
+      const vineMat = new THREE.MeshStandardMaterial({ color: 0x2f8b45, roughness: 0.9 });
+      for (let vine = 0; vine < 3; vine++) {
+        const angle = vine * Math.PI * 0.66 + idx;
+        const strand = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.055, 2.1, 5), vineMat);
+        strand.position.set(Math.cos(angle) * 0.92, 3.45, Math.sin(angle) * 0.92);
+        strand.rotation.z = Math.cos(angle) * 0.18;
+        strand.rotation.x = Math.sin(angle) * 0.18;
+        feature.add(strand);
+      }
+      const ruinStone = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.9, 0.62), pillarMat);
+      ruinStone.position.set(1.15, 0.95, -0.45);
+      ruinStone.rotation.y = 0.22;
+      feature.add(ruinStone);
+      const rune = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), lanternGlowMat);
+      rune.position.set(1.15, 2.05, -0.45);
+      feature.add(rune);
     } else if (island.theme === 'sanctum') {
       // Gilded White-Marble Temple Colonnade + Laurel Crown
       const goldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.88, roughness: 0.22 });

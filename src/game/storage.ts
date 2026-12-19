@@ -130,6 +130,7 @@ export function loadSavedJourney(): SavedJourney | null {
       return null;
     }
     return {
+      level: parsed.level === 2 ? 2 : 1,
       checkpointId: Math.max(1, Math.floor(parsed.checkpointId)),
       islandId: Math.max(1, Math.floor(parsed.islandId)),
       islandName: typeof parsed.islandName === 'string' ? parsed.islandName : `Sky Land ${parsed.islandId}`,
@@ -154,7 +155,7 @@ export function loadSavedJourney(): SavedJourney | null {
 
 export function saveSavedJourney(journey: SavedJourney): void {
   try {
-    if (journey.checkpointId <= 1 && !journey.crystalsCollected.some(Boolean)) return;
+    if ((journey.level ?? 1) <= 1 && journey.checkpointId <= 1 && !journey.crystalsCollected.some(Boolean)) return;
     window.localStorage.setItem(STORAGE_KEY_SAVED_JOURNEY, JSON.stringify(journey));
   } catch {
     // Ignore storage errors
