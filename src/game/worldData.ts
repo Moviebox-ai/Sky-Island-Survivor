@@ -128,6 +128,32 @@ export const ISLANDS: IslandDef[] = [
   },
 ];
 
+export const LEVEL_TWO_ISLANDS: IslandDef[] = ISLANDS.map((island, index) => {
+  const names = [
+    'Sunken Canopy', 'Mossbound Steps', 'Vineheart Grove', 'Emerald Basin',
+    'Whispering Wilds', 'Rootbound Hollow', 'Jadefall Ruins', 'Moonlit Canopy',
+    'Temple of Vines', 'Heart of the Ancient World',
+  ];
+  const subtitles = [
+    'A primeval rainforest reclaimed by ancient roots',
+    'Moss-covered cliffs beneath towering jungle crowns',
+    'Vine bridges and glowing emerald growths',
+    'A hidden basin wrapped in green mist',
+    'Ancient trees sheltering forgotten pathways',
+    'A deep hollow threaded with luminous roots',
+    'Weathered jade temples swallowed by the forest',
+    'Moonlit leaves shimmer above the cloud sea',
+    'A forgotten sanctuary guarded by colossal trees',
+    'The ancient forest portal at the realm summit',
+  ];
+  return {
+    ...island,
+    name: names[index] ?? `Ancient Wilds ${index + 1}`,
+    subtitle: subtitles[index] ?? 'An unexplored region of the Ancient Jungle Realm',
+    theme: 'ancient_jungle',
+  };
+});
+
 export const BOX_PLATFORMS: BoxPlatformDef[] = [
   // Island 1 dais & bridge to Island 2 (Meadow -> Crags)
   { id: 'i1_step', islandId: 1, x: 0, yTop: 0.55, z: -1.0, width: 4.4, depth: 2.2, height: 0.6, kind: 'stone' },
