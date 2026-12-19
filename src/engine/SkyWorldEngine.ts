@@ -122,6 +122,14 @@ interface CloudInstanceData {
   lobeOffsetZ: number;
 }
 
+interface WindSwayTarget {
+  object: THREE.Object3D;
+  baseRotationZ: number;
+  phase: number;
+  amplitude: number;
+  speed: number;
+}
+
 interface MoteInstanceData {
   baseX: number;
   baseY: number;
@@ -176,6 +184,7 @@ export class SkyWorldEngine {
   private currentLevel = 1;
   private movingPlatformMeshes: Map<string, THREE.Group> = new Map();
   private collidableMeshes: THREE.Object3D[] = [];
+  private windSwayTargets: WindSwayTarget[] = [];
 
   private cloudMesh!: THREE.InstancedMesh;
   private cloudData: CloudInstanceData[] = [];
@@ -427,6 +436,14 @@ export class SkyWorldEngine {
       this.levelOneIslandGroups.push(grp);
       grp.traverse((child) => {
         if (child.userData.camCollider) this.collidableMeshes.push(child);
+        const sway = child.userData.windSway as { phase?: number; amplitude?: number; speed?: number } | undefined;
+        if (sway) this.windSwayTargets.push({
+          object: child,
+          baseRotationZ: child.rotation.z,
+          phase: sway.phase ?? 0,
+          amplitude: sway.amplitude ?? 0.02,
+          speed: sway.speed ?? 1,
+        });
       });
     }
 
@@ -434,6 +451,16 @@ export class SkyWorldEngine {
     this.levelTwoWorldGroup.visible = false;
     for (const isl of LEVEL_TWO_ISLANDS) {
       const grp = buildIslandGroup(isl, this.textures, this.isSoftwareGl, this.settings.graphicsQuality);
+      grp.traverse((child) => {
+        const sway = child.userData.windSway as { phase?: number; amplitude?: number; speed?: number } | undefined;
+        if (sway) this.windSwayTargets.push({
+          object: child,
+          baseRotationZ: child.rotation.z,
+          phase: sway.phase ?? 0,
+          amplitude: sway.amplitude ?? 0.02,
+          speed: sway.speed ?? 1,
+        });
+      });
       this.levelTwoWorldGroup.add(grp);
     }
     this.scene.add(this.levelTwoWorldGroup);
@@ -1635,6 +1662,12 @@ export class SkyWorldEngine {
 
   private syncVisualsFromState(dt: number): void {
     this.skyMat.uniforms.uTime.value = this.worldTime;
+
+    // Gentle low-poly canopy motion gives each island a living, hand-crafted feel.
+    for (const target of this.windSwayTargets) {
+      target.object.rotation.z = target.baseRotationZ
+        + Math.sin(this.worldTime * target.speed + target.phase) * target.amplitude;
+    }
 
     // Smooth small grounded stair step-ups while keeping jumps/falls/respawns crisp
     if (this.player.grounded && Math.abs(this.player.y - this.visualPlayerY) < 0.72) {
