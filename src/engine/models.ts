@@ -982,6 +982,7 @@ export function buildIslandGroup(
         );
         crown.scale.set(1.22, 0.72, 1.08);
         crown.castShadow = !isSoftwareGl;
+        crown.userData.windSway = { phase: island.id * 0.6 + idx * 0.8 + layer, amplitude: 0.028, speed: 0.9 };
         feature.add(crown);
       }
       const vineMat = new THREE.MeshStandardMaterial({ color: 0x2f8b45, roughness: 0.9 });
@@ -1030,6 +1031,7 @@ export function buildIslandGroup(
       leafInstances.instanceMatrix.needsUpdate = true;
       if (leafInstances.instanceColor) leafInstances.instanceColor.needsUpdate = true;
       leafInstances.computeBoundingSphere();
+      leafInstances.userData.windSway = { phase: island.id * 0.7 + idx, amplitude: 0.035, speed: 1.25 };
       leafInstances.castShadow = !isSoftwareGl;
       feature.add(leafInstances);
 
@@ -1054,6 +1056,7 @@ export function buildIslandGroup(
       }
       ferns.instanceMatrix.needsUpdate = true;
       ferns.computeBoundingSphere();
+      ferns.userData.windSway = { phase: island.id * 0.9 + idx * 0.4, amplitude: 0.045, speed: 1.55 };
       ferns.castShadow = !isSoftwareGl;
       feature.add(ferns);
 
@@ -1120,19 +1123,23 @@ export function buildIslandGroup(
       const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.3, 1), canopyMat);
       crown1.position.set(0, 2.85, 0);
       crown1.castShadow = !isSoftwareGl;
+      crown1.userData.windSway = { phase: island.id * 0.7 + idx, amplitude: 0.018, speed: 0.85 };
       feature.add(crown1);
 
       const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.94, 1), canopyMat);
       crown2.position.set(0.52, 3.45, -0.25);
       crown2.castShadow = !isSoftwareGl;
+      crown2.userData.windSway = { phase: island.id * 0.8 + idx * 0.5, amplitude: 0.024, speed: 1.0 };
       feature.add(crown2);
 
       const crown3 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8, 1), canopyMat);
       crown3.position.set(-0.44, 3.35, 0.35);
+      crown3.userData.windSway = { phase: island.id * 0.9 + idx * 0.35, amplitude: 0.022, speed: 0.95 };
       feature.add(crown3);
 
       const crown4 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62, 0), canopyMat);
       crown4.position.set(0.05, 3.95, 0.12);
+      crown4.userData.windSway = { phase: island.id + idx * 0.6, amplitude: 0.026, speed: 1.1 };
       feature.add(crown4);
 
       if (island.theme === 'meadow' || island.theme === 'blossom') {
@@ -1169,6 +1176,7 @@ export function buildIslandGroup(
         leaves.instanceMatrix.needsUpdate = true;
         if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true;
         leaves.computeBoundingSphere();
+        leaves.userData.windSway = { phase: island.id * 0.75 + idx, amplitude: 0.022, speed: 1.15 };
         leaves.castShadow = !isSoftwareGl;
         feature.add(leaves);
       }
