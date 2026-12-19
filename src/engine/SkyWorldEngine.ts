@@ -1422,9 +1422,10 @@ export class SkyWorldEngine {
     }
 
     if (this.player.currentIslandId !== prevIsland) {
-      const isl = ISLANDS.find((i) => i.id === this.player.currentIslandId);
+      const activeIslands = this.getActiveIslands();
+      const isl = activeIslands.find((i) => i.id === this.player.currentIslandId);
       if (isl) {
-        this.showBanner(`Sky Land ${isl.id}/${TOTAL_ISLANDS} · ${isl.name} — ${isl.subtitle}`);
+        this.showBanner(`Level ${this.currentLevel} · ${isl.name} — ${isl.subtitle}`);
         this.persistProgress();
       }
     }
