@@ -1846,6 +1846,7 @@ export class SkyWorldEngine {
       vis.group.rotation.y = e.yaw;
       const healthRatio = THREE.MathUtils.clamp(e.health / Math.max(1, e.maxHealth), 0, 1);
       vis.healthBar.visible = healthRatio < 1;
+      vis.healthBar.rotation.y = this.camera.rotation.y - e.yaw;
       vis.healthFill.scale.x = healthRatio;
       vis.healthFill.position.x = -0.5 * (1 - healthRatio);
       vis.healthFillMat.color.setHex(healthRatio < 0.3 ? 0xf87171 : healthRatio < 0.62 ? 0xfacc15 : 0x4ade80);
