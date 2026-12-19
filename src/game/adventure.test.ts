@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addMaterial, createInventory, createSkyWardenBoss, damageBoss, normalizeInventory,
-  recordBossDefeat, resolveMeleeAttack, stepBoss, useHealingPotion, craftWeapon,
+  recordBossDefeat, resolveMeleeAttack, stepBoss, useHealingPotion, craftWeapon, WEAPONS,
 } from './adventure';
 
 test('inventory normalization rejects invalid save data and clamps resources', () => {
@@ -24,6 +24,17 @@ test('melee attack hits only living targets inside weapon range and facing arc',
   assert.equal(hits.length, 1);
   assert.equal(hits[0].targetId, 'front');
   assert.equal(targets[0].health, 6);
+});
+
+test('every crafted weapon has a usable combat profile', () => {
+  for (const weapon of Object.values(WEAPONS)) {
+    assert.ok(weapon.damage > 0);
+    assert.ok(weapon.range >= 2.5);
+    assert.ok(weapon.arcRadians > 0 && weapon.arcRadians <= Math.PI);
+    assert.ok(weapon.cooldownSeconds > 0);
+  }
+  assert.ok(WEAPONS.frost_axe.damage > WEAPONS.starter_blade.damage);
+  assert.ok(WEAPONS.storm_sabre.cooldownSeconds < WEAPONS.frost_axe.cooldownSeconds);
 });
 
 test('boss telegraphs before attacking and can be defeated', () => {
