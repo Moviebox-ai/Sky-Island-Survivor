@@ -49,7 +49,8 @@ export interface IslandDef {
     | 'obsidian'
     | 'tempest'
     | 'starfall'
-    | 'sanctum';
+    | 'sanctum'
+    | 'ancient_jungle';
 }
 
 export interface BoxPlatformDef {
