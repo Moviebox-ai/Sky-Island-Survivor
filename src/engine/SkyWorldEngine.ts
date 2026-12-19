@@ -1610,6 +1610,8 @@ export class SkyWorldEngine {
     const isl = activeIslands.find((i) => i.id === this.player.currentIslandId) ?? activeIslands[0];
     this.callbacks.onRunComplete({
       outcome,
+      level: this.currentLevel,
+      environmentName: this.currentLevel === 2 ? 'Ancient Jungle Realm' : 'Sky Islands',
       score: finalScore,
       bestScore: this.bestScore,
       crystalsCount: count,
