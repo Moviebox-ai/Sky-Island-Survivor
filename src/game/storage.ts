@@ -126,7 +126,7 @@ export function loadSavedJourney(): SavedJourney | null {
     ) {
       return null;
     }
-    if (parsed.checkpointId <= 1 && !parsed.crystalsCollected.some(Boolean)) {
+    if ((parsed.level ?? 1) <= 1 && parsed.checkpointId <= 1 && !parsed.crystalsCollected.some(Boolean)) {
       return null;
     }
     return {
