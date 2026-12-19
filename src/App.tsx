@@ -292,6 +292,10 @@ export default function App() {
     engineRef.current?.rotateCameraByDelta(dx, dy);
   }, []);
 
+  const handleTouchAttack = useCallback(() => {
+    engineRef.current?.attack();
+  }, []);
+
   const handleCraftWeapon = useCallback((weapon: 'storm_sabre' | 'frost_axe') => {
     engineRef.current?.craftWeaponUpgrade(weapon);
   }, []);
@@ -413,6 +417,7 @@ export default function App() {
         <TouchControls
           onTouchInput={handleTouchInput}
           onCameraDrag={handleCameraDrag}
+          onAttack={handleTouchAttack}
           controls={settings.controls}
           rotatedLandscape={isRotatedLandscape}
           stageWidth={stageWidth}
