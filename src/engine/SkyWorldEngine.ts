@@ -190,6 +190,7 @@ export class SkyWorldEngine {
   private enemies: EnemyState[] = createEnemyStates(this.currentLevel === 2 ? LEVEL_TWO_ENEMY_SPAWNS : ENEMY_SPAWNS);
   private inventory = loadAdventureInventory();
   private attackCooldown = 0;
+  private attackAnimTimer = 0;
   private bolts: StormBolt[] = createStormBoltPool(BOLT_POOL_SIZE);
   private crystalsCollected: boolean[] = CRYSTALS.map(() => false);
   private relicsCollected: boolean[] = SKY_RELICS.map(() => false);
@@ -1021,6 +1022,7 @@ export class SkyWorldEngine {
     if (this.phase !== 'playing' || this.attackCooldown > 0) return;
     const weapon = WEAPONS[this.inventory.equippedWeapon];
     this.attackCooldown = weapon.cooldownSeconds;
+    this.attackAnimTimer = 0.38;
     const targets = this.enemies.filter((enemy) => !enemy.defeated).map((enemy) => ({
       id: enemy.def.id,
       x: enemy.x,
@@ -1713,6 +1715,26 @@ export class SkyWorldEngine {
       this.playerRig.torso.rotation.x *= 1 - Math.exp(-10 * dt);
       this.playerRig.cape.rotation.x = 0.16 + Math.sin(this.worldTime * 3.1) * 0.04;
     }
+
+    // Short, eased weapon swing layered over the locomotion pose.
+    this.attackAnimTimer = Math.max(0, this.attackAnimTimer - dt);
+    const attackProgress = 1 - this.attackAnimTimer / 0.38;
+    const swing = this.attackAnimTimer > 0 ? Math.sin(attackProgress * Math.PI) : 0;
+    if (swing > 0) {
+      this.playerRig.rightArm.rotation.x = -0.2 - swing * 1.72;
+      this.playerRig.rightArm.rotation.z = -0.08 + swing * 0.58;
+    }
+
+    const weaponPalette = this.inventory.equippedWeapon === 'storm_sabre'
+      ? { blade: 0x67e8f9, glow: 0x22d3ee, emissive: 0x0891b2 }
+      : this.inventory.equippedWeapon === 'frost_axe'
+        ? { blade: 0xc4b5fd, glow: 0xa78bfa, emissive: 0x7c3aed }
+        : { blade: 0x93c5fd, glow: 0x7dd3fc, emissive: 0x1d4ed8 };
+    const bladeMat = this.playerRig.weaponBlade.material as THREE.MeshPhysicalMaterial;
+    bladeMat.color.setHex(weaponPalette.blade);
+    bladeMat.emissive.setHex(weaponPalette.emissive);
+    const glowMat = this.playerRig.weaponGlow.material as THREE.MeshBasicMaterial;
+    glowMat.color.setHex(weaponPalette.glow);
 
     // Crystals rotation & visibility
     for (let i = 0; i < this.crystalVisuals.length; i++) {
