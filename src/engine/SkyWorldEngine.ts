@@ -80,6 +80,7 @@ import {
   type WindUpdraftVisual,
 } from './models';
 import { createProceduralTextures, type ProceduralTextureSet } from './textures';
+import { getPortalProgression } from '../game/progression';
 
 export interface EngineCallbacks {
   onHudUpdate: (hud: HudSnapshot) => void;
@@ -1422,9 +1423,10 @@ export class SkyWorldEngine {
     }
 
     if (this.player.currentIslandId !== prevIsland) {
-      const isl = ISLANDS.find((i) => i.id === this.player.currentIslandId);
+      const activeIslands = this.getActiveIslands();
+      const isl = activeIslands.find((i) => i.id === this.player.currentIslandId);
       if (isl) {
-        this.showBanner(`Sky Land ${isl.id}/${TOTAL_ISLANDS} · ${isl.name} — ${isl.subtitle}`);
+        this.showBanner(`Level ${this.currentLevel} · ${isl.name} — ${isl.subtitle}`);
         this.persistProgress();
       }
     }
@@ -1538,7 +1540,7 @@ export class SkyWorldEngine {
 
     // Portal Victory Check
     if (this.phase === 'playing' && checkPortalEntry(this.player, PORTAL_DEF, this.portalUnlocked)) {
-      if (this.currentLevel === 1) {
+      if (getPortalProgression(this.currentLevel) === 'advance-to-level-two') {
         this.advanceToLevelTwo();
       } else {
         this.finishRun('victory');
@@ -1609,6 +1611,8 @@ export class SkyWorldEngine {
     const isl = activeIslands.find((i) => i.id === this.player.currentIslandId) ?? activeIslands[0];
     this.callbacks.onRunComplete({
       outcome,
+      level: this.currentLevel,
+      environmentName: this.currentLevel === 2 ? 'Ancient Jungle Realm' : 'Sky Islands',
       score: finalScore,
       bestScore: this.bestScore,
       crystalsCount: count,

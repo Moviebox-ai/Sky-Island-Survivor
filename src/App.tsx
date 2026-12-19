@@ -70,6 +70,8 @@ const INITIAL_HUD: HudSnapshot = {
   islandId: 1,
   islandName: 'Dawn Meadow Haven',
   totalIslands: TOTAL_ISLANDS,
+  level: 1,
+  environmentName: 'Sky Islands',
   portalUnlocked: false,
   elapsedSeconds: 0,
   checkpointId: 1,
