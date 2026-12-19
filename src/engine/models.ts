@@ -1471,6 +1471,9 @@ export interface SentinelVisual {
   telegraphRing: THREE.Mesh;
   coreMat: THREE.MeshStandardMaterial;
   telegraphMat: THREE.MeshBasicMaterial;
+  healthBar: THREE.Group;
+  healthFill: THREE.Mesh;
+  healthFillMat: THREE.MeshBasicMaterial;
 }
 
 export function createSentinelVisual(spawn: EnemySpawnDef): SentinelVisual {
@@ -1509,6 +1512,22 @@ export function createSentinelVisual(spawn: EnemySpawnDef): SentinelVisual {
     coreMat,
   );
   group.add(core);
+
+  // Damage-only health strip: compact, readable, and unlit so it stays legible.
+  const healthBar = new THREE.Group();
+  healthBar.position.set(0, 1.42, 0);
+  const healthBack = new THREE.Mesh(
+    new THREE.BoxGeometry(1.16, 0.14, 0.045),
+    new THREE.MeshBasicMaterial({ color: 0x111827, transparent: true, opacity: 0.88, depthWrite: false }),
+  );
+  healthBack.position.z = -0.035;
+  healthBar.add(healthBack);
+  const healthFillMat = new THREE.MeshBasicMaterial({ color: 0x4ade80, depthWrite: false });
+  const healthFill = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.085, 0.055), healthFillMat);
+  healthFill.position.z = 0.005;
+  healthBar.add(healthFill);
+  healthBar.visible = false;
+  group.add(healthBar);
 
   const cowl = new THREE.Mesh(
     new THREE.SphereGeometry(0.48, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
@@ -1628,7 +1647,7 @@ export function createSentinelVisual(spawn: EnemySpawnDef): SentinelVisual {
   telegraphRing.position.y = -1.1;
   group.add(telegraphRing);
 
-  return { group, core, outerRing, wings, telegraphRing, coreMat, telegraphMat };
+  return { group, core, outerRing, wings, telegraphRing, coreMat, telegraphMat, healthBar, healthFill, healthFillMat };
 }
 
 export interface PortalVisual {
