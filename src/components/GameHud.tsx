@@ -296,19 +296,6 @@ export const GameHud: React.FC<GameHudProps> = ({
         </div>
       )}
 
-      {/* Final boss health display */}
-      {hud.bossActive && (
-        <div className="absolute top-24 left-1/2 -translate-x-1/2 w-[min(420px,72vw)] hud-panel rounded-lg px-4 py-2">
-          <div className="flex items-center justify-between text-[11px] font-bold tracking-wider text-violet-100 mb-1">
-            <span>{hud.bossName}</span>
-            <span className="font-mono-num">{Math.ceil(hud.bossHealth)} / {hud.bossMaxHealth}</span>
-          </div>
-          <div className="h-2 rounded-full bg-slate-950/90 overflow-hidden border border-white/15">
-            <div className="h-full bg-gradient-to-r from-violet-600 to-fuchsia-400 transition-all duration-150" style={{ width: `${Math.max(0, hud.bossHealth / hud.bossMaxHealth * 100)}%` }} />
-          </div>
-        </div>
-      )}
-
       {/* Non-blocking Event Banner */}
       {hud.bannerText && (
         <div className={`${compact ? 'mt-1.5' : 'mt-3'} flex justify-center px-4`}>
