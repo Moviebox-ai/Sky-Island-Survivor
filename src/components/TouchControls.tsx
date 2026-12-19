@@ -5,6 +5,7 @@ import type { ControlCustomization } from '../game/types';
 interface TouchControlsProps {
   onTouchInput: (joyX: number, joyY: number, jumpHeld: boolean, sprintHeld: boolean) => void;
   onCameraDrag: (dx: number, dy: number) => void;
+  onAttack: () => void;
   controls: ControlCustomization;
   rotatedLandscape?: boolean;
   stageWidth: number;
@@ -15,6 +16,7 @@ interface TouchControlsProps {
 export const TouchControls: React.FC<TouchControlsProps> = ({
   onTouchInput,
   onCameraDrag,
+  onAttack,
   controls,
   rotatedLandscape = false,
   stageWidth,
@@ -176,6 +178,28 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
         }`}
       >
         Sprint
+      </button>
+
+      {/* Dedicated melee attack button for touch players */}
+      <button
+        type="button"
+        aria-label="Attack"
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          onAttack();
+        }}
+        style={{
+          right: `calc(${layout.jumpRight}px + ${layout.jumpSize + 14}px + env(safe-area-inset-right))`,
+          bottom: `calc(${layout.jumpBottom}px + env(safe-area-inset-bottom))`,
+          width: `${layout.jumpSize}px`,
+          height: `${layout.jumpSize}px`,
+          fontSize: `${jumpFont}px`,
+          opacity: layout.opacity,
+        }}
+        className="pointer-events-auto absolute rounded-full bg-rose-500/90 active:bg-rose-400 text-white font-extrabold border-2 border-white/80 shadow-lg cursor-pointer touch-none"
+      >
+        Attack
       </button>
 
       {/* Jump Button */}
