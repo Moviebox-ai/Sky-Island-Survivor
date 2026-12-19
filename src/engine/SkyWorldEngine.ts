@@ -872,6 +872,7 @@ export class SkyWorldEngine {
   private applyLevelEnvironment(level: number): void {
     this.currentLevel = level === 2 ? 2 : 1;
     const jungle = this.currentLevel === 2;
+    this.sentinelVisuals.forEach((visual) => { visual.group.visible = false; });
     this.levelOneIslandGroups.forEach((group) => { group.visible = !jungle; });
     this.levelTwoWorldGroup.visible = jungle;
     if (this.cloudMesh) this.cloudMesh.visible = !jungle;
