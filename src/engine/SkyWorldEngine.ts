@@ -23,6 +23,7 @@ import {
   CHECKPOINTS,
   CRYSTALS,
   ENEMY_SPAWNS,
+  LEVEL_TWO_ENEMY_SPAWNS,
   HEALING_SHRINES,
   ISLANDS,
   LEVEL_TWO_ISLANDS,
@@ -168,7 +169,7 @@ export class SkyWorldEngine {
   private updraftVisuals: WindUpdraftVisual[] = [];
   private shrineVisuals: HealingShrineVisual[] = [];
   private checkpointVisuals: CheckpointVisual[] = [];
-  private sentinelVisuals: SentinelVisual[] = [];
+  private sentinelVisuals: Map<string, SentinelVisual> = new Map();
   private portalVisual: PortalVisual;
   private levelOneIslandGroups: THREE.Group[] = [];
   private levelTwoWorldGroup = new THREE.Group();
@@ -497,11 +498,12 @@ export class SkyWorldEngine {
       this.checkpointVisuals.push(vis);
     }
 
-    // Build Enemies
-    for (const sp of ENEMY_SPAWNS) {
+    // Build both level-specific enemy rosters; only the active level's creatures are visible.
+    for (const sp of [...ENEMY_SPAWNS, ...LEVEL_TWO_ENEMY_SPAWNS]) {
       const vis = createSentinelVisual(sp);
+      vis.group.visible = false;
       this.scene.add(vis.group);
-      this.sentinelVisuals.push(vis);
+      this.sentinelVisuals.set(sp.id, vis);
     }
 
     // Build Ancient Sky Portal
@@ -778,7 +780,7 @@ export class SkyWorldEngine {
     this.currentLevel = 1;
     this.applyLevelEnvironment(1);
     this.player = createInitialPlayerState();
-    this.enemies = createEnemyStates(ENEMY_SPAWNS);
+    this.enemies = createEnemyStates(this.currentLevel === 2 ? LEVEL_TWO_ENEMY_SPAWNS : ENEMY_SPAWNS);
     this.attackCooldown = 0;
     this.bolts = createStormBoltPool(BOLT_POOL_SIZE);
     this.crystalsCollected = CRYSTALS.map(() => false);
@@ -1038,14 +1040,14 @@ export class SkyWorldEngine {
           enemy.defeated = true;
           enemy.phase = 'recover';
           this.spawnBurst(enemy.x, enemy.y, enemy.z, 14, 0xfbbf24, 4.4, 0.9);
-          const drop = enemy.def.archetype === 'seeker_storm'
+          const drop = enemy.def.archetype === 'seeker_storm' || enemy.def.archetype === 'vine_stalker'
             ? 'ember_core'
-            : enemy.def.archetype === 'tempest_orbiter'
+            : enemy.def.archetype === 'tempest_orbiter' || enemy.def.archetype === 'spore_shaman'
               ? 'frost_ore'
-              : 'sky_shard';
+              : enemy.def.archetype === 'canopy_hunter' ? 'sky_shard' : 'sky_shard';
           this.inventory = addMaterial(this.inventory, drop, 1);
           saveAdventureInventory(this.inventory);
-          this.showBanner('Storm enemy defeated · +1 Sky Shard');
+          this.showBanner(this.currentLevel === 2 ? 'Jungle creature defeated · material collected!' : 'Storm enemy defeated · material collected!');
         } else {
           this.showBanner(`Hit ${enemy.def.id} for ${hit.damage}`);
         }
@@ -1780,7 +1782,8 @@ export class SkyWorldEngine {
     // Storm Sentinels + telegraph warning rings
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i];
-      const vis = this.sentinelVisuals[i];
+      const vis = this.sentinelVisuals.get(e.def.id);
+      if (!vis) continue;
       vis.group.visible = !e.defeated;
       if (e.defeated) continue;
       vis.group.position.set(e.x, e.y, e.z);
@@ -1800,11 +1803,11 @@ export class SkyWorldEngine {
         vis.telegraphMat.opacity = 0.65;
       } else {
         const baseHex =
-          e.def.archetype === 'patrol_sentinel'
-            ? 0x6366f1
-            : e.def.archetype === 'seeker_storm'
-              ? 0xe11d48
-              : 0xf59e0b;
+          e.def.archetype === 'patrol_sentinel' ? 0x6366f1
+            : e.def.archetype === 'seeker_storm' ? 0xe11d48
+              : e.def.archetype === 'vine_stalker' ? 0x65a30d
+                : e.def.archetype === 'spore_shaman' ? 0x86efac
+                  : e.def.archetype === 'canopy_hunter' ? 0xfacc15 : 0xf59e0b;
         vis.coreMat.emissive.setHex(baseHex);
         vis.coreMat.emissiveIntensity = 0.4;
         vis.telegraphMat.opacity = 0;
