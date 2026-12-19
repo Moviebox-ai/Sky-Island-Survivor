@@ -236,11 +236,6 @@ export interface HudSnapshot {
   checkpointId: number;
   damageTaken: number;
   bannerText: string | null;
-  bossHealth: number;
-  bossMaxHealth: number;
-  bossName: string;
-  bossActive: boolean;
-  bossDefeated: boolean;
   healingPotions: number;
   weaponName: string;
   skyShards: number;
