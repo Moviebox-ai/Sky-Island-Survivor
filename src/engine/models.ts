@@ -943,6 +943,91 @@ export function buildIslandGroup(
         strand.rotation.x = Math.sin(angle) * 0.18;
         feature.add(strand);
       }
+      // High-detail tropical canopy: layered waxy leaves with subtle sheen and natural variation.
+      const leafMat = new THREE.MeshPhysicalMaterial({
+        color: 0x2d9a52,
+        roughness: 0.58,
+        metalness: 0.0,
+        sheen: 0.32,
+        sheenRoughness: 0.78,
+        side: THREE.DoubleSide,
+      });
+      const leafGeo = new THREE.SphereGeometry(0.2, 9, 6);
+      const leafCount = graphicsQuality === 'high' && !isSoftwareGl ? 24 : 12;
+      const leafInstances = new THREE.InstancedMesh(leafGeo, leafMat, leafCount);
+      const leafDummy = new THREE.Object3D();
+      const leafTint = new THREE.Color();
+      for (let leaf = 0; leaf < leafCount; leaf++) {
+        const angle = leaf * 2.39996 + idx * 0.71;
+        const layer = leaf % 3;
+        const radius = 0.65 + (leaf % 4) * 0.19;
+        leafDummy.position.set(
+          Math.cos(angle) * radius,
+          3.85 + layer * 0.68 + Math.sin(leaf * 1.7) * 0.18,
+          Math.sin(angle) * radius,
+        );
+        leafDummy.rotation.set(
+          0.35 + Math.sin(angle) * 0.42,
+          -angle,
+          Math.cos(angle) * 0.28,
+        );
+        leafDummy.scale.set(0.72 + (leaf % 3) * 0.16, 0.12, 1.55 + (leaf % 4) * 0.12);
+        leafDummy.updateMatrix();
+        leafInstances.setMatrixAt(leaf, leafDummy.matrix);
+        leafTint.setHex([0x1d7540, 0x2d9951, 0x55b96a, 0x17633a][leaf % 4]);
+        leafInstances.setColorAt(leaf, leafTint);
+      }
+      leafInstances.instanceMatrix.needsUpdate = true;
+      if (leafInstances.instanceColor) leafInstances.instanceColor.needsUpdate = true;
+      leafInstances.computeBoundingSphere();
+      leafInstances.castShadow = !isSoftwareGl;
+      feature.add(leafInstances);
+
+      // Fern undergrowth around the trunk; instancing keeps the added detail inexpensive.
+      const fernGeo = new THREE.ConeGeometry(0.105, 0.78, 5);
+      const fernMat = new THREE.MeshStandardMaterial({
+        color: 0x247c43,
+        roughness: 0.86,
+        side: THREE.DoubleSide,
+      });
+      const fernCount = graphicsQuality === 'high' && !isSoftwareGl ? 16 : 8;
+      const ferns = new THREE.InstancedMesh(fernGeo, fernMat, fernCount);
+      const fernDummy = new THREE.Object3D();
+      for (let fern = 0; fern < fernCount; fern++) {
+        const angle = fern * 2.39996 + idx;
+        const radius = 0.72 + (fern % 4) * 0.2;
+        fernDummy.position.set(Math.cos(angle) * radius, 0.34, Math.sin(angle) * radius);
+        fernDummy.rotation.set(Math.sin(angle) * 0.24, angle, Math.cos(angle) * 0.24);
+        fernDummy.scale.set(0.72, 0.8 + (fern % 3) * 0.16, 0.72);
+        fernDummy.updateMatrix();
+        ferns.setMatrixAt(fern, fernDummy.matrix);
+      }
+      ferns.instanceMatrix.needsUpdate = true;
+      ferns.computeBoundingSphere();
+      ferns.castShadow = !isSoftwareGl;
+      feature.add(ferns);
+
+      // Damp moss cushions and weathered stones at the roots add grounded surface detail.
+      const mossMat = new THREE.MeshStandardMaterial({ color: 0x397b42, roughness: 1.0 });
+      for (let patch = 0; patch < 4; patch++) {
+        const angle = patch * Math.PI * 0.5 + idx * 0.4;
+        const moss = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), mossMat);
+        moss.position.set(Math.cos(angle) * 0.78, 0.12, Math.sin(angle) * 0.78);
+        moss.scale.set(1.35, 0.22, 0.9);
+        feature.add(moss);
+      }
+      const lianaCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.55, 5.0, 0.15),
+        new THREE.Vector3(-0.78, 4.2, 0.3),
+        new THREE.Vector3(-0.62, 3.25, 0.55),
+        new THREE.Vector3(-0.82, 2.35, 0.48),
+      ]);
+      const liana = new THREE.Mesh(
+        new THREE.TubeGeometry(lianaCurve, 14, 0.035, 5, false),
+        new THREE.MeshStandardMaterial({ color: 0x286c3b, roughness: 0.92 }),
+      );
+      feature.add(liana);
+
       const ruinStone = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.9, 0.62), pillarMat);
       ruinStone.position.set(1.15, 0.95, -0.45);
       ruinStone.rotation.y = 0.22;
