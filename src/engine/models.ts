@@ -67,6 +67,16 @@ export function createPlayerRig(textures: ProceduralTextureSet): PlayerRig {
     roughness: 0.35,
     metalness: 0.15,
   });
+  const darkTrimMat = new THREE.MeshStandardMaterial({
+    color: 0x172554,
+    roughness: 0.48,
+    metalness: 0.18,
+  });
+  const fabricHighlightMat = new THREE.MeshStandardMaterial({
+    color: 0x60a5fa,
+    roughness: 0.58,
+    metalness: 0.08,
+  });
 
   // Legs (pivoted at hip y = 0.72)
   const makeLeg = (xOffset: number) => {
@@ -82,6 +92,11 @@ export function createPlayerRig(textures: ProceduralTextureSet): PlayerRig {
     boot.position.set(0, -0.58, -0.05);
     boot.castShadow = true;
     legGroup.add(boot);
+
+    const toeCap = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.105, 0.08), darkTrimMat);
+    toeCap.position.set(0, -0.59, -0.215);
+    toeCap.castShadow = true;
+    legGroup.add(toeCap);
 
     const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.128, 0.128, 0.07, 12), brassMat);
     cuff.position.y = -0.46;
@@ -119,6 +134,34 @@ export function createPlayerRig(textures: ProceduralTextureSet): PlayerRig {
   const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.1, 0.06), brassMat);
   buckle.position.set(0, 0.08, -0.23);
   torso.add(buckle);
+
+  // Tailored diagonal utility strap, stitched chest panel and field-kit pouch.
+  const shoulderStrap = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.62, 0.045), leatherMat);
+  shoulderStrap.position.set(-0.105, 0.34, -0.235);
+  shoulderStrap.rotation.z = -0.32;
+  shoulderStrap.rotation.y = -0.08;
+  shoulderStrap.castShadow = true;
+  torso.add(shoulderStrap);
+
+  const strapStud = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), brassMat);
+  strapStud.position.set(-0.16, 0.48, -0.268);
+  torso.add(strapStud);
+
+  const chestPanel = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.2, 0.035), fabricHighlightMat);
+  chestPanel.position.set(0.13, 0.3, -0.245);
+  chestPanel.rotation.z = -0.08;
+  torso.add(chestPanel);
+
+  const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.19, 0.12), leatherMat);
+  pouch.position.set(0.29, 0.04, -0.08);
+  pouch.rotation.y = -0.22;
+  pouch.castShadow = true;
+  torso.add(pouch);
+
+  const pouchFlap = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.065, 0.13), brassMat);
+  pouchFlap.position.set(0.29, 0.125, -0.09);
+  pouchFlap.rotation.y = -0.22;
+  torso.add(pouchFlap);
 
   // Glider backpack with twin wing-fins
   const pack = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 0.18), leatherMat);
@@ -194,6 +237,11 @@ export function createPlayerRig(textures: ProceduralTextureSet): PlayerRig {
     const gauntlet = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.075, 0.17, 10), brassMat);
     gauntlet.position.y = -0.44;
     arm.add(gauntlet);
+
+    const glove = new THREE.Mesh(new THREE.SphereGeometry(0.092, 10, 8), darkTrimMat);
+    glove.position.y = -0.55;
+    glove.scale.set(0.9, 0.78, 0.9);
+    arm.add(glove);
     return arm;
   };
   const leftArm = makeArm(-0.33);
@@ -219,9 +267,42 @@ export function createPlayerRig(textures: ProceduralTextureSet): PlayerRig {
   hood.castShadow = true;
   head.add(hood);
 
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.068, 0.085), visorMat);
-  visor.position.set(0, 0.2, -0.18);
-  head.add(visor);
+  // Explorer goggles: twin luminous lenses, metal rims and a compact bridge.
+  const goggleFrameMat = new THREE.MeshStandardMaterial({
+    color: 0xfbbf24,
+    roughness: 0.3,
+    metalness: 0.78,
+  });
+  const lensMat = new THREE.MeshPhysicalMaterial({
+    color: 0x7dd3fc,
+    emissive: 0x0369a1,
+    emissiveIntensity: 0.24,
+    roughness: 0.16,
+    metalness: 0.22,
+    clearcoat: 0.9,
+  });
+  for (const side of [-1, 1]) {
+    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), lensMat);
+    lens.position.set(side * 0.071, 0.2, -0.205);
+    lens.scale.set(1, 0.82, 0.34);
+    head.add(lens);
+
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.057, 0.012, 8, 18), goggleFrameMat);
+    rim.position.set(side * 0.071, 0.2, -0.214);
+    head.add(rim);
+
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.018, 0.025), darkTrimMat);
+    brow.position.set(side * 0.071, 0.27, -0.19);
+    brow.rotation.z = side * -0.08;
+    head.add(brow);
+  }
+  const goggleBridge = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.025, 0.025), goggleFrameMat);
+  goggleBridge.position.set(0, 0.2, -0.214);
+  head.add(goggleBridge);
+
+  const hoodPin = new THREE.Mesh(new THREE.OctahedronGeometry(0.045, 0), brassMat);
+  hoodPin.position.set(0, 0.365, -0.12);
+  head.add(hoodPin);
 
   // Soft contact shadow disc
   const contactShadow = new THREE.Mesh(
