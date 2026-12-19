@@ -451,7 +451,13 @@ export function checkPortalEntry(
   const dx = player.x - portal.x;
   const dy = player.y + 0.9 - (portal.y + 1.4);
   const dz = player.z - portal.z;
-  return dx * dx + dy * dy + dz * dz <= portal.radius * portal.radius;
+
+  // The visual portal is narrow, but the gameplay trigger should be forgiving
+  // on touch devices and when the player lands slightly above/below the dais.
+  const horizontalRadius = Math.max(portal.radius, 4.25);
+  const verticalTolerance = 3.25;
+  return dx * dx + dz * dz <= horizontalRadius * horizontalRadius &&
+    Math.abs(dy) <= verticalTolerance;
 }
 
 export function checkRelicCollection(
