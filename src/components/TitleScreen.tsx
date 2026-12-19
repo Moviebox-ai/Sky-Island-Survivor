@@ -118,7 +118,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 }`}
               >
                 <Play className="w-4 h-4 fill-current" aria-hidden="true" />
-                <span>Continue · Sky Land {savedJourney.islandId}</span>
+                <span>Continue · Level {savedJourney.level ?? 1} · {savedJourney.level === 2 ? 'Ancient Jungle' : 'Sky Islands'} · Island {savedJourney.islandId}</span>
               </button>
 
               <button
