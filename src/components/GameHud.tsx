@@ -120,7 +120,8 @@ export const GameHud: React.FC<GameHudProps> = ({
 
           <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-slate-300">
             <div className="truncate">
-              <span className="text-slate-400">Island </span>
+              <span className="text-emerald-200 font-semibold">Level {hud.level} · {hud.environmentName}</span>
+              <span className="text-slate-400"> · Island </span>
               <span className="font-mono-num font-semibold text-white">
                 {hud.islandId}/{hud.totalIslands}
               </span>
@@ -161,7 +162,7 @@ export const GameHud: React.FC<GameHudProps> = ({
           >
             <div
               className="flex items-center gap-1"
-              aria-label={`Crystals collected ${hud.crystalCount} of ${hud.totalCrystals}`}
+              aria-label={`${hud.level === 2 ? 'Ancient runes' : 'Sky crystals'} collected ${hud.crystalCount} of ${hud.totalCrystals}`}
             >
               {hud.crystalsCollected.map((collected, idx) => {
                 const color = CRYSTAL_COLORS[idx] ?? '#38bdf8';
@@ -190,8 +191,8 @@ export const GameHud: React.FC<GameHudProps> = ({
             </div>
             <div className="text-[11px] font-medium text-sky-200 tracking-wide">
               {hud.portalUnlocked
-                ? 'Portal Awakened · Reach the Summit Gate'
-                : `Gather ${hud.totalCrystals} Sky Crystals to Open Portal`}
+                ? (hud.level === 2 ? 'Jungle Gate Awakened · Enter the Ancient Gate' : 'Portal Awakened · Reach the Summit Gate')
+                : (hud.level === 2 ? `Find ${hud.totalCrystals} Ancient Runes to Open the Gate` : `Gather ${hud.totalCrystals} Sky Crystals to Open Portal`)}
             </div>
           </div>
         )}
