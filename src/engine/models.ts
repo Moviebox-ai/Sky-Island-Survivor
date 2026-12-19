@@ -27,6 +27,9 @@ export interface PlayerRig {
   leftWing: THREE.Mesh;
   rightWing: THREE.Mesh;
   contactShadow: THREE.Mesh;
+  weapon: THREE.Group;
+  weaponBlade: THREE.Mesh;
+  weaponGlow: THREE.Mesh;
 }
 
 export function createPlayerRig(textures: ProceduralTextureSet): PlayerRig {
@@ -248,6 +251,47 @@ export function createPlayerRig(textures: ProceduralTextureSet): PlayerRig {
   const rightArm = makeArm(0.33);
   torso.add(leftArm, rightArm);
 
+  // A readable, low-poly explorer blade is always visible in the hero's right hand.
+  // The blade palette is switched by the engine when the player equips a weapon.
+  const weapon = new THREE.Group();
+  weapon.position.set(0, -0.56, -0.015);
+  weapon.rotation.z = -0.08;
+  rightArm.add(weapon);
+  const weaponGripMat = new THREE.MeshStandardMaterial({
+    color: 0x713f12, roughness: 0.78, metalness: 0.08,
+  });
+  const weaponGuardMat = new THREE.MeshStandardMaterial({
+    color: 0xfbbf24, roughness: 0.3, metalness: 0.82,
+  });
+  const weaponBladeMat = new THREE.MeshPhysicalMaterial({
+    color: 0x93c5fd, emissive: 0x1d4ed8, emissiveIntensity: 0.16,
+    roughness: 0.22, metalness: 0.72, clearcoat: 0.85,
+  });
+  const weaponGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.28, 8), weaponGripMat);
+  weaponGrip.position.y = -0.12;
+  weapon.add(weaponGrip);
+  const weaponPommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), weaponGuardMat);
+  weaponPommel.position.y = 0.035;
+  weapon.add(weaponPommel);
+  const weaponGuard = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.075, 0.11), weaponGuardMat);
+  weaponGuard.position.y = -0.29;
+  weaponGuard.rotation.z = -0.12;
+  weapon.add(weaponGuard);
+  const weaponBlade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.86, 0.065), weaponBladeMat);
+  weaponBlade.position.y = -0.76;
+  weaponBlade.castShadow = true;
+  weapon.add(weaponBlade);
+  const bladeTip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.22, 4), weaponBladeMat);
+  bladeTip.position.y = -1.29;
+  bladeTip.rotation.y = Math.PI * 0.25;
+  weapon.add(bladeTip);
+  const weaponGlow = new THREE.Mesh(
+    new THREE.BoxGeometry(0.035, 0.72, 0.075),
+    new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.32 }),
+  );
+  weaponGlow.position.set(0, -0.76, -0.045);
+  weapon.add(weaponGlow);
+
   // Head + Explorer Hood
   const head = new THREE.Group();
   head.position.set(0, 0.66, 0);
@@ -331,6 +375,9 @@ export function createPlayerRig(textures: ProceduralTextureSet): PlayerRig {
     leftWing,
     rightWing,
     contactShadow,
+    weapon,
+    weaponBlade,
+    weaponGlow,
   };
 }
 
