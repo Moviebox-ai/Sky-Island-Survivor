@@ -163,17 +163,19 @@ export const OutcomeModal: React.FC<OutcomeModalProps> = ({
             isVictory ? 'text-emerald-300' : 'text-rose-300'
           }`}
         >
-          {isVictory ? 'Portal Escaped' : 'Lost Above the Clouds'}
+          {isVictory ? (summary.level === 2 ? 'Ancient Gate Restored' : 'Portal Escaped') : 'Journey Interrupted'}
         </div>
 
         <h2 id="outcome-title" className="font-display text-3xl font-bold text-white mb-2">
-          {isVictory ? 'Sky World Escaped' : 'Fallen in the Storm'}
+          {isVictory ? (summary.level === 2 ? 'Ancient Realm Restored' : 'Sky World Escaped') : 'Journey Interrupted'}
         </h2>
 
         <p className="text-sm text-slate-300 mb-5">
           {isVictory
-            ? `You harmonized all ${summary.totalCrystals} sky crystals across every sky land and crossed the summit gate.`
-            : `Reached Sky Land ${summary.islandReached}/${TOTAL_ISLANDS} (${summary.islandName}) with ${summary.crystalsCount} of ${summary.totalCrystals} crystals.`}
+            ? (summary.level === 2
+                ? `You gathered all ${summary.totalCrystals} Ancient Runes and restored the Ancient Jungle Realm.`
+                : `You harmonized all ${summary.totalCrystals} sky crystals across every sky land and crossed the summit gate.`)
+            : `Level ${summary.level} · ${summary.environmentName} — Island ${summary.islandReached}/${TOTAL_ISLANDS} (${summary.islandName}), ${summary.crystalsCount} of ${summary.totalCrystals} collectibles.`}
         </p>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-6 bg-slate-900/80 rounded-lg p-3.5 text-left">
