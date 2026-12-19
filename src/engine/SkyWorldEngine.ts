@@ -418,7 +418,7 @@ export class SkyWorldEngine {
 
     // Build 5 Floating Islands
     for (const isl of ISLANDS) {
-      const grp = buildIslandGroup(isl, this.textures, this.isSoftwareGl);
+      const grp = buildIslandGroup(isl, this.textures, this.isSoftwareGl, this.settings.graphicsQuality);
       this.scene.add(grp);
       grp.traverse((child) => {
         if (child.userData.camCollider) this.collidableMeshes.push(child);
