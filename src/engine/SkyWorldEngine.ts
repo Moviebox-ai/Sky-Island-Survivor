@@ -263,7 +263,7 @@ export class SkyWorldEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.98;
+    this.renderer.toneMappingExposure = settings.graphicsQuality === 'high' ? 1.04 : 0.98;
     this.renderer.shadowMap.enabled = !this.isSoftwareGl && settings.graphicsQuality !== 'low';
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -384,15 +384,15 @@ export class SkyWorldEngine {
     this.scene.add(new THREE.Mesh(skyGeo, this.skyMat));
 
     // Warm/Cool Three-Point Sky Lighting Contrast (<= 1 shadow caster)
-    const hemi = new THREE.HemisphereLight(0xc8ecff, 0x3f4e3d, 1.04);
+    const hemi = new THREE.HemisphereLight(0xc8ecff, 0x3f4e3d, settings.graphicsQuality === 'high' ? 1.16 : 1.04);
     this.scene.add(hemi);
 
     this.sunLight = new THREE.DirectionalLight(0xfff1d6, 2.6);
     this.sunLight.position.set(45, 72, 35);
     this.sunLight.castShadow = !this.isSoftwareGl && settings.graphicsQuality !== 'low';
     this.sunLight.shadow.mapSize.set(
-      settings.graphicsQuality === 'high' ? 2048 : 1024,
-      settings.graphicsQuality === 'high' ? 2048 : 1024,
+      settings.graphicsQuality === 'high' ? 3072 : 1536,
+      settings.graphicsQuality === 'high' ? 3072 : 1536,
     );
     const d = 28;
     this.sunLight.shadow.camera.left = -d;
@@ -537,7 +537,7 @@ export class SkyWorldEngine {
   }
 
   private initCloudSea(): void {
-    const clusters = 72;
+    const clusters = this.settings.graphicsQuality === 'high' ? 96 : this.settings.graphicsQuality === 'medium' ? 72 : 48;
     const count = clusters * 3;
     const puffGeo = new THREE.IcosahedronGeometry(1, 2);
     const puffMat = new THREE.MeshStandardMaterial({
@@ -595,7 +595,7 @@ export class SkyWorldEngine {
   }
 
   private initSkyMotes(): void {
-    const count = 130;
+    const count = this.settings.graphicsQuality === 'high' ? 180 : this.settings.graphicsQuality === 'medium' ? 130 : 80;
     const geo = new THREE.OctahedronGeometry(0.11, 0);
     const mat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
@@ -708,19 +708,31 @@ export class SkyWorldEngine {
       return;
     }
     const isTouchDevice = window.matchMedia('(pointer: coarse)').matches;
-    const dprCap = isTouchDevice ? 1.5 : 2;
-    const maxDpr =
-      this.settings.graphicsQuality === 'high'
-        ? Math.min(window.devicePixelRatio, dprCap)
+    const dprCap = isTouchDevice
+      ? this.settings.graphicsQuality === 'high'
+        ? 1.65
         : this.settings.graphicsQuality === 'medium'
-          ? Math.min(window.devicePixelRatio, isTouchDevice ? 1.15 : 1.5)
+          ? 1.25
+          : 1
+      : this.settings.graphicsQuality === 'high'
+        ? 2.25
+        : this.settings.graphicsQuality === 'medium'
+          ? 1.6
           : 1;
+    const maxDpr = this.settings.graphicsQuality === 'low'
+      ? 1
+      : Math.min(window.devicePixelRatio, dprCap);
     const pixelRatio = maxDpr * this.adaptiveDprScale;
     this.renderer.setPixelRatio(pixelRatio);
     const shadowsOn = this.settings.graphicsQuality !== 'low';
     this.renderer.shadowMap.enabled = shadowsOn;
     if (this.sunLight) {
       this.sunLight.castShadow = shadowsOn;
+      const shadowMapSize = this.settings.graphicsQuality === 'high' ? 3072 : 1536;
+      if (this.sunLight.shadow.mapSize.x !== shadowMapSize) {
+        this.sunLight.shadow.mapSize.set(shadowMapSize, shadowMapSize);
+        this.sunLight.shadow.needsUpdate = true;
+      }
     }
   }
 
