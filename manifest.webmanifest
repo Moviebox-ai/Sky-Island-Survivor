@@ -1,0 +1,12 @@
+{
+  "name": "Sky Island Survivor",
+  "short_name": "Sky Island",
+  "description": "A 3D survival adventure across ten floating islands.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#071426",
+  "theme_color": "#102b4c",
+  "icons": []
+}
