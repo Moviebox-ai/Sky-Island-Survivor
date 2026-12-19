@@ -231,6 +231,8 @@ export interface HudSnapshot {
   islandId: number;
   islandName: string;
   totalIslands: number;
+  level: number;
+  environmentName: string;
   portalUnlocked: boolean;
   elapsedSeconds: number;
   checkpointId: number;
@@ -260,6 +262,7 @@ export interface RunSummary {
 }
 
 export interface SavedJourney {
+  level?: number;
   checkpointId: number;
   islandId: number;
   islandName: string;
