@@ -17,8 +17,8 @@ A browser-based 3D third-person survival adventure built with **Three.js 0.187**
 
 ## Controls
 
-- **Desktop**: WASD / Arrow Keys move · Space jump/glide · Shift sprint · Mouse drag / Q / E camera · F attack · H heal · M mute · R restart · Esc / P pause.
-- **Touch**: left joystick, right-side camera drag, jump, sprint, attack, and heal buttons.
+- **Desktop**: WASD / Arrow Keys move · Space jump/glide · Shift sprint · Mouse drag / Q / E camera · F attack · G / Right-click grapple · Ctrl / Alt dodge · H heal · M mute · R restart · Esc / P pause.
+- **Touch**: left joystick, right-side camera drag, jump, sprint, attack, grapple (Hook), dodge (Roll), and heal buttons.
 
 ## Environment settings
 
