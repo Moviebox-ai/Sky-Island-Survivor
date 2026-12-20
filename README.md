@@ -1,15 +1,16 @@
 # Sky Island Survivor
 
-A browser-based 3D third-person survival adventure built with **Three.js 0.187**, **React 19**, **TypeScript**, and **Vite**. Explore ten sky-island biomes and the Ancient Jungle Realm, collect crystals and relics, fight biome-specific sentinels, craft weapons, and reach the summit portal.
+A browser-based 3D third-person survival adventure built with **Three.js 0.187**, **React 19**, **TypeScript**, and **Vite**. Explore ten biome-themed floating islands and the Ancient Jungle Realm, collect crystals and relics, fight biome-specific enemies, craft weapons, and reach the summit gate.
 
-## Gameplay
+## Gameplay and rendering
 
-- **Two 10-island realms** with biome-specific terrain palettes, bridges, platforms, checkpoints, moving rafts, shrines, and updrafts.
-- **Procedural island silhouettes** use deterministic, island/theme-seeded multi-octave value noise. The walkable centre stays deliberately gentle so existing routes and platform placements remain playable.
-- **Terrain-aware physics** samples the same deterministic height function used to generate the rendered heightfield.
-- **Combat and progression** include three Level 1 sentinel archetypes, three Ancient Jungle enemy archetypes, melee weapons, inventory, crafting, healing, and persistent journey progress.
-- **Graphics scaling** includes low/medium/high presets, adaptive device-pixel-ratio scaling on touch devices, instanced foliage/cloud/particle systems, and a safe software-WebGL fallback.
-- **Playgama HTML5 integration** with a standalone browser fallback.
+- Ten distinct floating-island biomes plus the Ancient Jungle Realm.
+- Deterministic procedural island heightfields with island-specific seeds, radial edge taper, and a jagged hanging-rock underside.
+- Shared terrain height sampling between the rendered island mesh and player ground-support physics.
+- Existing bridges, platforms, checkpoints, crystals, shrines, enemies, and portal placements retain their authored gameplay coordinates; the central traversal plateau is intentionally kept nearly level.
+- Instanced foliage and biome props, existing procedural albedo/bump/roughness maps, animated sky, cloud sea, and quality-scaled shadow rendering.
+- Melee combat, six enemy archetypes across both realms, inventory/crafting, persistent progress, and touch controls.
+- Playgama HTML5 integration with a safe standalone browser fallback.
 
 ## Controls
 
@@ -18,7 +19,7 @@ A browser-based 3D third-person survival adventure built with **Three.js 0.187**
 
 ## Development
 
-Requires a current Node.js release compatible with Vite 8 and npm.
+Requires Node.js compatible with the Vite 8 toolchain.
 
 ```bash
 npm install
@@ -28,58 +29,53 @@ npm test
 npm run build
 ```
 
-The production web bundle is generated in `dist/` for HTML5/Playgama hosting. GitHub Pages deployment uses `.github/workflows/pages.yml`; keep the Vite base path configuration intact.
+The production web bundle is generated in `dist/` for HTML5/Playgama deployment. The GitHub Pages workflow also runs type-checking, unit tests, and a production build for pull requests.
 
-## Graphics and performance
+## Procedural terrain
 
-- **Low**: lower terrain tessellation and vegetation density, shadows disabled on the software renderer / low preset, and reduced device pixel ratio.
-- **Medium**: balanced terrain detail, standard vegetation density, PCF soft shadows where supported, and adaptive DPR on touch devices.
-- **High**: denser terrain tessellation, richer scatter and higher shadow-map resolution. This preset has the highest GPU and memory cost.
-- **Adaptive resolution** reduces render pixel ratio on sustained slow frames on touch devices. Software WebGL keeps shadows disabled and uses a conservative pixel ratio.
-- FPS varies by browser, GPU, thermal state, screen resolution, and scene. No fixed 30/60 FPS guarantee is made without physical-device profiling.
+Terrain shape is deterministic from the island ID and biome. No runtime random state is used, so reloads and saved journeys keep the same island silhouettes. The center of each island remains a safe, mostly level gameplay area; terrain relief increases toward the perimeter.
 
-## Terrain implementation
+## Optional CC0 texture assets
 
-- `src/engine/terrain/generator.ts` contains deterministic value-noise/fBm sampling, the polar top heightfield, and the irregular tapered underside mesh.
-- `src/engine/models.ts` creates the island terrain geometry and retains the existing biome material palette, underside spires, scatter, and waterfalls.
-- `src/game/physics.ts` samples `sampleIslandTerrainHeight()` for island ground support; the central route remains close to the authored `yTop` values.
-- Terrain seeds derive from stable island IDs and biome identifiers, not `Math.random()`, so saved journeys do not change the island shape between sessions.
+The current built-in procedural textures remain the guaranteed fallback. External CC0 PBR maps can be added without changing source code once the texture loader is enabled in a future graphics phase.
 
-## Texture assets
+Recommended sources:
+- [Poly Haven](https://polyhaven.com/textures) — CC0 materials.
+- [ambientCG](https://ambientcg.com/list?category=Surface) — CC0 PBR materials.
 
-The current project continues to use its procedural canvas textures in `src/engine/textures.ts`; no third-party binary texture assets are required. If you add external PBR maps later, use CC0 assets from [ambientCG](https://ambientcg.com/) or [Poly Haven](https://polyhaven.com/), retain their asset IDs and license notes, and provide these maps under `public/textures/<material>/`:
+Keep downloaded assets out of the initial game bundle unless they are compressed and size-budgeted. For larger texture sets, use Git LFS or KTX2/Basis assets rather than committing uncompressed 4K JPG maps.
+
+Suggested layout for future material packs:
 
 ```text
 public/textures/
-  grass/albedo.jpg
-  grass/normal.jpg
-  grass/rough.jpg
-  grass/ao.jpg
-  rock/albedo.jpg
-  rock/normal.jpg
-  rock/rough.jpg
-  rock/ao.jpg
-  sand/albedo.jpg
-  sand/normal.jpg
-  sand/rough.jpg
-  sand/ao.jpg
-  snow/albedo.jpg
-  snow/normal.jpg
-  snow/rough.jpg
-  snow/ao.jpg
+  grass/{albedo,normal,rough,ao}.jpg
+  rock/{albedo,normal,rough,ao}.jpg
+  sand/{albedo,normal,rough,ao}.jpg
+  snow/{albedo,normal,rough,ao}.jpg
+  bark/{albedo,normal,rough,ao}.jpg
+  marble/{albedo,normal,rough,ao}.jpg
+  basalt/{albedo,normal,rough,ao}.jpg
   manifest.json
 ```
 
-Use tileable 1K maps for low, 2K for medium, and optional 4K maps for high. Prefer KTX2/Basis for web delivery and Git LFS for large source assets. Keep a procedural fallback whenever optional files are absent; do not make game startup depend on downloading texture assets.
+Use matching material maps from a single CC0 asset, keep their filenames consistent, and retain the source attribution/license metadata alongside the download record.
+
+## Quality and performance
+
+- **Low**: reduced terrain tessellation, no real-time shadows on software GL, reduced foliage/particles, and conservative DPR.
+- **Medium**: balanced terrain detail, shadows where supported, and adaptive DPR.
+- **High**: increased terrain/underside tessellation, higher shadow-map resolution, and denser decorative instances.
+
+These presets describe relative rendering cost; FPS must be measured on target devices. Mid-range Android 30 FPS and flagship 60 FPS remain performance targets, not verified guarantees.
 
 ## Project structure
 
 - `src/game/` — simulation, physics, enemy AI, combat/inventory rules, persistence, and tests.
-- `src/engine/` — Three.js world, procedural textures, terrain generation, rendering, animation, audio, and gameplay orchestration.
+- `src/engine/` — Three.js world, terrain generator, rendering, animation, audio, and gameplay orchestration.
 - `src/components/` — React title screen, HUD, inventory, settings, outcome dialogs, and touch controls.
 - `src/sdk/` — Playgama Bridge integration.
-- `.github/workflows/pages.yml` — CI checks and GitHub Pages deployment.
 
 ## Platform
 
-This is a **browser-based HTML5 game** with touch controls. It is not a native Android Studio/Capacitor project and does not produce an APK/AAB. Native Android packaging and physical-device testing are outside this repository's current build.
+This is a browser-based HTML5 game with touch controls. It is not a native Android Studio/Capacitor project and does not produce an APK/AAB.
