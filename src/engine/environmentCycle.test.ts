@@ -11,8 +11,8 @@ test('environment cycle advances through a full day at configured duration', () 
 });
 
 test('fixed time freezes the clock and exposes night state', () => {
-  const night = sampleEnvironmentCycle(500, { ...DEFAULT_ENVIRONMENT_CYCLE, fixedTime: 0.75 });
-  assert.equal(night.timeOfDay, 0.75);
+  const night = sampleEnvironmentCycle(500, { ...DEFAULT_ENVIRONMENT_CYCLE, fixedTime: 0.9 });
+  assert.equal(night.timeOfDay, 0.9);
   assert.equal(night.isNight, true);
   assert.ok(night.starVisibility > 0);
 });
