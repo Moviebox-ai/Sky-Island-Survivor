@@ -143,6 +143,16 @@ export interface SkyRelicDef {
   z: number;
 }
 
+export interface GrappleAnchorDef {
+  id: string;
+  islandId: number;
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  kind: 'pillar' | 'tree' | 'floating_rock' | 'ring';
+}
+
 export interface WindUpdraftDef {
   id: string;
   islandId: number;
