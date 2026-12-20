@@ -1,9 +1,9 @@
 import React,{useEffect,useRef} from 'react';
 import type {MiniMapSnapshot} from '../game/types';
 import {isMapCellExplored} from '../game/minimap';
-interface MiniMapProps{snapshot:MiniMapSnapshot;expanded?:boolean;onOpen?:()=>void}
+interface MiniMapProps{snapshot:MiniMapSnapshot;expanded?:boolean;onOpen?:()=>void;size?:'small'|'medium'|'large'}
 const COLORS:Record<string,string>={crystal:'#38bdf8',relic:'#facc15',checkpoint:'#34d399',shrine:'#c084fc',enemy:'#fb7185',boss:'#a78bfa'};
-export const MiniMap:React.FC<MiniMapProps>=({snapshot,expanded=false,onOpen})=>{
+export const MiniMap:React.FC<MiniMapProps>=({snapshot,expanded=false,onOpen,size='small'})=>{
  const canvasRef=useRef<HTMLCanvasElement>(null);
  useEffect(()=>{const canvas=canvasRef.current,ctx=canvas?.getContext('2d');if(!canvas||!ctx)return;const w=canvas.width,h=canvas.height,cx=w/2,cy=h/2,b=snapshot.bounds,grid=32;
  ctx.clearRect(0,0,w,h);ctx.fillStyle='#071426';ctx.fillRect(0,0,w,h);
@@ -17,5 +17,5 @@ export const MiniMap:React.FC<MiniMapProps>=({snapshot,expanded=false,onOpen})=>
  },[snapshot,expanded]);
  const canvas=<canvas ref={canvasRef} width={expanded?640:160} height={expanded?640:160} className="block h-full w-full"/>;
  if(expanded)return canvas;
- return <button type="button" onClick={onOpen} aria-label="Open world map" title="Open world map" className="mini-map-button relative block bg-slate-950/80 pointer-events-auto">{canvas}</button>;
+ return <button type="button" onClick={onOpen} aria-label="Open world map" title="Open world map" className={`mini-map-button relative block bg-slate-950/80 pointer-events-auto ${size==='medium'?'!w-[104px] !h-[104px]':size==='large'?'!w-[120px] !h-[120px]':''}`}>{canvas}</button>;
 };

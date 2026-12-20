@@ -33,6 +33,12 @@ export interface GameSettings {
   fixedTimeOfDay: number | null;
   weatherEnabled: boolean;
   miniMapEnabled: boolean;
+  hudStyle?: 'minimal' | 'standard' | 'full';
+  hudScale?: number;
+  leftHandedMode?: boolean;
+  hapticsEnabled?: boolean;
+  floatingJoystick?: boolean;
+  miniMapSize?: 'small' | 'medium' | 'large';
   controls: ControlCustomization;
 }
 

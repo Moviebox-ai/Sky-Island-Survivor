@@ -3,10 +3,10 @@ import {Backpack,HeartPulse,Menu,Pause,RotateCcw,Settings,Sparkles,Volume2,Volum
 import type {HudSnapshot} from '../game/types';
 import {MiniMap} from './MiniMap';
 interface GameHudProps{
- hud:HudSnapshot;muted:boolean;onToggleMute:()=>void;onPause:()=>void;onRestart:()=>void;onOpenInventory:()=>void;onUsePotion:()=>void;onOpenSkills:()=>void;onOpenSettings:()=>void;onOpenMap:()=>void;miniMapEnabled:boolean;isWideStage?:boolean;compact?:boolean;hudButtonScale?:number;
+ hud:HudSnapshot;muted:boolean;onToggleMute:()=>void;onPause:()=>void;onRestart:()=>void;onOpenInventory:()=>void;onUsePotion:()=>void;onOpenSkills:()=>void;onOpenSettings:()=>void;onOpenMap:()=>void;miniMapEnabled:boolean;isWideStage?:boolean;compact?:boolean;hudButtonScale?:number; hudScale?:number; hudStyle?:'minimal'|'standard'|'full'; miniMapSize?:'small'|'medium'|'large';
 }
 function formatTime(seconds:number){const n=Math.max(0,Math.floor(seconds));return `${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`;}
-const GameHudComponent:React.FC<GameHudProps>=({hud,muted,onToggleMute,onPause,onRestart,onOpenInventory,onUsePotion,onOpenSkills,onOpenSettings,onOpenMap,miniMapEnabled,compact=false,hudButtonScale=1})=>{
+const GameHudComponent:React.FC<GameHudProps>=({hud,muted,onToggleMute,onPause,onRestart,onOpenInventory,onUsePotion,onOpenSkills,onOpenSettings,onOpenMap,miniMapEnabled,compact=false,hudButtonScale=1,hudScale=1,hudStyle='minimal',miniMapSize='small'})=>{
  const [menuOpen,setMenuOpen]=useState(false),[statsOpen,setStatsOpen]=useState(false),[objectiveExpanded,setObjectiveExpanded]=useState(false),[objectiveFlash,setObjectiveFlash]=useState(false);
  const menuRef=useRef<HTMLDivElement>(null),previousObjective=useRef(hud.objectiveLabel);
  useEffect(()=>{if(previousObjective.current!==hud.objectiveLabel){previousObjective.current=hud.objectiveLabel;setObjectiveFlash(true);const id=window.setTimeout(()=>setObjectiveFlash(false),3000);return()=>window.clearTimeout(id);}},[hud.objectiveLabel]);
@@ -16,7 +16,7 @@ const GameHudComponent:React.FC<GameHudProps>=({hud,muted,onToggleMute,onPause,o
  const buttonSize=Math.max(38,Math.min(48,Math.round(42*Math.max(.7,Math.min(1.3,hudButtonScale)))));
  const menuAction=(fn:()=>void)=()=>{setMenuOpen(false);fn();};
  const objective=hud.portalUnlocked?(hud.level===2?(hud.bossHp>0?'Defeat Sky Warden':'Enter Ancient Gate'):'Reach Summit Gate'):(hud.level===2?'Find Ancient Runes':'Find Sky Crystals');
- return <div className="absolute inset-0 z-20 pointer-events-none">
+ return <div data-hud-style={hudStyle} style={{fontSize:`${Math.max(.7,Math.min(1.3,hudScale))}em`}} className="absolute inset-0 z-20 pointer-events-none">
   {critical&&<div aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{boxShadow:'inset 0 0 72px rgba(225,29,72,.34)'}}/>}
   <div className="absolute left-0 right-0 top-0 flex items-start justify-between hud-top pointer-events-none">
    <section className="hud-compact pointer-events-auto w-[min(38vw,245px)] px-2.5 py-2 sm:w-[235px]">
@@ -24,7 +24,7 @@ const GameHudComponent:React.FC<GameHudProps>=({hud,muted,onToggleMute,onPause,o
     <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-950/90"><div className={`h-full rounded-full ${critical?'bg-rose-500':'bg-emerald-400'}`} style={{width:`${hp}%`}}/></div>
     <div className="mt-1 h-1 overflow-hidden rounded-full bg-slate-950/90"><div className="h-full bg-sky-400" style={{width:`${stamina}%`}}/></div>
     <div className="mt-1 h-[2px] overflow-hidden rounded-full bg-slate-950/80"><div className="h-full bg-violet-400" style={{width:`${xp}%`}}/></div>
-    <div className="hud-secondary mt-1 flex min-w-0 items-center gap-2 whitespace-nowrap text-[9px] leading-none text-slate-300"><span className="truncate">{hud.environmentName}</span><span>Score <b className="font-mono-num text-amber-200">{hud.score}</b></span><span>Relics <b className="font-mono-num text-yellow-100">{hud.relicCount}/{hud.totalRelics}</b></span><span className="font-mono-num">{formatTime(hud.elapsedSeconds)}</span></div>
+    <div className={`hud-secondary mt-1 flex min-w-0 items-center gap-2 whitespace-nowrap text-[9px] leading-none text-slate-300 ${hudStyle==='full'?'!flex':''}`}><span className="truncate">{hud.environmentName}</span><span>Score <b className="font-mono-num text-amber-200">{hud.score}</b></span><span>Relics <b className="font-mono-num text-yellow-100">{hud.relicCount}/{hud.totalRelics}</b></span><span className="font-mono-num">{formatTime(hud.elapsedSeconds)}</span></div>
    </section>
    <div className="pointer-events-auto absolute left-1/2 top-[calc(7px+var(--safe-top))] max-w-[min(42vw,390px)] -translate-x-1/2">
     <button type="button" onClick={()=>setObjectiveExpanded(v=>!v)} title={hud.objectiveLabel} className={`hud-compact flex max-w-full items-center gap-1.5 whitespace-nowrap px-3 py-2 text-[11px] font-semibold text-cyan-100 shadow-md ${objectiveFlash?'ring-2 ring-cyan-300/70':''}`}>
@@ -49,7 +49,7 @@ const GameHudComponent:React.FC<GameHudProps>=({hud,muted,onToggleMute,onPause,o
     </div>}
    </div>
   </div>
-  {miniMapEnabled&&hud.mapData&&<div className="pointer-events-auto absolute right-[calc(8px+var(--safe-right))] top-[calc(58px+var(--safe-top))] z-20"><MiniMap snapshot={hud.mapData} onOpen={onOpenMap}/></div>}
+  {miniMapEnabled&&hud.mapData&&<div className="pointer-events-auto absolute right-[calc(8px+var(--safe-right))] top-[calc(58px+var(--safe-top))] z-20"><MiniMap snapshot={hud.mapData} onOpen={onOpenMap} size={miniMapSize}/></div>}
   {hud.bannerText&&<div className="pointer-events-none absolute left-1/2 top-[calc(112px+var(--safe-top))] -translate-x-1/2"><div className="hud-compact whitespace-nowrap px-3 py-1.5 text-[11px] font-semibold text-amber-200">{hud.bannerText}</div></div>}
  </div>;
 };

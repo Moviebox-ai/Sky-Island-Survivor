@@ -32,7 +32,10 @@ A browser-based 3D third-person survival adventure built with **Three.js 0.187**
 | Camera | Mouse drag / Q / E | Drag right side of screen |
 | Jump / glide | Space (hold to glide) | Jump button (hold to glide) |
 | Sprint | Shift | Sprint button |
-| Attack | F | Attack button |
+| Attack | F | Large red Attack button |
+| Dodge roll | Ctrl / Alt | Purple Roll button |
+| Grapple | G / Right-click | Yellow Hook button |
+| Sprint | Shift | Sprint toggle |
 | Grapple | G / Right-click | Hook button |
 | Dodge roll | Ctrl / Alt | Roll button |
 | Heal | H | Heart button in HUD |
@@ -49,6 +52,13 @@ A browser-based 3D third-person survival adventure built with **Three.js 0.187**
 - **Graphics quality**: weather particle count scales down on low quality and software WebGL; mini-map/HUD refresh drops to 5 Hz on Low and runs at 10 Hz on Medium/High.
 - **Mini-map**: independently toggleable; explored cells are saved per realm.
 - **Tutorial**: replay from Settings; progress/completion is stored with the player progression save.
+
+## HUD and touch preferences
+
+- Phones default to the Minimal HUD; Standard and Full styles are selectable in Settings.
+- HUD scale (70–130%), action-button size, left-handed mode, haptic feedback, floating-joystick preference and mini-map size are saved in the versioned settings record. Older settings receive safe defaults on load.
+- The mobile HUD uses a compact health/stamina/XP strip, a one-line objective pill, a three-button utility menu and a circular map button. The action cluster keeps Attack as the primary target with Jump, Hook and Roll arranged around it.
+- Touch input uses independent pointer IDs for movement, camera, jump and action presses so simultaneous joystick + jump + attack input remains supported.
 
 ## Progression and navigation
 

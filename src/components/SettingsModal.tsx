@@ -1,5 +1,6 @@
 import React from 'react';
 import { Move, X } from 'lucide-react';
+import { DEFAULT_SETTINGS } from '../game/storage';
 import type { GameSettings, GraphicsQuality, TouchControlMode } from '../game/types';
 
 interface SettingsModalProps {
@@ -231,6 +232,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button type="button" onClick={onReplayTutorial} className="shrink-0 rounded-md bg-cyan-500/20 px-3 py-2 text-xs font-bold text-cyan-100 hover:bg-cyan-500/30">Replay</button>
             </div>
           )}
+
+          {/* Compact HUD, accessibility and touch preferences */}
+          <div className="rounded-lg border border-cyan-300/15 bg-cyan-950/20 p-3 space-y-3">
+            <div className="text-xs font-bold uppercase tracking-wider text-cyan-100">Mobile HUD</div>
+            <div className="flex items-center justify-between gap-3"><label htmlFor="hud-style" className="text-slate-200">HUD Style</label><select id="hud-style" value={settings.hudStyle ?? 'minimal'} onChange={e => update('hudStyle', e.target.value as NonNullable<GameSettings['hudStyle']>)} className="rounded-md border border-white/10 bg-slate-900 px-2 py-1.5 text-xs text-white"><option value="minimal">Minimal</option><option value="standard">Standard</option><option value="full">Full</option></select></div>
+            <div><div className="flex justify-between text-xs text-slate-200"><label htmlFor="hud-scale">HUD Scale</label><span className="font-mono-num">{Math.round((settings.hudScale ?? 1)*100)}%</span></div><input id="hud-scale" type="range" min=".7" max="1.3" step=".05" value={settings.hudScale ?? 1} onChange={e=>update('hudScale',Number(e.target.value))} className="w-full accent-cyan-400"/></div>
+            <div className="flex items-center justify-between"><label htmlFor="left-handed" className="text-xs text-slate-200">Left-handed controls</label><input id="left-handed" type="checkbox" checked={settings.leftHandedMode ?? false} onChange={e=>update('leftHandedMode',e.target.checked)} className="h-4 w-4 accent-cyan-400"/></div>
+            <div className="flex items-center justify-between"><label htmlFor="haptics" className="text-xs text-slate-200">Button vibration</label><input id="haptics" type="checkbox" checked={settings.hapticsEnabled ?? true} onChange={e=>update('hapticsEnabled',e.target.checked)} className="h-4 w-4 accent-cyan-400"/></div>
+            <div className="flex items-center justify-between"><label htmlFor="floating-joystick" className="text-xs text-slate-200">Floating joystick</label><input id="floating-joystick" type="checkbox" checked={settings.floatingJoystick ?? false} onChange={e=>update('floatingJoystick',e.target.checked)} className="h-4 w-4 accent-cyan-400"/></div>
+            <div className="flex items-center justify-between"><label htmlFor="minimap-size" className="text-xs text-slate-200">Mini-map size</label><select id="minimap-size" value={settings.miniMapSize ?? 'small'} onChange={e=>update('miniMapSize',e.target.value as NonNullable<GameSettings['miniMapSize']>)} className="rounded-md border border-white/10 bg-slate-900 px-2 py-1.5 text-xs text-white"><option value="small">S</option><option value="medium">M</option><option value="large">L</option></select></div>
+            <button type="button" onClick={()=>onChange({...settings,...DEFAULT_SETTINGS,controls:{...DEFAULT_SETTINGS.controls,joyOffset:{...DEFAULT_SETTINGS.controls.joyOffset},jumpOffset:{...DEFAULT_SETTINGS.controls.jumpOffset},sprintOffset:{...DEFAULT_SETTINGS.controls.sprintOffset},grappleOffset:{...DEFAULT_SETTINGS.controls.grappleOffset},dodgeOffset:{...DEFAULT_SETTINGS.controls.dodgeOffset}}})} className="w-full rounded-md bg-slate-700/80 px-3 py-2 text-xs font-semibold text-white">Reset HUD to default</button>
+          </div>
 
           {/* Button Size & Layout Customization */}
           <div className="rounded-lg bg-slate-900/75 border border-white/10 p-3 space-y-3">
