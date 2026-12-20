@@ -1,5 +1,5 @@
 import React from 'react';
-import { Home, Move, Play, RotateCcw, Settings } from 'lucide-react';
+import { Award, Gift, Home, Move, Play, RotateCcw, Settings } from 'lucide-react';
 import type { HudSnapshot, RunSummary } from '../game/types';
 import { TOTAL_ISLANDS } from '../game/worldData';
 
@@ -140,6 +140,11 @@ interface OutcomeModalProps {
   onPlayAgain: () => void;
   onContinueCheckpoint?: () => void;
   onTitle: () => void;
+  canReviveWithAd?: boolean;
+  onReviveWithAd?: () => void;
+  canDoubleRewardWithAd?: boolean;
+  onDoubleRewardWithAd?: () => void;
+  onOpenLeaderboards?: () => void;
 }
 
 export const OutcomeModal: React.FC<OutcomeModalProps> = ({
@@ -147,6 +152,11 @@ export const OutcomeModal: React.FC<OutcomeModalProps> = ({
   onPlayAgain,
   onContinueCheckpoint,
   onTitle,
+  canReviveWithAd = false,
+  onReviveWithAd,
+  canDoubleRewardWithAd = false,
+  onDoubleRewardWithAd,
+  onOpenLeaderboards,
 }) => {
   const isVictory = summary.outcome === 'victory';
 
@@ -209,6 +219,22 @@ export const OutcomeModal: React.FC<OutcomeModalProps> = ({
           <div className="mb-4 text-xs font-semibold text-amber-300">
             New Personal Best Score
           </div>
+        )}
+
+        {(canReviveWithAd && onReviveWithAd) && (
+          <button type="button" onClick={onReviveWithAd} className="mb-2 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-300/30 bg-emerald-500/15 px-4 py-2.5 text-sm font-bold text-emerald-100 hover:bg-emerald-500/25">
+            <Gift size={16} /> Watch ad · Revive once this run
+          </button>
+        )}
+        {(canDoubleRewardWithAd && onDoubleRewardWithAd) && (
+          <button type="button" onClick={onDoubleRewardWithAd} className="mb-2 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-amber-300/30 bg-amber-500/15 px-4 py-2.5 text-sm font-bold text-amber-100 hover:bg-amber-500/25">
+            <Gift size={16} /> Watch ad · Double +5 Sky Shards
+          </button>
+        )}
+        {onOpenLeaderboards && (
+          <button type="button" onClick={onOpenLeaderboards} className="mb-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-sky-300/20 bg-sky-500/10 px-4 py-2 text-xs font-semibold text-sky-100 hover:bg-sky-500/20">
+            <Award size={15} /> Records & Achievements
+          </button>
         )}
 
         <div className="flex flex-col sm:flex-row gap-2.5">

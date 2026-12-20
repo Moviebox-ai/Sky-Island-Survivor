@@ -17,6 +17,8 @@ export interface ControlCustomization {
   joyOffset: ControlOffset;
   jumpOffset: ControlOffset;
   sprintOffset: ControlOffset;
+  grappleOffset: ControlOffset;
+  dodgeOffset: ControlOffset;
 }
 
 export interface GameSettings {
@@ -27,6 +29,10 @@ export interface GameSettings {
   graphicsQuality: GraphicsQuality;
   cameraSensitivity: number;
   touchControls: TouchControlMode;
+  cycleSpeed: number;
+  fixedTimeOfDay: number | null;
+  weatherEnabled: boolean;
+  miniMapEnabled: boolean;
   controls: ControlCustomization;
 }
 
@@ -120,6 +126,8 @@ export interface EnemySpawnDef {
   detectRange: number;
   speed: number;
   damage: number;
+  /** Optional ambush that is dormant during daylight. */
+  nightOnly?: boolean;
 }
 
 export interface PortalDef {
@@ -137,6 +145,16 @@ export interface SkyRelicDef {
   x: number;
   y: number;
   z: number;
+}
+
+export interface GrappleAnchorDef {
+  id: string;
+  islandId: number;
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  kind: 'pillar' | 'tree' | 'floating_rock' | 'ring';
 }
 
 export interface WindUpdraftDef {
@@ -223,10 +241,59 @@ export interface StormBolt {
   damage: number;
 }
 
+export interface MiniMapBounds {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+export interface MiniMapIsland {
+  id: number;
+  name: string;
+  x: number;
+  z: number;
+  radius: number;
+}
+export interface MiniMapPoint {
+  id: string;
+  x: number;
+  z: number;
+  kind: 'crystal' | 'relic' | 'checkpoint' | 'shrine' | 'enemy' | 'boss';
+  collected?: boolean;
+}
+export interface MiniMapSnapshot {
+  level: number;
+  playerX: number;
+  playerZ: number;
+  playerYaw: number;
+  cameraYaw: number;
+  currentIslandId: number;
+  bounds: MiniMapBounds;
+  islands: MiniMapIsland[];
+  points: MiniMapPoint[];
+  exploredCells: number[];
+}
+
 export interface HudSnapshot {
   phase: GamePhase;
   hp: number;
   maxHp: number;
+  stamina: number;
+  playerLevel: number;
+  experience: number;
+  experienceToNextLevel: number;
+  skillPoints: number;
+  comboCount: number;
+  bossName: string;
+  bossHp: number;
+  bossMaxHp: number;
+  bossActive: boolean;
+  tutorialStep: number;
+  tutorialCompleted: boolean;
+  objectiveLabel: string;
+  objectiveDistance: number;
+  objectiveBearing: number;
+  mapData?: MiniMapSnapshot;
   crystalsCollected: boolean[];
   crystalCount: number;
   totalCrystals: number;
@@ -280,4 +347,5 @@ export interface SavedJourney {
   elapsedSeconds: number;
   damageTaken: number;
   updatedAt: number;
+  timeOfDay?: number;
 }

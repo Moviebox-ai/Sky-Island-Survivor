@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Backpack, Pause, RotateCcw, Settings, Volume2, VolumeX } from 'lucide-react';
+import { Backpack, HeartPulse, Navigation, Pause, RotateCcw, Settings, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import type { HudSnapshot } from '../game/types';
+import { MiniMap } from './MiniMap';
 
 interface GameHudProps {
   hud: HudSnapshot;
@@ -9,7 +10,11 @@ interface GameHudProps {
   onPause: () => void;
   onRestart: () => void;
   onOpenInventory: () => void;
+  onUsePotion: () => void;
+  onOpenSkills: () => void;
   onOpenSettings: () => void;
+  onOpenMap: () => void;
+  miniMapEnabled: boolean;
   isWideStage?: boolean;
   compact?: boolean;
   hudButtonScale?: number;
@@ -42,7 +47,11 @@ export const GameHud: React.FC<GameHudProps> = ({
   onPause,
   onRestart,
   onOpenInventory,
+  onUsePotion,
+  onOpenSkills,
   onOpenSettings,
+  onOpenMap,
+  miniMapEnabled,
   isWideStage = true,
   compact = false,
   hudButtonScale = 1.05,
@@ -116,6 +125,17 @@ export const GameHud: React.FC<GameHudProps> = ({
               }`}
               style={{ width: `${hpPct}%` }}
             />
+          </div>
+          <div className="mt-1 h-1.5 w-full rounded-full bg-slate-900/90 overflow-hidden border border-white/10" aria-label="Stamina">
+            <div className="h-full bg-sky-400 transition-all duration-150" style={{ width: `${Math.max(0, Math.min(100, hud.stamina))}%` }} />
+          </div>
+
+          <div className="mt-1 h-1 w-full rounded-full bg-slate-900/90 overflow-hidden border border-white/10" aria-label="Player experience">
+            <div className="h-full bg-violet-400 transition-all duration-200" style={{ width: `${Math.max(0, Math.min(100, (hud.experience / Math.max(1, hud.experienceToNextLevel)) * 100))}%` }} />
+          </div>
+          <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px] text-violet-200">
+            <span>Player Lv {hud.playerLevel}</span>
+            <span className="font-mono-num">{hud.experience}/{hud.experienceToNextLevel} XP · {hud.skillPoints} SP</span>
           </div>
 
           <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-slate-300">
@@ -191,15 +211,32 @@ export const GameHud: React.FC<GameHudProps> = ({
             </div>
             <div className="text-[11px] font-medium text-sky-200 tracking-wide">
               {hud.portalUnlocked
-                ? (hud.level === 2 ? 'Jungle Gate Awakened · Enter the Ancient Gate' : 'Portal Awakened · Reach the Summit Gate')
+                ? (hud.level === 2 ? (hud.bossHp > 0 ? 'Ancient Gate · Defeat the Sky Warden' : 'Sky Warden Defeated · Enter the Ancient Gate') : 'Portal Awakened · Reach the Summit Gate')
                 : (hud.level === 2 ? `Find ${hud.totalCrystals} Ancient Runes to Open the Gate` : `Gather ${hud.totalCrystals} Sky Crystals to Open Portal`)}
             </div>
+            <div className="mt-1 flex items-center justify-center gap-1.5 text-[10px] font-semibold text-cyan-100">
+              <Navigation size={13} style={{ transform: `rotate(${hud.objectiveBearing * 180 / Math.PI}deg)` }} className="shrink-0 text-cyan-300" />
+              <span className="max-w-[150px] truncate">{hud.objectiveLabel}</span>
+              <span className="font-mono-num text-slate-300">{hud.objectiveDistance}m</span>
+            </div>
+            {hud.bossActive && (
+              <div className="mt-1.5 w-full min-w-[180px]">
+                <div className="mb-0.5 flex justify-between gap-2 text-[10px] font-bold tracking-wider text-violet-200">
+                  <span>{hud.bossName.toUpperCase()}</span>
+                  <span className="font-mono-num">{Math.max(0, Math.ceil(hud.bossHp))}/{hud.bossMaxHp}</span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full border border-violet-200/20 bg-slate-950/90">
+                  <div className="h-full bg-violet-400 transition-all duration-150" style={{ width: `${Math.max(0, Math.min(100, (hud.bossHp / Math.max(1, hud.bossMaxHp)) * 100))}%` }} />
+                </div>
+              </div>
+            )}
           </div>
         )}
 
         {/* Combat status */}
         <div className="hidden sm:flex flex-col gap-1 hud-panel rounded-lg px-3 py-2 text-[11px] text-slate-200">
           <span>Weapon <strong className="text-amber-200">{hud.weaponName}</strong></span>
+          <span>Combo <strong className="text-violet-200">{hud.comboCount > 0 ? `x${hud.comboCount}` : '—'}</strong></span>
           <span>Potions <strong className="text-emerald-300">{hud.healingPotions}</strong> · F Attack · H Heal</span>
         </div>
 
@@ -209,12 +246,38 @@ export const GameHud: React.FC<GameHudProps> = ({
             type="button"
             tabIndex={-1}
             aria-label="Open inventory"
+            data-tutorial-action="inventory"
             title="Inventory"
             onClick={(e) => { e.currentTarget.blur(); onOpenInventory(); }}
             style={{ width: `${hudBtnPx}px`, height: `${hudBtnPx}px` }}
             className="rounded-lg hud-panel hover:bg-amber-900/80 flex items-center justify-center text-amber-200 transition-colors cursor-pointer"
           >
             <Backpack style={{ width: `${hudIconPx}px`, height: `${hudIconPx}px` }} />
+          </button>
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={`Use healing potion · ${hud.healingPotions} remaining`}
+            title={`Use healing potion · ${hud.healingPotions} remaining (H)`}
+            data-tutorial-action="heal"
+            disabled={hud.healingPotions <= 0 || (hud.hp >= hud.maxHp && hud.tutorialStep !== 4)}
+            onClick={(e) => { e.currentTarget.blur(); onUsePotion(); }}
+            style={{ width: `${hudBtnPx}px`, height: `${hudBtnPx}px` }}
+            className="rounded-lg hud-panel hover:bg-emerald-900/80 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center text-emerald-200 transition-colors cursor-pointer relative"
+          >
+            <HeartPulse style={{ width: `${hudIconPx}px`, height: `${hudIconPx}px` }} />
+            <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-emerald-500 px-1 text-[9px] font-bold text-slate-950">{hud.healingPotions}</span>
+          </button>
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="Open skill tree"
+            title={`Skill Tree · ${hud.skillPoints} points`}
+            onClick={(e) => { e.currentTarget.blur(); onOpenSkills(); }}
+            style={{ width: `${hudBtnPx}px`, height: `${hudBtnPx}px` }}
+            className="rounded-lg hud-panel hover:bg-violet-900/80 flex items-center justify-center text-violet-200 transition-colors cursor-pointer"
+          >
+            <Sparkles style={{ width: `${hudIconPx}px`, height: `${hudIconPx}px` }} />
           </button>
           <button
             type="button"
@@ -282,6 +345,12 @@ export const GameHud: React.FC<GameHudProps> = ({
         </div>
       </div>
 
+      {miniMapEnabled && hud.mapData && (
+        <div className="absolute right-3 top-[5.5rem] sm:right-5 sm:top-24">
+          <MiniMap snapshot={hud.mapData} onOpen={onOpenMap} />
+        </div>
+      )}
+
       {/* Compact Mobile Crystal Row (only when stage width is narrow) */}
       {!isWideStage && (
         <div className="flex justify-center px-3 -mt-1">
@@ -293,6 +362,16 @@ export const GameHud: React.FC<GameHudProps> = ({
             <span className="text-xs text-slate-200">
               {hud.portalUnlocked ? 'Enter Portal!' : hud.islandName}
             </span>
+          </div>
+        </div>
+      )}
+
+      {!isWideStage && (
+        <div className="mt-1 flex justify-center px-3">
+          <div className="hud-panel flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[10px] font-semibold text-cyan-100">
+            <Navigation size={13} style={{ transform: `rotate(${hud.objectiveBearing * 180 / Math.PI}deg)` }} />
+            <span className="max-w-[150px] truncate">{hud.objectiveLabel}</span>
+            <span className="font-mono-num text-slate-300">{hud.objectiveDistance}m</span>
           </div>
         </div>
       )}

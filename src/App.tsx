@@ -2,6 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ControlCustomizerModal } from './components/ControlCustomizerModal';
 import { GameHud } from './components/GameHud';
 import { InventoryModal } from './components/InventoryModal';
+import { SkillTreeModal } from './components/SkillTreeModal';
+import { WorldMapModal } from './components/WorldMapModal';
+import { TutorialOverlay } from './components/TutorialOverlay';
+import { LeaderboardModal } from './components/LeaderboardModal';
 import { SettingsModal } from './components/SettingsModal';
 import { OutcomeModal, PauseModal } from './components/StatusModals';
 import { TitleScreen } from './components/TitleScreen';
@@ -10,12 +14,15 @@ import { AudioManager } from './engine/audio';
 import { SkyWorldEngine } from './engine/SkyWorldEngine';
 import {
   loadBestScore,
+  loadProgressionState,
   loadSavedJourney,
   loadSettings,
   loadUnlockedLands,
   saveSettings,
 } from './game/storage';
 import type { GamePhase, GameSettings, HudSnapshot, RunSummary, SavedJourney } from './game/types';
+import type { ProgressionState, SkillId } from './game/skills';
+import { TUTORIAL_STEPS } from './game/tutorial';
 import { TOTAL_CRYSTALS, TOTAL_ISLANDS, TOTAL_RELICS } from './game/worldData';
 import { playgama } from './sdk/playgama';
 
@@ -59,6 +66,21 @@ const INITIAL_HUD: HudSnapshot = {
   phase: 'title',
   hp: 100,
   maxHp: 100,
+  stamina: 100,
+  playerLevel: 1,
+  experience: 0,
+  experienceToNextLevel: 145,
+  skillPoints: 0,
+  comboCount: 0,
+  bossName: 'The Sky Warden',
+  bossHp: 900,
+  bossMaxHp: 900,
+  bossActive: false,
+  tutorialStep: 0,
+  tutorialCompleted: false,
+  objectiveLabel: 'Gather Sky Crystals',
+  objectiveDistance: 0,
+  objectiveBearing: 0,
   crystalsCollected: Array.from({ length: TOTAL_CRYSTALS }, () => false),
   crystalCount: 0,
   totalCrystals: TOTAL_CRYSTALS,
@@ -96,9 +118,17 @@ export default function App() {
   const [runSummary, setRunSummary] = useState<RunSummary | null>(null);
   const [savedJourney, setSavedJourney] = useState<SavedJourney | null>(() => loadSavedJourney());
   const [unlockedLands, setUnlockedLands] = useState<number>(() => loadUnlockedLands());
+  const [progression, setProgression] = useState<ProgressionState>(() => loadProgressionState());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [customizerOpen, setCustomizerOpen] = useState(false);
+  const [skillsOpen, setSkillsOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [rewardedAvailable, setRewardedAvailable] = useState(false);
+  const [canReviveWithAd, setCanReviveWithAd] = useState(false);
+  const [canDoubleRewardWithAd, setCanDoubleRewardWithAd] = useState(false);
+  const leaderboardReturnPhase = useRef<GamePhase>('title');
   const [isReady, setIsReady] = useState(false);
   const [contextLost, setContextLost] = useState(false);
   const [isTouchCapable, setIsTouchCapable] = useState(() => detectTouchDevice());
@@ -159,7 +189,20 @@ export default function App() {
       onHudUpdate: (snapshot) => setHud(snapshot),
       onRunComplete: (summary) => {
         setRunSummary(summary);
-        playgama.notifyGameplayStop();
+        playgama.notifyGameplayStop(summary.outcome, summary.level);
+        void playgama.submitRunScores(summary);
+        setCanReviveWithAd(summary.outcome === 'defeat' && (engineRef.current?.canRewardedRevive() ?? false));
+        setCanDoubleRewardWithAd(summary.outcome === 'victory' && (engineRef.current?.canDoubleRewardWithAd() ?? false));
+      },
+      onAchievementUnlocked: (id) => { void playgama.unlockAchievement(id); },
+      onLevelComplete: (level) => {
+        if (level === 1) {
+          playgama.notifyGameplayStop('victory', 1);
+          playgama.notifyGameplayStart(2);
+        }
+        const currentEngine = engineRef.current;
+        currentEngine?.pauseForAd();
+        void playgama.showInterstitial('level_completed').finally(() => currentEngine?.resumeAfterAd());
       },
       onPhaseChange: (nextPhase) => {
         setPhase(nextPhase);
@@ -167,14 +210,20 @@ export default function App() {
       onContextLost: (lost) => setContextLost(lost),
       onReady: () => {
         setIsReady(true);
-        void playgama.init();
+        setRewardedAvailable(playgama.isRewardedSupported());
+        playgama.notifyGameReady();
       },
       onProgressUpdated: () => {
         setSavedJourney(loadSavedJourney());
         setUnlockedLands(loadUnlockedLands());
+        setProgression(loadProgressionState());
       },
     });
     engineRef.current = engine;
+    playgama.setLifecycleHandlers({
+      onPause: (paused) => engineRef.current?.setPlatformPaused(paused),
+      onAudioEnabled: (enabled) => engineRef.current?.setPlatformAudioEnabled(enabled),
+    });
     engine.setRotatedLandscape(window.innerHeight > window.innerWidth);
 
     const params = new URLSearchParams(window.location.search);
@@ -223,10 +272,26 @@ export default function App() {
       void tryLockLandscapeOrientation();
     }
     setRunSummary(null);
+    setCanReviveWithAd(false);
+    setCanDoubleRewardWithAd(false);
     setSettingsOpen(false);
     engineRef.current?.startNewGame();
-    playgama.notifyGameplayStart();
+    playgama.notifyGameplayStart(1);
   }, [isTouchCapable]);
+
+  const handleRestart = useCallback(() => {
+    const currentEngine = engineRef.current;
+    setRunSummary(null);
+    setCanReviveWithAd(false);
+    setCanDoubleRewardWithAd(false);
+    setSettingsOpen(false);
+    currentEngine?.pauseForAd();
+    void playgama.showInterstitial('game_restart').finally(() => {
+      currentEngine?.resumeAfterAd();
+      currentEngine?.startNewGame();
+      playgama.notifyGameplayStart(1);
+    });
+  }, []);
 
   const handleContinueSaved = useCallback(() => {
     if (!savedJourney) {
@@ -239,19 +304,18 @@ export default function App() {
     setRunSummary(null);
     setSettingsOpen(false);
     engineRef.current?.startFromSavedJourney(savedJourney);
-    playgama.notifyGameplayStart();
+    playgama.notifyGameplayStart(savedJourney.level ?? 1);
   }, [isTouchCapable, savedJourney, handleStart]);
 
   const handleContinueAfterDefeat = useCallback(() => {
     setRunSummary(null);
     setSettingsOpen(false);
     engineRef.current?.continueFromCheckpoint();
-    playgama.notifyGameplayStart();
-  }, []);
+    playgama.notifyGameplayStart(hud.level);
+  }, [hud.level]);
 
   const handlePause = useCallback(() => {
     engineRef.current?.pauseGame();
-    playgama.notifyGameplayStop();
   }, []);
 
   useEffect(() => {
@@ -271,15 +335,54 @@ export default function App() {
   const handleResume = useCallback(() => {
     setSettingsOpen(false);
     engineRef.current?.resumeGame();
-    playgama.notifyGameplayStart();
   }, []);
 
   const handleTitle = useCallback(() => {
     setRunSummary(null);
     setSettingsOpen(false);
     engineRef.current?.returnToTitle();
-    playgama.notifyGameplayStop();
   }, []);
+
+  const handleOpenLeaderboards = useCallback(() => {
+    leaderboardReturnPhase.current = phase;
+    if (phase === 'playing') engineRef.current?.pauseGame();
+    setLeaderboardOpen(true);
+  }, [phase]);
+
+  const handleCloseLeaderboards = useCallback(() => {
+    setLeaderboardOpen(false);
+    if (leaderboardReturnPhase.current === 'playing') engineRef.current?.resumeGame();
+  }, []);
+
+  const handleRewardedPotion = useCallback(async () => {
+    const currentEngine = engineRef.current;
+    currentEngine?.pauseForAd();
+    const rewarded = await playgama.showRewarded('free_healing_potion');
+    currentEngine?.resumeAfterAd();
+    if (rewarded) currentEngine?.grantRewardedPotion();
+  }, []);
+
+  const handleRewardedRevive = useCallback(async () => {
+    const currentEngine = engineRef.current;
+    if (!currentEngine || !canReviveWithAd) return;
+    currentEngine.pauseForAd();
+    const rewarded = await playgama.showRewarded('revive_after_death');
+    currentEngine.resumeAfterAd();
+    if (rewarded && currentEngine.reviveAfterRewardedAd()) {
+      setRunSummary(null);
+      setCanReviveWithAd(false);
+      playgama.notifyGameplayStart(hud.level);
+    }
+  }, [canReviveWithAd, hud.level]);
+
+  const handleDoubleReward = useCallback(async () => {
+    const currentEngine = engineRef.current;
+    if (!currentEngine || !canDoubleRewardWithAd) return;
+    currentEngine.pauseForAd();
+    const rewarded = await playgama.showRewarded('double_level_reward');
+    currentEngine.resumeAfterAd();
+    if (rewarded && currentEngine.doubleLevelRewardAfterAd()) setCanDoubleRewardWithAd(false);
+  }, [canDoubleRewardWithAd]);
 
   const handleTouchInput = useCallback(
     (joyX: number, joyY: number, jumpHeld: boolean, sprintHeld: boolean) => {
@@ -296,6 +399,9 @@ export default function App() {
     engineRef.current?.attack();
   }, []);
 
+  const handleTouchGrapple = useCallback(() => { engineRef.current?.grapple(); }, []);
+  const handleTouchDodge = useCallback(() => { engineRef.current?.dodge(); }, []);
+
   const handleCraftWeapon = useCallback((weapon: 'storm_sabre' | 'frost_axe') => {
     engineRef.current?.craftWeaponUpgrade(weapon);
   }, []);
@@ -304,11 +410,23 @@ export default function App() {
     engineRef.current?.equipWeapon(weapon);
   }, []);
 
+  useEffect(() => {
+    const action = phase === 'playing' && !hud.tutorialCompleted
+      ? TUTORIAL_STEPS[hud.tutorialStep]?.id
+      : undefined;
+    if (action) document.body.dataset.tutorialAction = action;
+    else delete document.body.dataset.tutorialAction;
+    return () => { delete document.body.dataset.tutorialAction; };
+  }, [phase, hud.tutorialStep, hud.tutorialCompleted]);
+
   const showTouchControls =
     phase === 'playing' &&
     !settingsOpen &&
     !inventoryOpen &&
     !customizerOpen &&
+    !skillsOpen &&
+    !mapOpen &&
+    !leaderboardOpen &&
     (settings.touchControls === 'on' ||
       (settings.touchControls === 'auto' && isTouchCapable));
 
@@ -380,6 +498,11 @@ export default function App() {
           onStart={handleStart}
           onContinue={handleContinueSaved}
           onOpenSettings={() => setSettingsOpen(true)}
+          progression={progression}
+          onClaimDailyReward={() => engineRef.current?.claimDailyReward()}
+          onOpenLeaderboards={handleOpenLeaderboards}
+          rewardedAvailable={rewardedAvailable}
+          onWatchPotionAd={handleRewardedPotion}
           compact={isCompactLandscape}
         />
       )}
@@ -391,12 +514,16 @@ export default function App() {
           muted={settings.muted}
           onToggleMute={toggleMute}
           onPause={handlePause}
-          onRestart={handleStart}
-          onOpenInventory={() => setInventoryOpen(true)}
+          onRestart={handleRestart}
+          onOpenInventory={() => { engineRef.current?.recordTutorialAction('inventory'); setInventoryOpen(true); }}
+          onUsePotion={() => engineRef.current?.usePotion()}
+          onOpenSkills={() => { engineRef.current?.pauseGame(); setSkillsOpen(true); }}
           onOpenSettings={() => {
             engineRef.current?.pauseGame();
             setSettingsOpen(true);
           }}
+          onOpenMap={() => { engineRef.current?.pauseGame(); setMapOpen(true); }}
+          miniMapEnabled={settings.miniMapEnabled}
           isWideStage={isWideStage}
           compact={isCompactLandscape}
           hudButtonScale={settings.controls.hudButtonScale}
@@ -418,6 +545,8 @@ export default function App() {
           onTouchInput={handleTouchInput}
           onCameraDrag={handleCameraDrag}
           onAttack={handleTouchAttack}
+          onGrapple={handleTouchGrapple}
+          onDodge={handleTouchDodge}
           controls={settings.controls}
           rotatedLandscape={isRotatedLandscape}
           stageWidth={stageWidth}
@@ -427,7 +556,7 @@ export default function App() {
       )}
 
       {/* Pause Modal */}
-      {isReady && phase === 'paused' && !settingsOpen && !customizerOpen && (
+      {isReady && phase === 'paused' && !settingsOpen && !customizerOpen && !skillsOpen && !mapOpen && !leaderboardOpen && (
         <PauseModal
           hud={hud}
           onResume={handleResume}
@@ -439,15 +568,49 @@ export default function App() {
         />
       )}
 
+      {leaderboardOpen && <LeaderboardModal onClose={handleCloseLeaderboards} />}
+
+      {mapOpen && hud.mapData && (
+        <WorldMapModal snapshot={hud.mapData} onClose={() => { setMapOpen(false); engineRef.current?.resumeGame(); }} />
+      )}
+
+      {phase === 'playing' && !hud.tutorialCompleted && !settingsOpen && !inventoryOpen && !skillsOpen && !mapOpen && !customizerOpen && (
+        <TutorialOverlay step={hud.tutorialStep} onSkip={() => engineRef.current?.skipTutorial()} />
+      )}
+
+      {skillsOpen && (
+        <SkillTreeModal
+          progression={progression}
+          skyShards={hud.skyShards}
+          onUnlock={(id: SkillId) => {
+            engineRef.current?.purchaseSkill(id);
+            setProgression(loadProgressionState());
+          }}
+          onRespec={() => {
+            engineRef.current?.respecSkills();
+            setProgression(loadProgressionState());
+          }}
+          onClose={() => {
+            setSkillsOpen(false);
+            engineRef.current?.resumeGame();
+          }}
+        />
+      )}
+
       {/* Victory / Defeat Modal */}
       {isReady && (phase === 'victory' || phase === 'defeat') && runSummary && (
         <OutcomeModal
           summary={runSummary}
-          onPlayAgain={handleStart}
+          onPlayAgain={handleRestart}
           onContinueCheckpoint={
             phase === 'defeat' ? handleContinueAfterDefeat : undefined
           }
           onTitle={handleTitle}
+          canReviveWithAd={rewardedAvailable && canReviveWithAd}
+          onReviveWithAd={handleRewardedRevive}
+          canDoubleRewardWithAd={rewardedAvailable && canDoubleRewardWithAd}
+          onDoubleRewardWithAd={handleDoubleReward}
+          onOpenLeaderboards={handleOpenLeaderboards}
         />
       )}
 
@@ -457,6 +620,11 @@ export default function App() {
           settings={settings}
           onChange={handleSettingsChange}
           onClose={() => setSettingsOpen(false)}
+          onReplayTutorial={() => {
+            engineRef.current?.replayTutorial();
+            setSettingsOpen(false);
+            if (phase === 'paused') engineRef.current?.resumeGame();
+          }}
           onOpenCustomizer={() => {
             setSettingsOpen(false);
             setCustomizerOpen(true);

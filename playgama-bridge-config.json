@@ -1,0 +1,38 @@
+{
+  "sendAnalyticsEvents": true,
+  "advertisement": {
+    "minimumDelayBetweenInterstitial": 180,
+    "interstitial": {
+      "placementFallback": "level_completed",
+      "preloadOnStart": "level_completed",
+      "placements": [
+        { "id": "level_completed" },
+        { "id": "game_restart" }
+      ]
+    },
+    "rewarded": {
+      "placementFallback": "free_healing_potion",
+      "preloadOnStart": "free_healing_potion",
+      "placements": [
+        { "id": "revive_after_death" },
+        { "id": "double_level_reward" },
+        { "id": "free_healing_potion" }
+      ]
+    },
+    "useBuiltInErrorPopup": true
+  },
+  "leaderboards": [
+    { "id": "fastest_completion", "isMain": false },
+    { "id": "total_score", "isMain": true },
+    { "id": "crystals_collected", "isMain": false }
+  ],
+  "achievements": [
+    { "id": "first_crystal", "name": "First Light", "description": "Collect your first Sky Crystal." },
+    { "id": "all_crystals", "name": "Sky Harmonizer", "description": "Collect every crystal in a realm." },
+    { "id": "first_boss", "name": "Warden Breaker", "description": "Defeat the Sky Warden." },
+    { "id": "level_two", "name": "Into the Ancient Realm", "description": "Reach the Ancient Jungle Realm." },
+    { "id": "relic_collector", "name": "Relic Seeker", "description": "Collect all Sky Relics." },
+    { "id": "player_level_10", "name": "Seasoned Wayfarer", "description": "Reach player level 10." },
+    { "id": "player_level_30", "name": "Master of the Skies", "description": "Reach player level 30." }
+  ]
+}

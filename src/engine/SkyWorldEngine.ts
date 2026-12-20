@@ -34,9 +34,11 @@ import {
   TOTAL_ISLANDS,
   TOTAL_RELICS,
   WIND_UPDRAFTS,
+  GRAPPLE_ANCHORS,
 } from '../game/worldData';
 import type {
   EnemyState,
+  GrappleAnchorDef,
   GamePhase,
   GameSettings,
   HudSnapshot,
@@ -54,11 +56,17 @@ import {
   saveUnlockedLand,
   loadAdventureInventory,
   saveAdventureInventory,
+  loadProgressionState,
+  saveProgressionState,
+  loadMapExplorationState,
+  saveMapExplorationState,
 } from '../game/storage';
 import { AudioManager } from './audio';
 import {
   addMaterial, craftWeapon as craftWeaponFromInventory,
+  createSkyWardenBoss, damageBoss, recordBossDefeat, stepBoss,
   resolveMeleeAttack, useHealingPotion, WEAPONS,
+  type BossState,
 } from '../game/adventure';
 import {
   buildIslandGroup,
@@ -82,6 +90,16 @@ import {
 } from './models';
 import { createProceduralTextures, type ProceduralTextureSet } from './textures';
 import { getPortalProgression } from '../game/progression';
+import { isEnemySpawnActive } from '../game/enemySchedule';
+import { sampleEnvironmentCycle, type EnvironmentCycleState } from './environmentCycle';
+import { chooseWeather, sampleWeather, type WeatherState } from './weather';
+import { WeatherParticleField } from './weatherParticles';
+import { beginGrapple, clampGrappleVelocity, computeGrappleAcceleration, distance3D, EMPTY_GRAPPLE_STATE, GRAPPLE_MAX_RANGE, stepGrappleState, type GrappleState } from '../game/grappling';
+import { DODGE_DURATION, DODGE_SPEED, EMPTY_DODGE_STATE, startDodge, stepDodge, type DodgeState } from '../game/dodge';
+import { awardExperience as awardExperienceState, claimDailyReward as claimDailyRewardState, getSkillBonuses, purchaseSkill as purchaseProgressionSkill, respecSkills as respecProgressionSkills, xpForNextLevel, XP_REWARDS, SKILL_RESPEC_COST, type ProgressionState, type SkillId } from '../game/skills';
+import { getMapBounds, revealMapArea } from '../game/minimap';
+import { resolveQuestCompass, type QuestObjective } from '../game/questCompass';
+import { advanceTutorial, readTutorialProgress, replayTutorial as replayTutorialProgress, saveTutorialProgress, skipTutorial as skipTutorialProgress, type TutorialAction } from '../game/tutorial';
 
 export interface EngineCallbacks {
   onHudUpdate: (hud: HudSnapshot) => void;
@@ -90,6 +108,8 @@ export interface EngineCallbacks {
   onContextLost: (lost: boolean) => void;
   onReady: () => void;
   onProgressUpdated?: () => void;
+  onLevelComplete?: (level: number) => void;
+  onAchievementUnlocked?: (id: string) => void;
 }
 
 interface ParticleSlot {
@@ -165,6 +185,21 @@ export class SkyWorldEngine {
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private sunLight: THREE.DirectionalLight;
+  private hemiLight!: THREE.HemisphereLight;
+  private environmentState: EnvironmentCycleState = sampleEnvironmentCycle(151.2);
+  private weatherState: WeatherState = chooseWeather('meadow', 0);
+  private weatherParticles!: WeatherParticleField;
+  private wettableMaterials: Array<{ material: THREE.MeshStandardMaterial; roughness: number }> = [];
+  private lastWetWeatherKind = '';
+  private moonMesh!: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+  private starField!: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
+  private lightningFlashTimer = 0;
+  private lightningBucket = -1;
+  private dodgeState: DodgeState = { ...EMPTY_DODGE_STATE };
+  private grappleState: GrappleState = { ...EMPTY_GRAPPLE_STATE };
+  private stamina = 100;
+  private grappleAnchorMeshes: Array<{ def: GrappleAnchorDef; mesh: THREE.Mesh }> = [];
+  private grappleRope!: THREE.Line;
   private rimLight: THREE.DirectionalLight;
   private skyMat: THREE.ShaderMaterial;
   private textures: ProceduralTextureSet;
@@ -198,8 +233,22 @@ export class SkyWorldEngine {
   private player: PlayerState = createInitialPlayerState();
   private enemies: EnemyState[] = createEnemyStates(this.currentLevel === 2 ? LEVEL_TWO_ENEMY_SPAWNS : ENEMY_SPAWNS);
   private inventory = loadAdventureInventory();
+  private boss: BossState = createSkyWardenBoss();
+  private bossVisual!: SentinelVisual;
+  private progression: ProgressionState = loadProgressionState();
+  private exploration = loadMapExplorationState();
+  private rewardedReviveUsed = false;
+  private pendingDoubleRewardShards = 0;
+  private doubleRewardClaimed = false;
+  private adPausedFromPlaying = false;
+  private platformAudioEnabled = true;
+  private adAudioMuted = false;
+  private hostPauseOwned = false;
+  private platformPaused = false;
   private attackCooldown = 0;
   private attackAnimTimer = 0;
+  private comboCount = 0;
+  private comboWindowTimer = 0;
   private bolts: StormBolt[] = createStormBoltPool(BOLT_POOL_SIZE);
   private crystalsCollected: boolean[] = CRYSTALS.map(() => false);
   private relicsCollected: boolean[] = SKY_RELICS.map(() => false);
@@ -257,6 +306,7 @@ export class SkyWorldEngine {
     this.audio = audio;
     this.callbacks = callbacks;
     this.bestScore = loadBestScore();
+    this.applyProgressionBonuses(true);
 
     // Detect Software WebGL (SwiftShader / llvmpipe / WARP) from GPU renderer string
     this.isSoftwareGl = (() => {
@@ -293,6 +343,7 @@ export class SkyWorldEngine {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x5ea9f0);
     this.scene.fog = new THREE.FogExp2(0x9bd1fa, 0.0006);
+    this.weatherParticles = new WeatherParticleField(this.scene, settings.graphicsQuality, this.isSoftwareGl);
 
     this.camera = new THREE.PerspectiveCamera(aspect < 0.8 ? 68 : 58, aspect, 0.25, 560);
 
@@ -396,8 +447,39 @@ export class SkyWorldEngine {
     });
     this.scene.add(new THREE.Mesh(skyGeo, this.skyMat));
 
+    this.moonMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(4.2, 18, 12),
+      new THREE.MeshBasicMaterial({ color: 0xe7efff, fog: false }),
+    );
+    this.moonMesh.visible = false;
+    this.scene.add(this.moonMesh);
+
+    const starGeometry = new THREE.BufferGeometry();
+    const starPositions = new Float32Array(900 * 3);
+    for (let i = 0; i < 900; i++) {
+      const seed = i + 1;
+      const y = Math.sin(seed * 91.7) * 0.92;
+      const angle = seed * 2.399963;
+      const ring = Math.sqrt(Math.max(0, 1 - y * y));
+      starPositions[i * 3] = Math.cos(angle) * ring * 430;
+      starPositions[i * 3 + 1] = y * 430;
+      starPositions[i * 3 + 2] = Math.sin(angle) * ring * 430;
+    }
+    starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    this.starField = new THREE.Points(starGeometry, new THREE.PointsMaterial({
+      color: 0xe4f2ff,
+      size: 1.15,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      fog: false,
+    }));
+    this.starField.frustumCulled = false;
+    this.scene.add(this.starField);
+
     // Warm/Cool Three-Point Sky Lighting Contrast (<= 1 shadow caster)
     const hemi = new THREE.HemisphereLight(0xc8ecff, 0x3f4e3d, settings.graphicsQuality === 'high' ? 1.16 : 1.04);
+    this.hemiLight = hemi;
     this.scene.add(hemi);
 
     this.sunLight = new THREE.DirectionalLight(0xfff1d6, 2.6);
@@ -425,6 +507,29 @@ export class SkyWorldEngine {
     this.rimLight.castShadow = false;
     this.scene.add(this.rimLight);
     this.scene.add(this.rimLight.target);
+
+    for (const def of GRAPPLE_ANCHORS) {
+      const isRing = def.kind === 'ring';
+      const geometry = isRing ? new THREE.TorusGeometry(def.radius, 0.16, 8, 18) : new THREE.IcosahedronGeometry(def.radius, 0);
+      const material = new THREE.MeshStandardMaterial({
+        color: isRing ? 0xfbbf24 : 0x38bdf8,
+        emissive: isRing ? 0x8a4b08 : 0x075985,
+        emissiveIntensity: 1.2,
+        metalness: 0.35,
+        roughness: 0.32,
+      });
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(def.x, def.y, def.z);
+      mesh.userData.grappleAnchorId = def.id;
+      this.scene.add(mesh);
+      this.grappleAnchorMeshes.push({ def, mesh });
+    }
+    const ropePositions = new Float32Array(12 * 3);
+    const ropeGeometry = new THREE.BufferGeometry();
+    ropeGeometry.setAttribute('position', new THREE.BufferAttribute(ropePositions, 3).setUsage(THREE.DynamicDrawUsage));
+    this.grappleRope = new THREE.Line(ropeGeometry, new THREE.LineBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.9 }));
+    this.grappleRope.visible = false;
+    this.scene.add(this.grappleRope);
 
     // Procedural textures
     this.textures = createProceduralTextures(this.renderer.capabilities.getMaxAnisotropy());
@@ -534,6 +639,23 @@ export class SkyWorldEngine {
       this.sentinelVisuals.set(sp.id, vis);
     }
 
+    // A dormant guardian watches the Ancient Gate; it becomes combat-active when approached.
+    const bossSpawn: import('../game/types').EnemySpawnDef = {
+      id: 'sky_warden', islandId: 10, archetype: 'tempest_orbiter',
+      homeX: 12, homeY: 20, homeZ: -182,
+      patrolEndX: 12, patrolEndZ: -182, orbitRadius: 0,
+      detectRange: 22, speed: 0, damage: 28,
+    };
+    this.bossVisual = createSentinelVisual(bossSpawn);
+    this.bossVisual.group.scale.setScalar(2.35);
+    this.bossVisual.coreMat.color.setHex(0xa78bfa);
+    this.bossVisual.coreMat.emissive.setHex(0x7c3aed);
+    this.bossVisual.coreMat.emissiveIntensity = 1.1;
+    this.bossVisual.healthFillMat.color.setHex(0xa78bfa);
+    this.bossVisual.healthBar.position.y = 1.9;
+    this.bossVisual.group.visible = false;
+    this.scene.add(this.bossVisual.group);
+
     // Build Ancient Sky Portal
     this.portalVisual = createPortalVisual(PORTAL_DEF, this.textures);
     this.scene.add(this.portalVisual.group);
@@ -553,6 +675,8 @@ export class SkyWorldEngine {
       this.applyQualitySettings();
       this.renderer.compile(this.scene, this.camera);
     }
+
+    this.collectWeatherMaterials();
 
     // Bind events
     this.bindEvents();
@@ -806,8 +930,17 @@ export class SkyWorldEngine {
     }
     this.audio.setPaused(false);
     this.currentLevel = 1;
+    this.rewardedReviveUsed = false;
+    this.pendingDoubleRewardShards = 0;
+    this.doubleRewardClaimed = false;
     this.applyLevelEnvironment(1);
     this.player = createInitialPlayerState();
+    this.applyProgressionBonuses(true);
+    this.stamina = this.maxStamina;
+    this.resetBossEncounter();
+    this.dodgeState = { ...EMPTY_DODGE_STATE };
+    this.grappleState = { ...EMPTY_GRAPPLE_STATE };
+    if (this.grappleRope) this.grappleRope.visible = false;
     this.enemies = createEnemyStates(this.currentLevel === 2 ? LEVEL_TWO_ENEMY_SPAWNS : ENEMY_SPAWNS);
     this.attackCooldown = 0;
     this.bolts = createStormBoltPool(BOLT_POOL_SIZE);
@@ -828,6 +961,7 @@ export class SkyWorldEngine {
     this.jumpJustPressed = false;
     this.showBanner('LEVEL 1 · SKY ISLANDS — Gather 10 Sky Crystals and reach the portal!');
     this.setPhase('playing');
+    if (this.platformPaused) this.setPlatformPaused(true);
     this.snapCameraBehindPlayer();
     this.emitHudSnapshot();
   }
@@ -839,7 +973,14 @@ export class SkyWorldEngine {
     this.audio.setPaused(false);
     this.currentLevel = journey.level === 2 ? 2 : 1;
     this.applyLevelEnvironment(this.currentLevel);
+    const cycleSpeed = Math.max(0.05, this.settings.cycleSpeed);
+    const cycleDuration = 540 / cycleSpeed;
+    const restoredElapsed = (((((journey.timeOfDay ?? 0.28) * 540 - 151.2) / cycleSpeed) % cycleDuration) + cycleDuration) % cycleDuration;
+    this.worldTime = restoredElapsed;
     this.player = createInitialPlayerState();
+    this.applyProgressionBonuses(true);
+    this.stamina = this.maxStamina;
+    this.resetBossEncounter();
     this.player.activeCheckpointId = Math.max(1, Math.min(TOTAL_ISLANDS, journey.checkpointId));
     respawnAtCheckpoint(this.player, CHECKPOINTS);
     this.player.hp = this.player.maxHp;
@@ -868,6 +1009,7 @@ export class SkyWorldEngine {
     this.orientCameraTowardIsland(isl);
     this.showBanner(`Resumed Level ${this.currentLevel} · ${isl.name}`);
     this.setPhase('playing');
+    if (this.platformPaused) this.setPlatformPaused(true);
     this.snapCameraBehindPlayer();
     this.emitHudSnapshot();
   }
@@ -877,6 +1019,7 @@ export class SkyWorldEngine {
     this.audio.setPaused(false);
     respawnAtCheckpoint(this.player, CHECKPOINTS);
     this.player.hp = this.player.maxHp;
+    this.stamina = this.maxStamina;
     this.player.invulnTimer = 2.2;
     this.damageTaken += 50;
     this.bolts = createStormBoltPool(BOLT_POOL_SIZE);
@@ -888,6 +1031,7 @@ export class SkyWorldEngine {
     this.orientCameraTowardIsland(isl);
     this.showBanner(`Continued in Level ${this.currentLevel} · ${isl.name}`);
     this.setPhase('playing');
+    if (this.platformPaused) this.setPlatformPaused(true);
     this.persistProgress();
     this.snapCameraBehindPlayer();
     this.emitHudSnapshot();
@@ -903,6 +1047,7 @@ export class SkyWorldEngine {
     this.sentinelVisuals.forEach((visual) => { visual.group.visible = false; });
     this.levelOneIslandGroups.forEach((group) => { group.visible = !jungle; });
     this.levelTwoWorldGroup.visible = jungle;
+    if (this.bossVisual) this.bossVisual.group.visible = jungle && !this.boss.defeated;
     if (this.cloudMesh) this.cloudMesh.visible = !jungle;
 
     (this.scene.background as THREE.Color).setHex(jungle ? 0x173b2d : 0x5ea9f0);
@@ -939,6 +1084,9 @@ export class SkyWorldEngine {
   private advanceToLevelTwo(): void {
     this.applyLevelEnvironment(2);
     this.player = createInitialPlayerState();
+    this.applyProgressionBonuses(true);
+    this.stamina = this.maxStamina;
+    this.resetBossEncounter();
     this.enemies = createEnemyStates(this.currentLevel === 2 ? LEVEL_TWO_ENEMY_SPAWNS : ENEMY_SPAWNS);
     this.bolts = createStormBoltPool(BOLT_POOL_SIZE);
     this.crystalsCollected = CRYSTALS.map(() => false);
@@ -956,6 +1104,9 @@ export class SkyWorldEngine {
     this.jumpJustPressed = false;
     this.showBanner('LEVEL 2 UNLOCKED · ANCIENT JUNGLE REALM — Find 10 Ancient Runes!');
     this.setPhase('playing');
+    if (this.platformPaused) this.setPlatformPaused(true);
+    this.callbacks.onLevelComplete?.(1);
+    if (this.platformPaused) this.setPlatformPaused(true);
     this.persistProgress();
     this.snapCameraBehindPlayer();
     this.emitHudSnapshot();
@@ -1003,6 +1154,7 @@ export class SkyWorldEngine {
       elapsedSeconds: this.elapsedRunSeconds,
       damageTaken: this.damageTaken,
       updatedAt: Date.now(),
+      timeOfDay: this.environmentState.timeOfDay,
     });
     this.callbacks.onProgressUpdated?.();
   }
@@ -1022,7 +1174,7 @@ export class SkyWorldEngine {
   }
 
   public resumeGame(): void {
-    if (this.phase !== 'paused') return;
+    if (this.phase !== 'paused' || this.platformPaused) return;
     this.audio.unlock();
     this.audio.setPaused(false);
     this.keysDown.clear();
@@ -1036,6 +1188,8 @@ export class SkyWorldEngine {
     this.currentLevel = 1;
     this.applyLevelEnvironment(1);
     this.player = createInitialPlayerState();
+    this.applyProgressionBonuses(true);
+    this.stamina = this.maxStamina;
     this.enemies = createEnemyStates(this.currentLevel === 2 ? LEVEL_TWO_ENEMY_SPAWNS : ENEMY_SPAWNS);
     this.crystalsCollected = CRYSTALS.map(() => false);
     this.relicsCollected = SKY_RELICS.map(() => false);
@@ -1045,12 +1199,78 @@ export class SkyWorldEngine {
     this.emitHudSnapshot();
   }
 
+  public dodge(): void {
+    if (this.phase !== 'playing') return;
+    const moveX = this.joyX + (this.keysDown.has('KeyD') ? 1 : 0) - (this.keysDown.has('KeyA') ? 1 : 0);
+    const moveZ = this.joyY + (this.keysDown.has('KeyW') ? 1 : 0) - (this.keysDown.has('KeyS') ? 1 : 0);
+    const result = startDodge(this.dodgeState, this.stamina, moveX, moveZ, this.cameraYaw, this.player.yaw);
+    if (!result.started) return;
+    this.dodgeState = result.state;
+    this.stamina = result.stamina;
+    this.recordTutorialAction('dodge');
+    this.player.vx = this.dodgeState.directionX * DODGE_SPEED;
+    this.player.vz = this.dodgeState.directionZ * DODGE_SPEED;
+    this.player.invulnTimer = Math.max(this.player.invulnTimer, this.dodgeState.iframeTimer);
+    this.player.squashX = 1.22;
+    this.player.squashY = 0.78;
+    this.spawnBurst(this.player.x, this.player.y + 0.15, this.player.z, 10, 0xcbd5e1, 2.6, 0.38);
+  }
+
+  public grapple(): void {
+    if (this.phase !== 'playing') return;
+    if (this.grappleState.active) { this.grappleState.active = false; this.grappleRope.visible = false; return; }
+    this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
+    const hits = this.raycaster.intersectObjects(this.grappleAnchorMeshes.map((entry) => entry.mesh), false);
+    const hitId = hits[0]?.object.userData.grappleAnchorId as string | undefined;
+    const anchorDef = this.grappleAnchorMeshes.find((entry) => entry.def.id === hitId)?.def ?? null;
+    // Authored world anchors are enabled by default; the pure grapple rule also supports disabled runtime anchors.
+    const anchor = anchorDef ? { ...anchorDef, enabled: true } : null;
+    const bonuses = getSkillBonuses(this.progression);
+    const result = beginGrapple(this.player, anchor, this.grappleState, this.stamina, GRAPPLE_MAX_RANGE * bonuses.grappleRangeMultiplier, 2.4 * bonuses.grappleCooldownMultiplier);
+    if (!result.started) return;
+    this.grappleState = result.state;
+    this.stamina = result.stamina;
+    this.recordTutorialAction('grapple');
+    this.grappleRope.visible = true;
+  }
+
+  private updateGrappleRope(): void {
+    if (!this.grappleState.active || !this.grappleState.anchorId) {
+      this.grappleRope.visible = false;
+      return;
+    }
+    const anchor = this.grappleAnchorMeshes.find((entry) => entry.def.id === this.grappleState.anchorId)?.def;
+    if (!anchor) { this.grappleRope.visible = false; return; }
+    const attribute = this.grappleRope.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const count = attribute.count;
+    const currentDistance = distance3D(this.player, anchor);
+    const tension = THREE.MathUtils.clamp((this.grappleState.ropeLength - currentDistance) / Math.max(1, this.grappleState.ropeLength * 0.72), 0, 1);
+    const ropeMaterial = this.grappleRope.material as THREE.LineBasicMaterial;
+    ropeMaterial.opacity = 0.68 + 0.26 * (0.5 + 0.5 * Math.sin(this.worldTime * 11 + tension * 4));
+    ropeMaterial.color.setHSL(0.12 - tension * 0.075, 0.95, 0.62);
+    for (let i = 0; i < count; i++) {
+      const t = i / (count - 1);
+      const sag = Math.sin(t * Math.PI) * Math.min(1.8, this.grappleState.ropeLength * 0.055) * (1 - tension * 0.82);
+      attribute.setXYZ(i,
+        THREE.MathUtils.lerp(this.player.x, anchor.x, t),
+        THREE.MathUtils.lerp(this.player.y + 1.1, anchor.y, t) - sag,
+        THREE.MathUtils.lerp(this.player.z, anchor.z, t),
+      );
+    }
+    attribute.needsUpdate = true;
+    this.grappleRope.visible = true;
+  }
+
   public attack(): void {
     if (this.phase !== 'playing' || this.attackCooldown > 0) return;
     const weapon = WEAPONS[this.inventory.equippedWeapon];
-    this.attackCooldown = weapon.cooldownSeconds;
+    const skillBonuses = getSkillBonuses(this.progression);
+    this.comboCount = this.comboWindowTimer > 0 ? Math.min(3, this.comboCount + 1) : 1;
+    this.comboWindowTimer = 0.78 + skillBonuses.comboWindowBonus;
+    this.attackCooldown = weapon.cooldownSeconds * skillBonuses.attackSpeedMultiplier;
+    this.recordTutorialAction('attack');
     this.attackAnimTimer = 0.38;
-    const targets = this.enemies.filter((enemy) => !enemy.defeated).map((enemy) => ({
+    const targets = this.enemies.filter((enemy) => !enemy.defeated && isEnemySpawnActive(enemy.def, this.environmentState.isNight)).map((enemy) => ({
       id: enemy.def.id,
       x: enemy.x,
       z: enemy.z,
@@ -1058,15 +1278,41 @@ export class SkyWorldEngine {
       maxHealth: enemy.maxHealth,
       alive: !enemy.defeated,
     }));
+    if (this.currentLevel === 2 && !this.boss.defeated) {
+      targets.push({ id: this.boss.id, x: this.boss.x, z: this.boss.z, health: this.boss.health, maxHealth: this.boss.maxHealth, alive: true });
+    }
     const hits = resolveMeleeAttack(this.inventory, {
       x: this.player.x, z: this.player.z, yaw: this.player.yaw,
     }, targets);
     for (const hit of hits) {
       {
+        if (hit.targetId === this.boss.id) {
+          const airborneMultiplier = this.player.grounded ? 1 : skillBonuses.airborneDamageMultiplier;
+          const comboMultiplier = 1 + Math.max(0, this.comboCount - 1) * 0.035;
+          const bossDamage = Math.max(1, Math.round(hit.damage * skillBonuses.damageMultiplier * airborneMultiplier * comboMultiplier));
+          damageBoss(this.boss, bossDamage);
+          this.bossVisual.healthBar.visible = true;
+          if (this.boss.defeated) {
+            this.inventory = recordBossDefeat(this.inventory, this.boss.id);
+            saveAdventureInventory(this.inventory);
+            this.unlockAchievement('first_boss');
+            this.bossVisual.group.visible = false;
+            this.spawnBurst(this.boss.x, this.boss.y, this.boss.z, 48, 0xa78bfa, 8.0, 1.8);
+            this.awardExperience(XP_REWARDS.boss);
+            this.showBanner('SKY WARDEN DEFEATED · Ancient Gate unlocked!');
+          } else {
+            this.showBanner(`Sky Warden · ${this.boss.health} / ${this.boss.maxHealth} HP`);
+          }
+          continue;
+        }
         const enemy = this.enemies.find((entry) => entry.def.id === hit.targetId);
         if (!enemy) continue;
-        enemy.health = Math.max(0, enemy.health - hit.damage);
+        const airborneMultiplier = this.player.grounded ? 1 : skillBonuses.airborneDamageMultiplier;
+        const comboMultiplier = 1 + Math.max(0, this.comboCount - 1) * 0.035;
+        const damage = Math.min(enemy.health, Math.max(1, Math.round(hit.damage * skillBonuses.damageMultiplier * airborneMultiplier * comboMultiplier)));
+        enemy.health = Math.max(0, enemy.health - damage);
         if (enemy.health <= 0) {
+          this.awardExperience(XP_REWARDS.enemy);
           enemy.defeated = true;
           enemy.phase = 'recover';
           this.spawnBurst(enemy.x, enemy.y, enemy.z, 14, 0xfbbf24, 4.4, 0.9);
@@ -1079,11 +1325,13 @@ export class SkyWorldEngine {
           saveAdventureInventory(this.inventory);
           this.showBanner(this.currentLevel === 2 ? 'Jungle creature defeated · material collected!' : 'Storm enemy defeated · material collected!');
         } else {
-          this.showBanner(`Hit ${enemy.def.id} for ${hit.damage}`);
+          this.showBanner(`Hit ${enemy.def.id} for ${damage}`);
         }
       }
     }
     if (hits.length === 0) {
+      this.comboCount = 0;
+      this.comboWindowTimer = 0;
       this.spawnBurst(this.player.x + Math.sin(this.player.yaw) * 1.5, this.player.y + 1, this.player.z + Math.cos(this.player.yaw) * 1.5, 4, 0x93c5fd, 2.4, 0.45);
     }
     this.emitHudSnapshot();
@@ -1114,16 +1362,20 @@ export class SkyWorldEngine {
 
   public usePotion(): void {
     if (this.phase !== 'playing') return;
-    const result = useHealingPotion(this.inventory, this.player.hp, this.player.maxHp);
+    const healAmount = 40 * getSkillBonuses(this.progression).potionHealMultiplier;
+    const previousHp = this.player.hp;
+    const result = useHealingPotion(this.inventory, this.player.hp, this.player.maxHp, healAmount);
     if (!result.used) {
+      if (this.inventory.healingPotions > 0 && this.player.hp >= this.player.maxHp) this.recordTutorialAction('heal');
       this.showBanner(this.inventory.healingPotions <= 0 ? 'No healing potions remaining' : 'Health is already full');
       return;
     }
     this.inventory = result.inventory;
     this.player.hp = result.hp;
+    this.recordTutorialAction('heal');
     saveAdventureInventory(this.inventory);
     this.spawnBurst(this.player.x, this.player.y + 1, this.player.z, 16, 0x34d399, 3.8, 0.9);
-    this.showBanner('Healing potion used · +40 HP');
+    this.showBanner(`Healing potion used · +${Math.round(result.hp - previousHp)} HP`);
     this.emitHudSnapshot();
   }
 
@@ -1146,6 +1398,7 @@ export class SkyWorldEngine {
   public rotateCameraByDelta(dx: number, dy: number): void {
     const sens = 0.0045 * this.settings.cameraSensitivity;
     this.cameraYaw -= dx * sens;
+    if (Math.abs(dx) + Math.abs(dy) > 3) this.recordTutorialAction('camera');
     this.cameraPitch = THREE.MathUtils.clamp(this.cameraPitch + dy * sens, 0.12, 0.88);
     this.manualCameraCooldown = 1.1;
   }
@@ -1180,6 +1433,9 @@ export class SkyWorldEngine {
       return;
     }
 
+    if (e.code === 'KeyG' && this.phase === 'playing') { e.preventDefault(); this.grapple(); return; }
+    if ((e.code === 'ControlLeft' || e.code === 'ControlRight' || e.code === 'AltLeft' || e.code === 'AltRight') && this.phase === 'playing') { e.preventDefault(); this.dodge(); return; }
+
     if (e.code === 'KeyF' && this.phase === 'playing') {
       e.preventDefault();
       this.attack();
@@ -1213,11 +1469,14 @@ export class SkyWorldEngine {
     this.joyX = 0;
     this.joyY = 0;
     this.pointerDragging = false;
+    this.grappleState.active = false;
+    if (this.grappleRope) this.grappleRope.visible = false;
   };
 
   private handlePointerDown = (e: PointerEvent) => {
     if (e.target !== this.renderer.domElement) return;
     this.audio.unlock();
+    if (e.button === 2) { e.preventDefault(); this.grapple(); return; }
     this.pointerDragging = true;
     this.lastPointerX = e.clientX;
     this.lastPointerY = e.clientY;
@@ -1233,6 +1492,8 @@ export class SkyWorldEngine {
     const dy = this.rotatedLandscape ? -rawDx : rawDy;
     this.rotateCameraByDelta(dx, dy);
   };
+
+  private handleContextMenu = (e: Event) => { e.preventDefault(); };
 
   private handlePointerUp = () => {
     this.pointerDragging = false;
@@ -1265,6 +1526,7 @@ export class SkyWorldEngine {
     window.addEventListener('blur', this.handleBlur);
     window.addEventListener('resize', this.handleResize);
     this.renderer.domElement.addEventListener('pointerdown', this.handlePointerDown);
+    this.renderer.domElement.addEventListener('contextmenu', this.handleContextMenu);
     window.addEventListener('pointermove', this.handlePointerMove);
     window.addEventListener('pointerup', this.handlePointerUp);
     this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost);
@@ -1320,6 +1582,7 @@ export class SkyWorldEngine {
     this.updateAdaptiveResolution(rawDt, dt);
 
     this.worldTime += dt;
+    this.updateEnvironmentCycle(dt);
 
     if (this.bannerTimer > 0) {
       this.bannerTimer -= dt;
@@ -1332,6 +1595,7 @@ export class SkyWorldEngine {
 
     this.syncVisualsFromState(dt);
     this.updateParticlesAndClouds(dt);
+    this.weatherParticles.update(dt, this.player, this.weatherState);
     this.updateCamera(dt);
 
     // Move sun shadow frustum and cool rim light around player/camera focus
@@ -1339,7 +1603,14 @@ export class SkyWorldEngine {
     const focusY = this.phase === 'title' ? 2 : this.player.y;
     const focusZ = this.phase === 'title' ? -35 : this.player.z;
     this.sunLight.target.position.set(focusX, focusY, focusZ);
-    this.sunLight.position.set(focusX + 35, focusY + 55, focusZ + 28);
+    const sunElevation = this.environmentState.sunElevation;
+    const sunAzimuth = this.environmentState.sunAzimuth;
+    const sunHorizontal = Math.cos(Math.asin(THREE.MathUtils.clamp(sunElevation, -1, 1)));
+    this.sunLight.position.set(
+      focusX + Math.cos(sunAzimuth) * sunHorizontal * 90,
+      focusY + sunElevation * 90,
+      focusZ + Math.sin(sunAzimuth) * sunHorizontal * 90,
+    );
     this.rimLight.target.position.set(focusX, focusY, focusZ);
     this.rimLight.position.set(focusX - 38, focusY + 22, focusZ - 32);
 
@@ -1347,7 +1618,8 @@ export class SkyWorldEngine {
 
     if (this.phase === 'playing') {
       this.hudEmitAccum += dt;
-      if (this.hudEmitAccum >= 0.1) {
+      const hudInterval = this.settings.graphicsQuality === 'low' ? 0.2 : 0.1;
+      if (this.hudEmitAccum >= hudInterval) {
         this.hudEmitAccum = 0;
         this.emitHudSnapshot();
       }
@@ -1358,6 +1630,12 @@ export class SkyWorldEngine {
 
   private stepGameplay(dt: number): void {
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
+    this.comboWindowTimer = Math.max(0, this.comboWindowTimer - dt);
+    if (this.comboWindowTimer <= 0) this.comboCount = 0;
+    this.dodgeState = stepDodge(this.dodgeState, dt);
+    this.grappleState = stepGrappleState(this.grappleState, dt);
+    const skillBonuses = getSkillBonuses(this.progression);
+    this.stamina = Math.min(this.maxStamina, this.stamina + 13 * skillBonuses.staminaRegenMultiplier * dt);
     if (this.hitstopTimer > 0) {
       this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
       return;
@@ -1378,6 +1656,7 @@ export class SkyWorldEngine {
     if (this.keysDown.has('KeyE')) this.cameraYaw -= 1.9 * dt;
 
     const jumpHeld = this.keysDown.has('Space') || this.touchJumpHeld;
+    if (Math.hypot(moveX, moveZ) > 0.15) this.recordTutorialAction('move');
     const sprintHeld =
       this.keysDown.has('ShiftLeft') ||
       this.keysDown.has('ShiftRight') ||
@@ -1387,6 +1666,28 @@ export class SkyWorldEngine {
     for (const snap of movingSnaps) {
       const m = this.movingPlatformMeshes.get(snap.id);
       if (m) m.position.set(snap.x, snap.yTop - snap.height * 0.5, snap.z);
+    }
+
+    if (this.dodgeState.timer > 0) {
+      this.player.vx = this.dodgeState.directionX * DODGE_SPEED;
+      this.player.vz = this.dodgeState.directionZ * DODGE_SPEED;
+      this.player.invulnTimer = Math.max(this.player.invulnTimer, this.dodgeState.iframeTimer);
+    }
+    if (this.grappleState.active && this.grappleState.anchorId) {
+      const anchor = this.grappleAnchorMeshes.find((entry) => entry.def.id === this.grappleState.anchorId)?.def;
+      if (anchor) {
+        const distance = distance3D(this.player, anchor);
+        if (distance > GRAPPLE_MAX_RANGE + 3 || distance < 2.2) {
+          this.grappleState.active = false;
+        } else {
+          const acceleration = computeGrappleAcceleration(this.player, anchor);
+          this.player.vx += acceleration.x * dt;
+          this.player.vy += acceleration.y * dt;
+          this.player.vz += acceleration.z * dt;
+          const velocity = clampGrappleVelocity({ x: this.player.vx, y: this.player.vy, z: this.player.vz });
+          this.player.vx = velocity.x; this.player.vy = velocity.y; this.player.vz = velocity.z;
+        }
+      } else this.grappleState.active = false;
     }
 
     const prevIsland = this.player.currentIslandId;
@@ -1399,11 +1700,16 @@ export class SkyWorldEngine {
         jumpJustPressed: this.jumpJustPressed,
         jumpHeld,
         sprintHeld,
+        weatherWindX: this.weatherState.windX,
+        weatherWindZ: this.weatherState.windZ,
+        glideFallMultiplier: skillBonuses.glideFallMultiplier,
       },
       dt,
       movingSnaps,
     );
     this.jumpJustPressed = false;
+    if (physEvents.jumped) this.recordTutorialAction('jump');
+    this.updateGrappleRope();
 
     // Smoothly rotate third-person camera behind player direction unless manually orbiting or stepping back
     if (this.manualCameraCooldown > 0) {
@@ -1498,6 +1804,7 @@ export class SkyWorldEngine {
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 15);
       this.spawnBurst(cp.x, cp.y + 0.9, cp.z, 14, 0x38bdf8, 4.4, 1.0);
       this.showBanner(`Checkpoint ${cp.id} Saved (+15 HP)`);
+      this.awardExperience(XP_REWARDS.quest);
       this.persistProgress();
       this.emitHudSnapshot();
     }
@@ -1513,6 +1820,8 @@ export class SkyWorldEngine {
         }
       }
       const rCount = this.relicsCollected.filter(Boolean).length;
+      this.awardExperience(XP_REWARDS.relic * newRelics.length);
+      if (rCount === TOTAL_RELICS) this.unlockAchievement('relic_collector');
       this.showBanner(`Golden Sky Relic ${rCount}/${TOTAL_RELICS} (+150)`);
       this.persistProgress();
       this.emitHudSnapshot();
@@ -1530,7 +1839,11 @@ export class SkyWorldEngine {
         }
       }
       const count = this.crystalsCollected.filter(Boolean).length;
+      this.awardExperience(XP_REWARDS.crystal * newlyCollected.length);
+      if (count > 0 && count === newlyCollected.length) this.unlockAchievement('first_crystal');
+      if (count === TOTAL_CRYSTALS) this.unlockAchievement('all_crystals');
       if (count === TOTAL_CRYSTALS && !this.portalUnlocked) {
+        this.awardExperience(XP_REWARDS.quest);
         this.portalUnlocked = true;
         this.audio.playPortalActivate();
         this.cameraTrauma = Math.min(1, this.cameraTrauma + 0.35);
@@ -1557,8 +1870,25 @@ export class SkyWorldEngine {
       }
     }
 
+    // The Sky Warden guards the Level 2 gate. Its windup is telegraphed and dodge i-frames are respected.
+    if (this.currentLevel === 2 && !this.boss.defeated) {
+      const bossEvents = stepBoss(this.boss, {
+        x: this.player.x, y: this.player.y, z: this.player.z,
+        invulnerable: this.player.invulnTimer > 0,
+      }, dt);
+      if (bossEvents.telegraph) this.showBanner('SKY WARDEN · Incoming charge! Dodge the marked attack!');
+      if (bossEvents.attack) {
+        this.audio.playEnemyWarning();
+        this.spawnBurst(this.boss.x, this.boss.y + 0.4, this.boss.z, 10, 0xa78bfa, 3.2, 0.55);
+      }
+      if (bossEvents.playerDamage > 0) {
+        this.applyPlayerDamage(bossEvents.playerDamage, bossEvents.knockbackX, bossEvents.knockbackZ, false);
+      }
+    }
+
     // Enemy AI & Storm Bolts
-    const aiEvents = stepEnemiesAndBolts(this.enemies, this.bolts, this.player, dt, this.worldTime);
+    const activeEnemies = this.enemies.filter((enemy) => isEnemySpawnActive(enemy.def, this.environmentState.isNight));
+    const aiEvents = stepEnemiesAndBolts(activeEnemies, this.bolts, this.player, dt, this.worldTime);
     if (aiEvents.telegraphsStarted.length > 0) {
       this.audio.playEnemyWarning();
     }
@@ -1573,7 +1903,9 @@ export class SkyWorldEngine {
 
     // Portal Victory Check
     if (this.phase === 'playing' && checkPortalEntry(this.player, PORTAL_DEF, this.portalUnlocked)) {
-      if (getPortalProgression(this.currentLevel) === 'advance-to-level-two') {
+      if (this.currentLevel === 2 && !this.boss.defeated) {
+        this.showBanner('The Sky Warden still guards the Ancient Gate!');
+      } else if (getPortalProgression(this.currentLevel) === 'advance-to-level-two') {
         this.advanceToLevelTwo();
       } else {
         this.finishRun('victory');
@@ -1590,8 +1922,9 @@ export class SkyWorldEngine {
     if (this.phase !== 'playing') return;
     if (!fromVoid && this.player.invulnTimer > 0) return;
 
-    this.player.hp = Math.max(0, this.player.hp - damage);
-    this.damageTaken += damage;
+    const appliedDamage = Math.max(1, Math.round(damage * (1 - getSkillBonuses(this.progression).damageReduction)));
+    this.player.hp = Math.max(0, this.player.hp - appliedDamage);
+    this.damageTaken += appliedDamage;
     this.player.invulnTimer = 1.25;
     this.hitstopTimer = 0.05;
     this.cameraTrauma = Math.min(1, this.cameraTrauma + 0.55);
@@ -1627,6 +1960,11 @@ export class SkyWorldEngine {
     const prevBest = this.bestScore;
     this.bestScore = saveBestScore(finalScore);
     if (outcome === 'victory') {
+      this.inventory = addMaterial(this.inventory, 'sky_shard', 5);
+      saveAdventureInventory(this.inventory);
+      this.pendingDoubleRewardShards = 5;
+      this.doubleRewardClaimed = false;
+      this.awardExperience(XP_REWARDS.levelComplete);
       saveBestTime(this.elapsedRunSeconds);
       saveUnlockedLand(TOTAL_ISLANDS);
       clearSavedJourney();
@@ -1639,6 +1977,7 @@ export class SkyWorldEngine {
     this.keysDown.clear();
     this.setPhase(outcome);
     this.emitHudSnapshot();
+    if (outcome === 'victory') this.callbacks.onLevelComplete?.(this.currentLevel);
 
     const activeIslands = this.getActiveIslands();
     const isl = activeIslands.find((i) => i.id === this.player.currentIslandId) ?? activeIslands[0];
@@ -1660,8 +1999,98 @@ export class SkyWorldEngine {
     });
   }
 
+  private collectWeatherMaterials(): void {
+    const seen = new Set<THREE.MeshStandardMaterial>();
+    this.scene.traverse((object) => {
+      if (!(object as THREE.Mesh).isMesh) return;
+      const mesh = object as THREE.Mesh;
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of materials) {
+        if (!(material instanceof THREE.MeshStandardMaterial) || seen.has(material)) continue;
+        seen.add(material);
+        this.wettableMaterials.push({ material, roughness: material.roughness });
+      }
+    });
+  }
+
+  private applyWeatherSurfaceState(kind: WeatherState['kind']): void {
+    if (kind === this.lastWetWeatherKind) return;
+    this.lastWetWeatherKind = kind;
+    const wet = kind === 'rain' || kind === 'storm';
+    const wetFactor = kind === 'storm' ? 0.42 : 0.3;
+    for (const entry of this.wettableMaterials) {
+      entry.material.roughness = wet
+        ? Math.max(0.08, entry.roughness * (1 - wetFactor))
+        : entry.roughness;
+    }
+  }
+
+  private updateEnvironmentCycle(dt: number): void {
+    // A 0.28 phase offset starts a new adventure in daylight while preserving a full 9-minute cycle.
+    this.environmentState = sampleEnvironmentCycle(151.2 / Math.max(0.05, this.settings.cycleSpeed) + this.worldTime, { cycleDurationSeconds: 540, speed: this.settings.cycleSpeed, fixedTime: this.settings.fixedTimeOfDay });
+    const state = this.environmentState;
+    const palette = state.palette;
+    this.skyMat.uniforms.uZenith.value.setHex(palette.zenith);
+    this.skyMat.uniforms.uMidSky.value.setHex(palette.midSky);
+    this.skyMat.uniforms.uHorizon.value.setHex(palette.horizon);
+    this.skyMat.uniforms.uSunGlow.value.setHex(palette.sunGlow);
+    const sun = new THREE.Vector3(
+      Math.cos(state.sunAzimuth) * Math.cos(Math.asin(state.sunElevation)),
+      state.sunElevation,
+      Math.sin(state.sunAzimuth) * Math.cos(Math.asin(state.sunElevation)),
+    ).normalize();
+    (this.skyMat.uniforms.uSunDir.value as THREE.Vector3).copy(sun);
+    this.moonMesh.position.copy(this.playerRig.root.position).addScaledVector(sun, -250);
+    this.moonMesh.visible = state.moonVisibility > 0.05;
+    this.starField.position.copy(this.playerRig.root.position);
+    this.starField.visible = state.starVisibility > 0.02;
+    this.starField.material.opacity = state.starVisibility * 0.9;
+    this.sunLight.position.copy(sun).multiplyScalar(90).add(this.playerRig.root.position);
+    this.sunLight.intensity = palette.sunIntensity;
+    this.sunLight.color.setHex(palette.sunGlow);
+    this.hemiLight.color.setHex(palette.zenith);
+    this.hemiLight.intensity = palette.hemisphereIntensity + (this.lightningFlashTimer > 0 ? 2.8 * (this.lightningFlashTimer / 0.18) : 0);
+    this.renderer.toneMappingExposure = palette.exposure;
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      this.scene.fog.color.setHex(palette.fog);
+      this.scene.fog.density = palette.fogDensity;
+    }
+    const islands = this.getActiveIslands();
+    const island = islands.find((entry) => entry.id === this.player.currentIslandId) ?? islands[0];
+    this.weatherState = this.settings.weatherEnabled
+      ? chooseWeather(island.theme, island.id + Math.floor(this.worldTime / 180))
+      : sampleWeather('clear');
+    this.audio.updateWeather(this.weatherState.kind, this.weatherState.intensity);
+    this.audio.setNightAmbience(state.isNight);
+    this.applyWeatherSurfaceState(this.weatherState.kind);
+    const nightGlow = 1 + state.starVisibility * 1.7;
+    for (const crystal of this.crystalVisuals) {
+      (crystal.gem.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.45 * nightGlow;
+      (crystal.ring.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.25 * nightGlow;
+      (crystal.beam.material as THREE.MeshBasicMaterial).opacity = 0.11 * nightGlow;
+      if (crystal.light) crystal.light.intensity = 1.2 * nightGlow;
+    }
+    const lightningBucket = Math.floor(this.worldTime);
+    if (this.weatherState.kind === 'storm' && lightningBucket !== this.lightningBucket) {
+      this.lightningBucket = lightningBucket;
+      const strikeRoll = Math.abs(Math.sin(lightningBucket * 78.233 + island.id * 12.9898));
+      if (strikeRoll < this.weatherState.lightningChancePerSecond) {
+        this.lightningFlashTimer = 0.18;
+        this.audio.playThunder();
+      }
+    }
+    this.lightningFlashTimer = Math.max(0, this.lightningFlashTimer - dt);
+    // Weather influences atmospheric visibility and sunlight without adding per-frame allocations.
+    if (this.scene.fog instanceof THREE.FogExp2 && this.weatherState.intensity > 0) {
+      this.scene.fog.density = palette.fogDensity + (1 - this.weatherState.visibility) * 0.0022;
+    }
+    if (this.weatherState.kind === 'storm') this.sunLight.intensity *= 0.72;
+    if (this.weatherState.kind === 'dust') this.sunLight.intensity *= 0.86;
+  }
+
   private syncVisualsFromState(dt: number): void {
     this.skyMat.uniforms.uTime.value = this.worldTime;
+    this.updateBossVisual(dt);
 
     // Gentle low-poly canopy motion gives each island a living, hand-crafted feel.
     for (const target of this.windSwayTargets) {
@@ -1679,6 +2108,8 @@ export class SkyWorldEngine {
     // Update Player Rig position, rotation, squash-and-stretch, and procedural gait
     this.playerRig.root.position.set(this.player.x, this.visualPlayerY, this.player.z);
     this.playerRig.bodyPivot.rotation.y = this.player.yaw;
+    const dodgeProgress = this.dodgeState.timer > 0 ? 1 - this.dodgeState.timer / DODGE_DURATION : 0;
+    this.playerRig.bodyPivot.rotation.x = this.dodgeState.timer > 0 ? Math.sin(dodgeProgress * Math.PI) * Math.PI * 2 : 0;
     this.playerRig.bodyPivot.scale.set(
       this.player.squashX,
       this.player.squashY,
@@ -1840,8 +2271,9 @@ export class SkyWorldEngine {
       const e = this.enemies[i];
       const vis = this.sentinelVisuals.get(e.def.id);
       if (!vis) continue;
-      vis.group.visible = !e.defeated;
-      if (e.defeated) continue;
+      const activeAtThisTime = isEnemySpawnActive(e.def, this.environmentState.isNight);
+      vis.group.visible = !e.defeated && activeAtThisTime;
+      if (e.defeated || !activeAtThisTime) continue;
       vis.group.position.set(e.x, e.y, e.z);
       vis.group.rotation.y = e.yaw;
       const healthRatio = THREE.MathUtils.clamp(e.health / Math.max(1, e.maxHealth), 0, 1);
@@ -2041,6 +2473,224 @@ export class SkyWorldEngine {
     this.camera.lookAt(_camTarget);
   }
 
+  private resetBossEncounter(): void {
+    this.boss = createSkyWardenBoss();
+    if (this.inventory.defeatedBossIds.includes(this.boss.id)) {
+      this.boss.health = 0;
+      this.boss.defeated = true;
+      this.boss.phase = 'defeated';
+    }
+    if (this.bossVisual) this.bossVisual.group.visible = this.currentLevel === 2 && !this.boss.defeated;
+  }
+
+  private updateBossVisual(dt: number): void {
+    if (!this.bossVisual) return;
+    const visual = this.bossVisual;
+    visual.group.visible = this.currentLevel === 2 && !this.boss.defeated;
+    if (!visual.group.visible) return;
+    visual.group.position.set(this.boss.x, this.boss.y + Math.sin(this.worldTime * 1.7) * 0.18, this.boss.z);
+    visual.core.rotation.y += dt * 1.8;
+    visual.outerRing.rotation.z += dt * (this.boss.phase === 'charge' ? 2.8 : 0.65);
+    visual.wings.rotation.y += dt * (this.boss.phase === 'charge' ? 3.2 : 0.9);
+    visual.telegraphRing.visible = this.boss.phase === 'windup';
+    visual.healthBar.visible = this.boss.phase !== 'dormant' || this.boss.health < this.boss.maxHealth;
+    const ratio = THREE.MathUtils.clamp(this.boss.health / this.boss.maxHealth, 0, 1);
+    visual.healthFill.scale.x = ratio;
+    visual.healthFill.position.x = -(1 - ratio) * 0.5;
+    visual.coreMat.emissiveIntensity = this.boss.phase === 'charge' ? 1.8 : 1.1;
+  }
+
+  private unlockAchievement(id: string): void {
+    this.callbacks.onAchievementUnlocked?.(id);
+  }
+
+  private get maxStamina(): number {
+    return 100 + getSkillBonuses(this.progression).staminaMaxBonus;
+  }
+
+  private applyProgressionBonuses(refill: boolean): void {
+    const bonuses = getSkillBonuses(this.progression);
+    const nextMaxHp = 100 + bonuses.maxHpBonus;
+    const hpIncrease = nextMaxHp - this.player.maxHp;
+    this.player.maxHp = nextMaxHp;
+    this.player.hp = refill
+      ? nextMaxHp
+      : Math.max(0, Math.min(nextMaxHp, this.player.hp + Math.max(0, hpIncrease)));
+    this.stamina = refill ? this.maxStamina : Math.min(this.maxStamina, this.stamina);
+  }
+
+  private awardExperience(amount: number): void {
+    const result = awardExperienceState(this.progression, amount);
+    if (result.gained <= 0) return;
+    const previousLevel = this.progression.level;
+    this.progression = result.state;
+    saveProgressionState(this.progression);
+    if (previousLevel < 10 && this.progression.level >= 10) this.unlockAchievement('player_level_10');
+    if (previousLevel < 30 && this.progression.level >= 30) this.unlockAchievement('player_level_30');
+    if (result.levelsGained > 0) {
+      this.applyProgressionBonuses(false);
+      this.showBanner(`LEVEL UP! Player level ${this.progression.level} · ${result.levelsGained} skill point(s) earned`);
+    }
+    this.callbacks.onProgressUpdated?.();
+    this.emitHudSnapshot();
+  }
+
+  public purchaseSkill(skillId: SkillId): boolean {
+    const result = purchaseProgressionSkill(this.progression, skillId);
+    if (!result.purchased) {
+      this.showBanner(result.reason === 'prerequisite' ? 'Unlock the prerequisite skill first' : 'Skill point required');
+      return false;
+    }
+    this.progression = result.state;
+    saveProgressionState(this.progression);
+    this.applyProgressionBonuses(false);
+    this.showBanner('Skill unlocked · passive bonus applied');
+    this.callbacks.onProgressUpdated?.();
+    this.emitHudSnapshot();
+    return true;
+  }
+
+  public respecSkills(): boolean {
+    const result = respecProgressionSkills(this.progression, this.inventory.materials.sky_shard, SKILL_RESPEC_COST);
+    if (!result.respeced) {
+      this.showBanner(`Respec requires ${SKILL_RESPEC_COST} Sky Shards`);
+      return false;
+    }
+    this.progression = result.state;
+    this.inventory = { ...this.inventory, materials: { ...this.inventory.materials, sky_shard: result.remainingSkyShards } };
+    saveProgressionState(this.progression);
+    saveAdventureInventory(this.inventory);
+    this.applyProgressionBonuses(false);
+    this.callbacks.onProgressUpdated?.();
+    this.emitHudSnapshot();
+    return true;
+  }
+
+  public setPlatformPaused(paused: boolean): void {
+    this.platformPaused = paused;
+    if (paused) {
+      if (this.phase === 'playing') {
+        this.hostPauseOwned = true;
+        this.pauseGame();
+      }
+    } else if (this.hostPauseOwned || this.adPausedFromPlaying) {
+      this.hostPauseOwned = false;
+      this.adPausedFromPlaying = false;
+      if (this.phase === 'paused') this.resumeGame();
+    }
+  }
+
+  public setPlatformAudioEnabled(enabled: boolean): void {
+    this.platformAudioEnabled = enabled;
+    this.audio.setPlatformAudioEnabled(enabled && !this.adAudioMuted);
+  }
+
+  public pauseForAd(): void {
+    if (this.phase === 'playing') {
+      this.adPausedFromPlaying = true;
+      this.pauseGame();
+    }
+    this.adAudioMuted = true;
+    this.audio.setPlatformAudioEnabled(false);
+  }
+
+  public resumeAfterAd(): void {
+    this.adAudioMuted = false;
+    this.audio.setPlatformAudioEnabled(this.platformAudioEnabled);
+    if (this.adPausedFromPlaying && !this.platformPaused && this.phase === 'paused') {
+      this.adPausedFromPlaying = false;
+      this.resumeGame();
+    }
+  }
+
+  public canRewardedRevive(): boolean {
+    return !this.rewardedReviveUsed;
+  }
+
+  public canDoubleRewardWithAd(): boolean {
+    return this.pendingDoubleRewardShards > 0 && !this.doubleRewardClaimed;
+  }
+
+  public reviveAfterRewardedAd(): boolean {
+    if (this.phase !== 'defeat' || this.rewardedReviveUsed) return false;
+    this.rewardedReviveUsed = true;
+    respawnAtCheckpoint(this.player, CHECKPOINTS);
+    this.player.hp = Math.max(35, Math.round(this.player.maxHp * 0.55));
+    this.player.invulnTimer = 2.2;
+    this.stamina = this.maxStamina;
+    this.bolts = createStormBoltPool(BOLT_POOL_SIZE);
+    this.setPhase('playing');
+    if (this.platformPaused) this.setPlatformPaused(true);
+    this.showBanner('REWARDED REVIVE · The journey continues!');
+    this.persistProgress();
+    this.emitHudSnapshot();
+    return true;
+  }
+
+  public grantRewardedPotion(): void {
+    this.inventory = { ...this.inventory, healingPotions: Math.min(99, this.inventory.healingPotions + 1) };
+    saveAdventureInventory(this.inventory);
+    this.showBanner('Reward claimed · +1 Healing Potion');
+    this.emitHudSnapshot();
+  }
+
+  public doubleLevelRewardAfterAd(): boolean {
+    if (this.phase !== 'victory' || this.doubleRewardClaimed || this.pendingDoubleRewardShards <= 0) return false;
+    this.doubleRewardClaimed = true;
+    this.inventory = addMaterial(this.inventory, 'sky_shard', this.pendingDoubleRewardShards);
+    saveAdventureInventory(this.inventory);
+    this.pendingDoubleRewardShards = 0;
+    this.showBanner('Reward doubled · +5 Sky Shards');
+    this.emitHudSnapshot();
+    return true;
+  }
+
+  public claimDailyReward(): boolean {
+    const result = claimDailyRewardState(this.progression);
+    if (!result.reward) return false;
+    this.progression = result.state;
+    this.inventory = {
+      ...this.inventory,
+      materials: { ...this.inventory.materials, sky_shard: Math.min(999, this.inventory.materials.sky_shard + result.reward.skyShards) },
+      healingPotions: Math.min(99, this.inventory.healingPotions + result.reward.potions),
+    };
+    saveProgressionState(this.progression);
+    saveAdventureInventory(this.inventory);
+    this.applyProgressionBonuses(false);
+    this.callbacks.onProgressUpdated?.();
+    this.emitHudSnapshot();
+    return true;
+  }
+
+  /** Call when a future/active boss encounter reaches its defeated state. */
+  public awardBossDefeatExperience(): void {
+    this.awardExperience(XP_REWARDS.boss);
+  }
+
+  public recordTutorialAction(action: TutorialAction): void {
+    const current = readTutorialProgress(this.progression);
+    const next = advanceTutorial(current, action);
+    if (next.step === current.step && next.completed === current.completed) return;
+    this.progression = saveTutorialProgress(this.progression, next);
+    saveProgressionState(this.progression);
+    this.callbacks.onProgressUpdated?.();
+    this.emitHudSnapshot();
+  }
+
+  public skipTutorial(): void {
+    this.progression = saveTutorialProgress(this.progression, skipTutorialProgress());
+    saveProgressionState(this.progression);
+    this.callbacks.onProgressUpdated?.();
+    this.emitHudSnapshot();
+  }
+
+  public replayTutorial(): void {
+    this.progression = saveTutorialProgress(this.progression, replayTutorialProgress());
+    saveProgressionState(this.progression);
+    this.callbacks.onProgressUpdated?.();
+    this.emitHudSnapshot();
+  }
+
   private emitHudSnapshot(): void {
     const count = this.crystalsCollected.filter(Boolean).length;
     const relicCount = this.relicsCollected.filter(Boolean).length;
@@ -2058,10 +2708,76 @@ export class SkyWorldEngine {
             this.player.activeCheckpointId,
             relicCount,
           );
+    const mapIslands = activeIslands.map((island) => ({
+      id: island.id, name: island.name, x: island.x, z: island.z, radius: island.radius,
+    }));
+    const mapBounds = getMapBounds(mapIslands);
+    const revealed = revealMapArea(this.exploration, this.currentLevel, this.player.x, this.player.z, mapBounds);
+    if (revealed.changed) {
+      this.exploration = revealed.state;
+      saveMapExplorationState(this.exploration);
+    }
+    const exploredCells = this.currentLevel === 2 ? this.exploration.levelTwoCells : this.exploration.levelOneCells;
+    const mapPoints = [
+      ...CRYSTALS.map((crystal, index) => ({ id: String(crystal.id), x: crystal.x, z: crystal.z, kind: 'crystal' as const, collected: Boolean(this.crystalsCollected[index]) })),
+      ...SKY_RELICS.map((relic, index) => ({ id: String(relic.id), x: relic.x, z: relic.z, kind: 'relic' as const, collected: Boolean(this.relicsCollected[index]) })),
+      ...CHECKPOINTS.map((checkpoint) => ({ id: `checkpoint-${checkpoint.id}`, x: checkpoint.x, z: checkpoint.z, kind: 'checkpoint' as const, collected: checkpoint.id <= this.player.activeCheckpointId })),
+      ...HEALING_SHRINES.map((shrine) => ({ id: shrine.id, x: shrine.x, z: shrine.z, kind: 'shrine' as const })),
+      ...this.enemies.filter((enemy) => !enemy.defeated && isEnemySpawnActive(enemy.def, this.environmentState.isNight)).map((enemy) => ({ id: enemy.def.id, x: enemy.x, z: enemy.z, kind: 'enemy' as const })),
+      ...(this.currentLevel === 2 && !this.boss.defeated ? [{ id: this.boss.id, x: this.boss.x, z: this.boss.z, kind: 'boss' as const }] : []),
+    ];
+    const objectives: QuestObjective[] = [];
+    if (!this.portalUnlocked) {
+      CRYSTALS.forEach((crystal, index) => {
+        if (!this.crystalsCollected[index]) objectives.push({ id: String(crystal.id), label: 'Sky Crystal', x: crystal.x, z: crystal.z, kind: 'crystal' });
+      });
+    } else if (this.currentLevel === 2 && !this.boss.defeated) {
+      objectives.push({ id: this.boss.id, label: 'Defeat the Sky Warden', x: this.boss.x, z: this.boss.z, kind: 'boss' });
+    } else {
+      objectives.push({ id: 'ancient-gate', label: 'Enter the portal', x: PORTAL_DEF.x, z: PORTAL_DEF.z, kind: 'portal' });
+    }
+    if (objectives.length === 0) {
+      const nextCheckpoint = CHECKPOINTS.find((checkpoint) => checkpoint.id > this.player.activeCheckpointId);
+      if (nextCheckpoint) objectives.push({ id: `checkpoint-${nextCheckpoint.id}`, label: 'Reach checkpoint', x: nextCheckpoint.x, z: nextCheckpoint.z, kind: 'checkpoint' });
+    }
+    const compass = resolveQuestCompass(
+      { x: this.player.x, z: this.player.z, cameraYaw: this.cameraYaw },
+      objectives,
+    );
+    const tutorialProgress = readTutorialProgress(this.progression);
+    const mapData = {
+      level: this.currentLevel,
+      playerX: this.player.x,
+      playerZ: this.player.z,
+      playerYaw: this.player.yaw,
+      cameraYaw: this.cameraYaw,
+      currentIslandId: this.player.currentIslandId,
+      bounds: mapBounds,
+      islands: mapIslands,
+      points: mapPoints,
+      exploredCells,
+    };
+
     this.callbacks.onHudUpdate({
       phase: this.phase,
       hp: Math.round(this.player.hp),
       maxHp: this.player.maxHp,
+      stamina: Math.round((this.stamina / this.maxStamina) * 100),
+      playerLevel: this.progression.level,
+      experience: this.progression.xp,
+      experienceToNextLevel: xpForNextLevel(this.progression.level),
+      skillPoints: this.progression.skillPoints,
+      comboCount: this.comboCount,
+      bossName: this.boss.name,
+      bossHp: this.boss.health,
+      bossMaxHp: this.boss.maxHealth,
+      bossActive: this.currentLevel === 2 && !this.boss.defeated && this.boss.phase !== 'dormant',
+      tutorialStep: tutorialProgress.step,
+      tutorialCompleted: tutorialProgress.completed,
+      objectiveLabel: compass.objective?.label ?? 'Explore the islands',
+      objectiveDistance: Math.round(compass.distance),
+      objectiveBearing: compass.relativeBearing,
+      mapData,
       crystalsCollected: [...this.crystalsCollected],
       crystalCount: count,
       totalCrystals: TOTAL_CRYSTALS,
@@ -2099,6 +2815,7 @@ export class SkyWorldEngine {
     window.removeEventListener('blur', this.handleBlur);
     window.removeEventListener('resize', this.handleResize);
     this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDown);
+    this.renderer.domElement.removeEventListener('contextmenu', this.handleContextMenu);
     window.removeEventListener('pointermove', this.handlePointerMove);
     window.removeEventListener('pointerup', this.handlePointerUp);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
@@ -2118,6 +2835,13 @@ export class SkyWorldEngine {
       }
     });
 
+    this.grappleRope.geometry.dispose();
+    (this.grappleRope.material as THREE.Material).dispose();
+    this.weatherParticles.dispose();
+    this.moonMesh.geometry.dispose();
+    this.moonMesh.material.dispose();
+    this.starField.geometry.dispose();
+    this.starField.material.dispose();
     this.textures.dispose();
     this.envRenderTarget.dispose();
     this.renderer.dispose();

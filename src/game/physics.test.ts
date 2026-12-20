@@ -309,3 +309,35 @@ test('terrain support height matches the rendered deterministic heightfield near
   assert.equal(support?.islandId, island.id);
   assert.equal(support?.yTop, groundY);
 });
+
+
+test('storm wind changes airborne glide velocity but not grounded movement', () => {
+  const calm = createInitialPlayerState();
+  calm.grounded = false;
+  calm.y = 10;
+  calm.vy = -4;
+  const gust = { ...calm };
+  stepPlayerPhysics(calm, {
+    moveX: 0, moveZ: 0, cameraYaw: 0, jumpJustPressed: false, jumpHeld: true, sprintHeld: false,
+  }, 0.1, []);
+  stepPlayerPhysics(gust, {
+    moveX: 0, moveZ: 0, cameraYaw: 0, jumpJustPressed: false, jumpHeld: true, sprintHeld: false,
+    weatherWindX: 5, weatherWindZ: -3,
+  }, 0.1, []);
+  assert.ok(gust.vx > calm.vx);
+  assert.ok(gust.vz < calm.vz);
+});
+
+
+test('explorer glide skill softly reduces terminal descent speed', () => {
+  const base = createInitialPlayerState();
+  base.grounded = false;
+  base.y = 10;
+  base.vy = -4;
+  const skilled = { ...base };
+  const input = { moveX: 0, moveZ: 0, cameraYaw: 0, jumpJustPressed: false, jumpHeld: true, sprintHeld: false };
+  stepPlayerPhysics(base, input, 0.1, []);
+  stepPlayerPhysics(skilled, { ...input, glideFallMultiplier: 0.95 }, 0.1, []);
+  assert.ok(skilled.vy > base.vy);
+  assert.ok(skilled.vy < 0);
+});

@@ -11,6 +11,12 @@ export interface ComputedControlLayout {
   sprintSize: number;
   sprintRight: number;
   sprintBottom: number;
+  grappleSize: number;
+  grappleRight: number;
+  grappleBottom: number;
+  dodgeSize: number;
+  dodgeRight: number;
+  dodgeBottom: number;
   hudButtonSize: number;
   opacity: number;
 }
@@ -36,6 +42,8 @@ export function computeControlLayout(
   const joySize = Math.round((compact ? 104 : 114) * joyScale);
   const jumpSize = Math.round((compact ? 74 : 84) * btnScale);
   const sprintSize = Math.round((compact ? 58 : 66) * btnScale);
+  const grappleSize = Math.round(jumpSize * 0.82);
+  const dodgeSize = Math.round(jumpSize * 0.82);
   const hudButtonSize = Math.round((compact ? 42 : 44) * hudScale);
 
   const marginX = compact ? 20 : 28;
@@ -75,6 +83,11 @@ export function computeControlLayout(
     Math.max(8, safeH - sprintSize - 8),
   );
 
+  const grappleRight = clamp(marginX + jumpSize + 18 + controls.grappleOffset.x, 8, Math.max(8, safeW - grappleSize - 8));
+  const grappleBottom = clamp(marginY + jumpSize + 12 + controls.grappleOffset.y, 8, Math.max(8, safeH - grappleSize - 8));
+  const dodgeRight = clamp(marginX + jumpSize + 18 + controls.dodgeOffset.x, 8, Math.max(8, safeW - dodgeSize - 8));
+  const dodgeBottom = clamp(marginY + controls.dodgeOffset.y, 8, Math.max(8, safeH - dodgeSize - 8));
+
   return {
     joySize,
     joyRadius: Math.round(joySize * 0.37),
@@ -86,6 +99,12 @@ export function computeControlLayout(
     sprintSize,
     sprintRight,
     sprintBottom,
+    grappleSize,
+    grappleRight,
+    grappleBottom,
+    dodgeSize,
+    dodgeRight,
+    dodgeBottom,
     hudButtonSize,
     opacity,
   };

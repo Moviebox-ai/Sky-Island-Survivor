@@ -477,6 +477,7 @@ export const ENEMY_SPAWNS: EnemySpawnDef[] = [
     detectRange: 14.0,
     speed: 4.0,
     damage: 22,
+    nightOnly: true,
   },
   {
     id: 'e6_seeker',
@@ -589,6 +590,7 @@ export const ENEMY_SPAWNS: EnemySpawnDef[] = [
     detectRange: 15.5,
     speed: 4.4,
     damage: 24,
+    nightOnly: true,
   },
   {
     id: 'e10_seeker',
@@ -626,11 +628,11 @@ export const LEVEL_TWO_ENEMY_SPAWNS: EnemySpawnDef[] = [
   { id: 'j3_spore_shaman', islandId: 3, archetype: 'spore_shaman', homeX: 44.5, homeY: 7.0, homeZ: -50.0, patrolEndX: 44.5, patrolEndZ: -50.0, orbitRadius: 2.8, detectRange: 16.0, speed: 2.4, damage: 18 },
   { id: 'j3_canopy_hunter', islandId: 3, archetype: 'canopy_hunter', homeX: 38.0, homeY: 8.0, homeZ: -56.0, patrolEndX: 47.0, patrolEndZ: -47.5, orbitRadius: 4.2, detectRange: 13.0, speed: 5.0, damage: 22 },
   { id: 'j4_vine_stalker', islandId: 4, archetype: 'vine_stalker', homeX: 43.5, homeY: 6.0, homeZ: -91.0, patrolEndX: 36.0, patrolEndZ: -95.0, orbitRadius: 3.6, detectRange: 12.5, speed: 5.8, damage: 22 },
-  { id: 'j5_spore_shaman', islandId: 5, archetype: 'spore_shaman', homeX: -7.5, homeY: 10.2, homeZ: -93.5, patrolEndX: -7.5, patrolEndZ: -93.5, orbitRadius: 3.0, detectRange: 17.0, speed: 2.6, damage: 20 },
+  { id: 'j5_spore_shaman', islandId: 5, archetype: 'spore_shaman', homeX: -7.5, homeY: 10.2, homeZ: -93.5, patrolEndX: -7.5, patrolEndZ: -93.5, orbitRadius: 3.0, detectRange: 17.0, speed: 2.6, damage: 20, nightOnly: true },
   { id: 'j6_canopy_hunter', islandId: 6, archetype: 'canopy_hunter', homeX: -42.5, homeY: 14.0, homeZ: -84.0, patrolEndX: -49.0, patrolEndZ: -89.0, orbitRadius: 4.4, detectRange: 14.0, speed: 5.4, damage: 23 },
   { id: 'j7_vine_stalker', islandId: 7, archetype: 'vine_stalker', homeX: -43.0, homeY: 12.8, homeZ: -127.0, patrolEndX: -48.5, patrolEndZ: -133.0, orbitRadius: 3.8, detectRange: 13.0, speed: 6.0, damage: 24 },
   { id: 'j8_spore_shaman', islandId: 8, archetype: 'spore_shaman', homeX: -4.5, homeY: 18.0, homeZ: -132.0, patrolEndX: -4.5, patrolEndZ: -132.0, orbitRadius: 3.2, detectRange: 18.0, speed: 2.8, damage: 21 },
-  { id: 'j9_canopy_hunter', islandId: 9, archetype: 'canopy_hunter', homeX: 34.0, homeY: 21.0, homeZ: -143.0, patrolEndX: 40.0, patrolEndZ: -148.0, orbitRadius: 4.8, detectRange: 15.0, speed: 5.8, damage: 25 },
+  { id: 'j9_canopy_hunter', islandId: 9, archetype: 'canopy_hunter', homeX: 34.0, homeY: 21.0, homeZ: -143.0, patrolEndX: 40.0, patrolEndZ: -148.0, orbitRadius: 4.8, detectRange: 15.0, speed: 5.8, damage: 25, nightOnly: true },
   { id: 'j10_ancient_guardian', islandId: 10, archetype: 'canopy_hunter', homeX: 15.5, homeY: 24.0, homeZ: -183.0, patrolEndX: 21.0, patrolEndZ: -177.0, orbitRadius: 5.4, detectRange: 16.0, speed: 6.0, damage: 26 },
 ];
 
@@ -641,6 +643,31 @@ export const PORTAL_DEF: PortalDef = {
   radius: 2.3,
   facingYaw: -Math.PI * 0.5,
 };
+
+/** Twenty optional traversal anchors, two per island; existing bridges and checkpoints remain unchanged. */
+export const GRAPPLE_ANCHORS = ISLANDS.flatMap((island) => {
+  const ringIslands = island.id === 4 || island.id === 7 || island.id === 9;
+  return [
+    {
+      id: `island-${island.id}-anchor-a`,
+      islandId: island.id,
+      x: island.x - island.radius * 0.62,
+      y: island.yTop + 5.2,
+      z: island.z - island.radius * 0.2,
+      radius: 1.1,
+      kind: island.theme === 'ancient_jungle' ? 'tree' as const : 'floating_rock' as const,
+    },
+    {
+      id: `island-${island.id}-anchor-b`,
+      islandId: island.id,
+      x: island.x + island.radius * 0.58,
+      y: island.yTop + (ringIslands ? 7.0 : 4.6),
+      z: island.z + island.radius * 0.3,
+      radius: ringIslands ? 1.4 : 1.0,
+      kind: ringIslands ? 'ring' as const : island.theme === 'ancient_jungle' ? 'tree' as const : 'pillar' as const,
+    },
+  ];
+});
 
 export const INITIAL_PLAYER_SPAWN = {
   x: 0,
