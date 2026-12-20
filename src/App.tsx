@@ -419,8 +419,6 @@ export default function App() {
           onStart={handleStart}
           onContinue={handleContinueSaved}
           onOpenSettings={() => setSettingsOpen(true)}
-          onOpenMap={() => { engineRef.current?.pauseGame(); setMapOpen(true); }}
-          miniMapEnabled={settings.miniMapEnabled}
           progression={progression}
           onClaimDailyReward={() => engineRef.current?.claimDailyReward()}
           compact={isCompactLandscape}
