@@ -211,10 +211,6 @@ export default function App() {
       onReady: () => {
         setIsReady(true);
         setRewardedAvailable(playgama.isRewardedSupported());
-        playgama.setLifecycleHandlers({
-          onPause: (paused) => engineRef.current?.setPlatformPaused(paused),
-          onAudioEnabled: (enabled) => engineRef.current?.setPlatformAudioEnabled(enabled),
-        });
         playgama.notifyGameReady();
       },
       onProgressUpdated: () => {
@@ -224,6 +220,10 @@ export default function App() {
       },
     });
     engineRef.current = engine;
+    playgama.setLifecycleHandlers({
+      onPause: (paused) => engineRef.current?.setPlatformPaused(paused),
+      onAudioEnabled: (enabled) => engineRef.current?.setPlatformAudioEnabled(enabled),
+    });
     engine.setRotatedLandscape(window.innerHeight > window.innerWidth);
 
     const params = new URLSearchParams(window.location.search);
