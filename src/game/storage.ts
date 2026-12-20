@@ -1,10 +1,12 @@
 import type { ControlCustomization, GameSettings, SavedJourney } from './types';
+import { createProgressionState, normalizeProgressionState, type ProgressionState } from './skills';
 
 const STORAGE_KEY_SETTINGS = 'sky_island_survivor_settings_v1';
 const STORAGE_KEY_BEST_SCORE = 'sky_island_survivor_best_score_v1';
 const STORAGE_KEY_BEST_TIME = 'sky_island_survivor_best_time_v1';
 const STORAGE_KEY_SAVED_JOURNEY = 'sky_island_survivor_journey_v1';
 const STORAGE_KEY_UNLOCKED_LANDS = 'sky_island_survivor_unlocked_lands_v1';
+const STORAGE_KEY_PROGRESSION = 'sky_island_survivor_progression_v1';
 
 export const DEFAULT_CONTROL_CUSTOMIZATION: ControlCustomization = {
   buttonScale: 1.15,
@@ -231,5 +233,24 @@ export function saveAdventureInventory(inventory: InventoryState): void {
     window.localStorage.setItem(STORAGE_KEY_ADVENTURE, JSON.stringify(normalizeInventory(inventory)));
   } catch {
     // Storage may be unavailable in embedded or private browsing contexts.
+  }
+}
+
+
+/** New progression storage is separate from legacy journey/inventory records. */
+export function loadProgressionState(): ProgressionState {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY_PROGRESSION);
+    return raw ? normalizeProgressionState(JSON.parse(raw)) : createProgressionState();
+  } catch {
+    return createProgressionState();
+  }
+}
+
+export function saveProgressionState(state: ProgressionState): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY_PROGRESSION, JSON.stringify(normalizeProgressionState(state)));
+  } catch {
+    // Keep gameplay available if embedded storage is unavailable or full.
   }
 }
