@@ -109,6 +109,7 @@ export interface EngineCallbacks {
   onReady: () => void;
   onProgressUpdated?: () => void;
   onLevelComplete?: (level: number) => void;
+  onAchievementUnlocked?: (id: string) => void;
 }
 
 interface ParticleSlot {
@@ -1288,6 +1289,7 @@ export class SkyWorldEngine {
           if (this.boss.defeated) {
             this.inventory = recordBossDefeat(this.inventory, this.boss.id);
             saveAdventureInventory(this.inventory);
+            this.unlockAchievement('first_boss');
             this.bossVisual.group.visible = false;
             this.spawnBurst(this.boss.x, this.boss.y, this.boss.z, 48, 0xa78bfa, 8.0, 1.8);
             this.awardExperience(XP_REWARDS.boss);
@@ -1813,6 +1815,7 @@ export class SkyWorldEngine {
       }
       const rCount = this.relicsCollected.filter(Boolean).length;
       this.awardExperience(XP_REWARDS.relic * newRelics.length);
+      if (rCount === TOTAL_RELICS) this.unlockAchievement('relic_collector');
       this.showBanner(`Golden Sky Relic ${rCount}/${TOTAL_RELICS} (+150)`);
       this.persistProgress();
       this.emitHudSnapshot();
@@ -1831,6 +1834,8 @@ export class SkyWorldEngine {
       }
       const count = this.crystalsCollected.filter(Boolean).length;
       this.awardExperience(XP_REWARDS.crystal * newlyCollected.length);
+      if (count > 0 && count === newlyCollected.length) this.unlockAchievement('first_crystal');
+      if (count === TOTAL_CRYSTALS) this.unlockAchievement('all_crystals');
       if (count === TOTAL_CRYSTALS && !this.portalUnlocked) {
         this.awardExperience(XP_REWARDS.quest);
         this.portalUnlocked = true;
@@ -2489,6 +2494,10 @@ export class SkyWorldEngine {
     visual.coreMat.emissiveIntensity = this.boss.phase === 'charge' ? 1.8 : 1.1;
   }
 
+  private unlockAchievement(id: string): void {
+    this.callbacks.onAchievementUnlocked?.(id);
+  }
+
   private get maxStamina(): number {
     return 100 + getSkillBonuses(this.progression).staminaMaxBonus;
   }
@@ -2507,8 +2516,11 @@ export class SkyWorldEngine {
   private awardExperience(amount: number): void {
     const result = awardExperienceState(this.progression, amount);
     if (result.gained <= 0) return;
+    const previousLevel = this.progression.level;
     this.progression = result.state;
     saveProgressionState(this.progression);
+    if (previousLevel < 10 && this.progression.level >= 10) this.unlockAchievement('player_level_10');
+    if (previousLevel < 30 && this.progression.level >= 30) this.unlockAchievement('player_level_30');
     if (result.levelsGained > 0) {
       this.applyProgressionBonuses(false);
       this.showBanner(`LEVEL UP! Player level ${this.progression.level} · ${result.levelsGained} skill point(s) earned`);
