@@ -148,6 +148,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             />
           </div>
 
+          {/* Dynamic environment controls */}
+          <div className="rounded-lg bg-slate-900/75 border border-white/10 p-3 space-y-3">
+            <div className="text-slate-100 font-semibold">World Environment</div>
+            <label className="flex items-center justify-between gap-3 text-sm text-slate-200">
+              <span>Weather effects</span>
+              <input type="checkbox" checked={settings.weatherEnabled} onChange={(e) => update('weatherEnabled', e.target.checked)} className="accent-sky-400 w-4 h-4" />
+            </label>
+            <div>
+              <div className="flex justify-between text-sm text-slate-200 mb-1">
+                <label htmlFor="cycle-speed">Day-night cycle speed</label>
+                <span className="font-mono-num">{settings.cycleSpeed.toFixed(2)}x</span>
+              </div>
+              <input id="cycle-speed" type="range" min={0.25} max={4} step={0.25} value={settings.cycleSpeed} onChange={(e) => update('cycleSpeed', Number(e.target.value))} className="w-full accent-sky-400" />
+            </div>
+            <div>
+              <label htmlFor="fixed-time" className="block text-sm text-slate-200 mb-1">Time of day</label>
+              <select id="fixed-time" value={settings.fixedTimeOfDay === null ? 'dynamic' : String(settings.fixedTimeOfDay)} onChange={(e) => update('fixedTimeOfDay', e.target.value === 'dynamic' ? null : Number(e.target.value))} className="w-full rounded-md bg-slate-800 text-white border border-white/10 px-3 py-2 text-sm">
+                <option value="dynamic">Dynamic cycle</option>
+                <option value="0.25">Dawn</option>
+                <option value="0.5">Midday</option>
+                <option value="0.75">Sunset</option>
+                <option value="0">Midnight</option>
+              </select>
+            </div>
+          </div>
+
           {/* Graphics Quality */}
           <div>
             <div className="text-slate-200 mb-1.5 font-medium">Graphics Quality</div>
