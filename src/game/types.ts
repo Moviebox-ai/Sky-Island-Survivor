@@ -241,6 +241,39 @@ export interface StormBolt {
   damage: number;
 }
 
+export interface MiniMapBounds {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+export interface MiniMapIsland {
+  id: number;
+  name: string;
+  x: number;
+  z: number;
+  radius: number;
+}
+export interface MiniMapPoint {
+  id: string;
+  x: number;
+  z: number;
+  kind: 'crystal' | 'relic' | 'checkpoint' | 'shrine' | 'enemy' | 'boss';
+  collected?: boolean;
+}
+export interface MiniMapSnapshot {
+  level: number;
+  playerX: number;
+  playerZ: number;
+  playerYaw: number;
+  cameraYaw: number;
+  currentIslandId: number;
+  bounds: MiniMapBounds;
+  islands: MiniMapIsland[];
+  points: MiniMapPoint[];
+  exploredCells: number[];
+}
+
 export interface HudSnapshot {
   phase: GamePhase;
   hp: number;
@@ -255,6 +288,12 @@ export interface HudSnapshot {
   bossHp: number;
   bossMaxHp: number;
   bossActive: boolean;
+  tutorialStep: number;
+  tutorialCompleted: boolean;
+  objectiveLabel: string;
+  objectiveDistance: number;
+  objectiveBearing: number;
+  mapData?: MiniMapSnapshot;
   crystalsCollected: boolean[];
   crystalCount: number;
   totalCrystals: number;
