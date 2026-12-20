@@ -7,6 +7,7 @@ interface SettingsModalProps {
   onChange: (next: GameSettings) => void;
   onClose: () => void;
   onOpenCustomizer?: () => void;
+  onReplayTutorial?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -14,6 +15,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onChange,
   onClose,
   onOpenCustomizer,
+  onReplayTutorial,
 }) => {
   const update = <K extends keyof GameSettings>(key: K, value: GameSettings[K]) => {
     onChange({ ...settings, [key]: value });
@@ -155,6 +157,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <span>Weather effects</span>
               <input type="checkbox" checked={settings.weatherEnabled} onChange={(e) => update('weatherEnabled', e.target.checked)} className="accent-sky-400 w-4 h-4" />
             </label>
+            <label className="flex items-center justify-between gap-3 text-sm text-slate-200">
+              <span>Mini-map and exploration fog</span>
+              <input type="checkbox" checked={settings.miniMapEnabled} onChange={(e) => update('miniMapEnabled', e.target.checked)} className="accent-sky-400 w-4 h-4" />
+            </label>
             <div>
               <div className="flex justify-between text-sm text-slate-200 mb-1">
                 <label htmlFor="cycle-speed">Day-night cycle speed</label>
@@ -215,6 +221,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               ))}
             </div>
           </div>
+
+          {onReplayTutorial && (
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-cyan-300/15 bg-cyan-950/20 p-3">
+              <div>
+                <div className="text-sm font-semibold text-cyan-100">Interactive Tutorial</div>
+                <p className="text-[11px] text-slate-400">Replay the movement, combat and traversal walkthrough.</p>
+              </div>
+              <button type="button" onClick={onReplayTutorial} className="shrink-0 rounded-md bg-cyan-500/20 px-3 py-2 text-xs font-bold text-cyan-100 hover:bg-cyan-500/30">Replay</button>
+            </div>
+          )}
 
           {/* Button Size & Layout Customization */}
           <div className="rounded-lg bg-slate-900/75 border border-white/10 p-3 space-y-3">
