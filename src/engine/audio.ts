@@ -54,7 +54,7 @@ export class AudioManager {
     const pauseMult = this.isPaused ? 0.15 : 1;
     this.masterGain.gain.setTargetAtTime(this.settings.masterVolume * muteMult, now, 0.04);
     this.musicGain.gain.setTargetAtTime(this.settings.musicVolume * pauseMult * 0.42, now, 0.08);
-    this.sfxGain.gain.setTargetAtTime(this.settings.sfxVolume, now, 0.03);
+    this.sfxGain.gain.setTargetAtTime(this.settings.sfxVolume * muteMult * (this.isPaused ? 0 : 1), now, 0.03);
   }
 
   private startAmbientMusic(): void {
