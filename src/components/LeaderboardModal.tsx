@@ -16,13 +16,14 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({ onClose }) =
   const [mode, setMode] = useState<LeaderboardMode>('not_available');
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [achievements, setAchievements] = useState<AchievementInfo[]>([]);
-  const [status, setStatus] = useState<'loading' | 'loaded' | 'unavailable' | 'offline'>('loading');
+  const [status, setStatus] = useState<'loading' | 'loaded' | 'unavailable' | 'offline' | 'local'>('loading');
   const [nativeLoading, setNativeLoading] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     setMode(playgama.getLeaderboardType());
-    if (playgama.getLeaderboardType() !== 'in_game') {
+    const currentMode = playgama.getLeaderboardType();
+    if (currentMode === 'native' || currentMode === 'native_popup') {
       setEntries([]);
       setStatus('unavailable');
     } else {
@@ -94,8 +95,19 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({ onClose }) =
                   <p className="text-sm font-semibold text-slate-100">Leaderboard unavailable</p>
                   <p className="mt-1 text-xs leading-relaxed text-slate-400">This platform has not enabled an in-game leaderboard. Configure the Playgama Bridge SaaS public token and leaderboard platform in the project config to activate online rankings.</p>
                 </div>
+              ) : status === 'local' ? (
+                <div className="mt-5 rounded-xl border border-sky-300/20 bg-sky-950/20 p-4">
+                  <p className="mb-3 text-center text-xs text-slate-300">Online leaderboard is not enabled here. These are genuine personal bests saved on this device.</p>
+                  {entries.map((entry) => (
+                    <div key={entry.id} className="flex items-center gap-3 rounded-lg bg-slate-950/60 px-3 py-2.5">
+                      <span className="w-7 text-center text-sm font-bold text-amber-300">1</span>
+                      <span className="min-w-0 flex-1 truncate text-sm text-slate-100">{entry.name}</span>
+                      <strong className="font-mono-num text-sm text-cyan-200">{entry.score}</strong>
+                    </div>
+                  ))}
+                </div>
               ) : status === 'offline' ? (
-                <p className="mt-5 rounded-xl border border-rose-300/20 bg-rose-950/15 p-5 text-center text-sm text-rose-200">Could not load scores. Check your connection and try again later.</p>
+                <div className="mt-5 rounded-xl border border-rose-300/20 bg-rose-950/15 p-5 text-center text-sm text-rose-200"><p>Could not load online scores. Check your connection and try again later.</p>{entries.length > 0 && <p className="mt-2 text-xs text-slate-300">Your personal best on this device: {entries[0].score}</p>}</div>
               ) : entries.length === 0 ? (
                 <p className="mt-5 rounded-xl bg-slate-950/60 p-6 text-center text-sm text-slate-300">No scores have been submitted yet.</p>
               ) : (
