@@ -63,7 +63,6 @@ export class WeatherParticleField {
       }
     }
     position.needsUpdate = true;
-    this.points.geometry.computeBoundingSphere();
   }
 
   dispose(): void {
