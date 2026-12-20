@@ -1140,6 +1140,7 @@ export class SkyWorldEngine {
 
   public grapple(): void {
     if (this.phase !== 'playing') return;
+    if (this.grappleState.active) { this.grappleState.active = false; this.grappleRope.visible = false; return; }
     this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
     const hits = this.raycaster.intersectObjects(this.grappleAnchorMeshes.map((entry) => entry.mesh), false);
     const hitId = hits[0]?.object.userData.grappleAnchorId as string | undefined;
