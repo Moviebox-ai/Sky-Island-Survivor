@@ -58,6 +58,8 @@ import {
   saveAdventureInventory,
   loadProgressionState,
   saveProgressionState,
+  loadMapExplorationState,
+  saveMapExplorationState,
 } from '../game/storage';
 import { AudioManager } from './audio';
 import {
@@ -95,6 +97,9 @@ import { WeatherParticleField } from './weatherParticles';
 import { beginGrapple, clampGrappleVelocity, computeGrappleAcceleration, distance3D, EMPTY_GRAPPLE_STATE, GRAPPLE_MAX_RANGE, stepGrappleState, type GrappleState } from '../game/grappling';
 import { DODGE_DURATION, DODGE_SPEED, EMPTY_DODGE_STATE, startDodge, stepDodge, type DodgeState } from '../game/dodge';
 import { awardExperience as awardExperienceState, claimDailyReward as claimDailyRewardState, getSkillBonuses, purchaseSkill as purchaseProgressionSkill, respecSkills as respecProgressionSkills, xpForNextLevel, XP_REWARDS, SKILL_RESPEC_COST, type ProgressionState, type SkillId } from '../game/skills';
+import { getMapBounds, revealMapArea } from '../game/minimap';
+import { resolveQuestCompass, type QuestObjective } from '../game/questCompass';
+import { advanceTutorial, readTutorialProgress, replayTutorial as replayTutorialProgress, saveTutorialProgress, skipTutorial as skipTutorialProgress, type TutorialAction } from '../game/tutorial';
 
 export interface EngineCallbacks {
   onHudUpdate: (hud: HudSnapshot) => void;
@@ -229,6 +234,7 @@ export class SkyWorldEngine {
   private boss: BossState = createSkyWardenBoss();
   private bossVisual!: SentinelVisual;
   private progression: ProgressionState = loadProgressionState();
+  private exploration = loadMapExplorationState();
   private attackCooldown = 0;
   private attackAnimTimer = 0;
   private comboCount = 0;
@@ -1182,6 +1188,7 @@ export class SkyWorldEngine {
     if (!result.started) return;
     this.dodgeState = result.state;
     this.stamina = result.stamina;
+    this.recordTutorialAction('dodge');
     this.player.vx = this.dodgeState.directionX * DODGE_SPEED;
     this.player.vz = this.dodgeState.directionZ * DODGE_SPEED;
     this.player.invulnTimer = Math.max(this.player.invulnTimer, this.dodgeState.iframeTimer);
@@ -1204,6 +1211,7 @@ export class SkyWorldEngine {
     if (!result.started) return;
     this.grappleState = result.state;
     this.stamina = result.stamina;
+    this.recordTutorialAction('grapple');
     this.grappleRope.visible = true;
   }
 
@@ -1241,6 +1249,7 @@ export class SkyWorldEngine {
     this.comboCount = this.comboWindowTimer > 0 ? Math.min(3, this.comboCount + 1) : 1;
     this.comboWindowTimer = 0.78 + skillBonuses.comboWindowBonus;
     this.attackCooldown = weapon.cooldownSeconds * skillBonuses.attackSpeedMultiplier;
+    this.recordTutorialAction('attack');
     this.attackAnimTimer = 0.38;
     const targets = this.enemies.filter((enemy) => !enemy.defeated && isEnemySpawnActive(enemy.def, this.environmentState.isNight)).map((enemy) => ({
       id: enemy.def.id,
@@ -1342,6 +1351,7 @@ export class SkyWorldEngine {
     }
     this.inventory = result.inventory;
     this.player.hp = result.hp;
+    this.recordTutorialAction('heal');
     saveAdventureInventory(this.inventory);
     this.spawnBurst(this.player.x, this.player.y + 1, this.player.z, 16, 0x34d399, 3.8, 0.9);
     this.showBanner(`Healing potion used · +${Math.round(result.hp - previousHp)} HP`);
@@ -1367,6 +1377,7 @@ export class SkyWorldEngine {
   public rotateCameraByDelta(dx: number, dy: number): void {
     const sens = 0.0045 * this.settings.cameraSensitivity;
     this.cameraYaw -= dx * sens;
+    if (Math.abs(dx) + Math.abs(dy) > 3) this.recordTutorialAction('camera');
     this.cameraPitch = THREE.MathUtils.clamp(this.cameraPitch + dy * sens, 0.12, 0.88);
     this.manualCameraCooldown = 1.1;
   }
@@ -1623,6 +1634,7 @@ export class SkyWorldEngine {
     if (this.keysDown.has('KeyE')) this.cameraYaw -= 1.9 * dt;
 
     const jumpHeld = this.keysDown.has('Space') || this.touchJumpHeld;
+    if (Math.hypot(moveX, moveZ) > 0.15) this.recordTutorialAction('move');
     const sprintHeld =
       this.keysDown.has('ShiftLeft') ||
       this.keysDown.has('ShiftRight') ||
@@ -1674,6 +1686,7 @@ export class SkyWorldEngine {
       movingSnaps,
     );
     this.jumpJustPressed = false;
+    if (physEvents.jumped) this.recordTutorialAction('jump');
     this.updateGrappleRope();
 
     // Smoothly rotate third-person camera behind player direction unless manually orbiting or stepping back
@@ -2536,6 +2549,30 @@ export class SkyWorldEngine {
   /** Call when a future/active boss encounter reaches its defeated state. */
   public awardBossDefeatExperience(): void {
     this.awardExperience(XP_REWARDS.boss);
+  }
+
+  public recordTutorialAction(action: TutorialAction): void {
+    const current = readTutorialProgress(this.progression);
+    const next = advanceTutorial(current, action);
+    if (next.step === current.step && next.completed === current.completed) return;
+    this.progression = saveTutorialProgress(this.progression, next);
+    saveProgressionState(this.progression);
+    this.callbacks.onProgressUpdated?.();
+    this.emitHudSnapshot();
+  }
+
+  public skipTutorial(): void {
+    this.progression = saveTutorialProgress(this.progression, skipTutorialProgress());
+    saveProgressionState(this.progression);
+    this.callbacks.onProgressUpdated?.();
+    this.emitHudSnapshot();
+  }
+
+  public replayTutorial(): void {
+    this.progression = saveTutorialProgress(this.progression, replayTutorialProgress());
+    saveProgressionState(this.progression);
+    this.callbacks.onProgressUpdated?.();
+    this.emitHudSnapshot();
   }
 
   private emitHudSnapshot(): void {
