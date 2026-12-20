@@ -74,15 +74,15 @@ export function createIslandTerrainGeometry(
   }
   for (let segment = 0; segment < radialSegments; segment++) {
     const next = (segment + 1) % radialSegments;
-    indices.push(0, 1 + segment, 1 + next);
+    indices.push(0, 1 + next, 1 + segment);
   }
   for (let ring = 1; ring < rings; ring++) {
     const inner = 1 + (ring - 1) * radialSegments;
     const outer = 1 + ring * radialSegments;
     for (let segment = 0; segment < radialSegments; segment++) {
       const next = (segment + 1) % radialSegments;
-      indices.push(inner + segment, outer + segment, outer + next);
-      indices.push(inner + segment, outer + next, inner + next);
+      indices.push(inner + segment, outer + next, outer + segment);
+      indices.push(inner + segment, inner + next, outer + next);
     }
   }
   const geometry = new THREE.BufferGeometry();
