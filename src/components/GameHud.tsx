@@ -14,7 +14,7 @@ const GameHudComponent:React.FC<GameHudProps>=({hud,muted,onToggleMute,onPause,o
  const hp=Math.max(0,Math.min(100,hud.hp/Math.max(1,hud.maxHp)*100)),stamina=Math.max(0,Math.min(100,hud.stamina)),xp=Math.max(0,Math.min(100,hud.experience/Math.max(1,hud.experienceToNextLevel)*100));
  const critical=hud.hp>0&&hud.hp<=35;
  const buttonSize=Math.max(38,Math.min(48,Math.round(42*Math.max(.7,Math.min(1.3,hudButtonScale)))));
- const menuAction=(fn:()=>void)=()=>{setMenuOpen(false);fn();};
+ const menuAction=(fn:()=>void)=>()=>{setMenuOpen(false);fn();};
  const objective=hud.portalUnlocked?(hud.level===2?(hud.bossHp>0?'Defeat Sky Warden':'Enter Ancient Gate'):'Reach Summit Gate'):(hud.level===2?'Find Ancient Runes':'Find Sky Crystals');
  return <div data-hud-style={hudStyle} style={{fontSize:`${Math.max(.7,Math.min(1.3,hudScale))}em`}} className="absolute inset-0 z-20 pointer-events-none">
   {critical&&<div aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{boxShadow:'inset 0 0 72px rgba(225,29,72,.34)'}}/>}
