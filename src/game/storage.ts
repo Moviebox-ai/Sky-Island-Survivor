@@ -1,5 +1,6 @@
 import type { ControlCustomization, GameSettings, SavedJourney } from './types';
 import { createProgressionState, normalizeProgressionState, type ProgressionState } from './skills';
+import { createMapExplorationState, normalizeMapExplorationState, type MapExplorationState } from './minimap';
 
 const STORAGE_KEY_SETTINGS = 'sky_island_survivor_settings_v1';
 const STORAGE_KEY_BEST_SCORE = 'sky_island_survivor_best_score_v1';
@@ -7,6 +8,7 @@ const STORAGE_KEY_BEST_TIME = 'sky_island_survivor_best_time_v1';
 const STORAGE_KEY_SAVED_JOURNEY = 'sky_island_survivor_journey_v1';
 const STORAGE_KEY_UNLOCKED_LANDS = 'sky_island_survivor_unlocked_lands_v1';
 const STORAGE_KEY_PROGRESSION = 'sky_island_survivor_progression_v1';
+const STORAGE_KEY_MAP_EXPLORATION = 'sky_island_survivor_map_exploration_v1';
 
 export const DEFAULT_CONTROL_CUSTOMIZATION: ControlCustomization = {
   buttonScale: 1.15,
@@ -252,5 +254,23 @@ export function saveProgressionState(state: ProgressionState): void {
     window.localStorage.setItem(STORAGE_KEY_PROGRESSION, JSON.stringify(normalizeProgressionState(state)));
   } catch {
     // Keep gameplay available if embedded storage is unavailable or full.
+  }
+}
+
+
+export function loadMapExplorationState(): MapExplorationState {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY_MAP_EXPLORATION);
+    return raw ? normalizeMapExplorationState(JSON.parse(raw)) : createMapExplorationState();
+  } catch {
+    return createMapExplorationState();
+  }
+}
+
+export function saveMapExplorationState(state: MapExplorationState): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY_MAP_EXPLORATION, JSON.stringify(normalizeMapExplorationState(state)));
+  } catch {
+    // Map fog is optional; never block gameplay if storage is unavailable.
   }
 }
