@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Play, RotateCcw, Settings } from 'lucide-react';
+import { Play, RotateCcw, Settings, Trophy } from 'lucide-react';
 import type { SavedJourney } from '../game/types';
 import { TOTAL_ISLANDS } from '../game/worldData';
 import { DAILY_REWARDS, getDailyRewardStatus, type ProgressionState } from '../game/skills';
@@ -13,6 +13,9 @@ interface TitleScreenProps {
   onOpenSettings: () => void;
   progression: ProgressionState;
   onClaimDailyReward: () => void;
+  onOpenLeaderboards: () => void;
+  rewardedAvailable: boolean;
+  onWatchPotionAd: () => void;
   compact?: boolean;
 }
 
@@ -25,6 +28,9 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onOpenSettings,
   progression,
   onClaimDailyReward,
+  onOpenLeaderboards,
+  rewardedAvailable,
+  onWatchPotionAd,
   compact = false,
 }) => {
   useEffect(() => {
@@ -192,6 +198,17 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             ))}
           </div>
         </section>
+
+        <div className="mt-2 flex flex-wrap items-center gap-2 pointer-events-auto">
+          <button type="button" onClick={onOpenLeaderboards} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/25 bg-amber-500/10 px-3 py-2 text-[11px] font-bold text-amber-100 hover:bg-amber-500/20">
+            <Trophy size={14} /> Records & Achievements
+          </button>
+          {rewardedAvailable && (
+            <button type="button" onClick={onWatchPotionAd} className="rounded-lg border border-emerald-300/25 bg-emerald-500/10 px-3 py-2 text-[11px] font-bold text-emerald-100 hover:bg-emerald-500/20">
+              Watch ad · Free Potion
+            </button>
+          )}
+        </div>
 
         <div className={`${compact ? 'mt-2.5 text-xs' : 'mt-5 text-sm'} text-sky-100/90 hud-stroke flex flex-wrap items-center gap-2`}>
           <span>Sky Lands Explored</span>
