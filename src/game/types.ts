@@ -251,6 +251,10 @@ export interface HudSnapshot {
   experienceToNextLevel: number;
   skillPoints: number;
   comboCount: number;
+  bossName: string;
+  bossHp: number;
+  bossMaxHp: number;
+  bossActive: boolean;
   crystalsCollected: boolean[];
   crystalCount: number;
   totalCrystals: number;
