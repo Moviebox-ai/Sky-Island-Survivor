@@ -10,6 +10,7 @@ export class AudioManager {
   private windNode: AudioBufferSourceNode | null = null;
   private settings: GameSettings;
   private isPaused = false;
+  private platformAudioEnabled = true;
   private weatherSource: AudioBufferSourceNode | null = null;
   private weatherGain: GainNode | null = null;
   private weatherKind = 'clear';
@@ -47,6 +48,11 @@ export class AudioManager {
     this.applyVolumes();
   }
 
+  public setPlatformAudioEnabled(enabled: boolean): void {
+    this.platformAudioEnabled = enabled;
+    this.applyVolumes();
+  }
+
   public setPaused(paused: boolean): void {
     this.isPaused = paused;
     this.applyVolumes();
@@ -55,7 +61,7 @@ export class AudioManager {
   private applyVolumes(): void {
     if (!this.ctx || !this.masterGain || !this.musicGain || !this.sfxGain) return;
     const now = this.ctx.currentTime;
-    const muteMult = this.settings.muted ? 0 : 1;
+    const muteMult = this.settings.muted || !this.platformAudioEnabled ? 0 : 1;
     const pauseMult = this.isPaused ? 0.15 : 1;
     this.masterGain.gain.setTargetAtTime(this.settings.masterVolume * muteMult, now, 0.04);
     this.musicGain.gain.setTargetAtTime(this.settings.musicVolume * pauseMult * 0.42, now, 0.08);
