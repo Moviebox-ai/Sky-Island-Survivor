@@ -124,8 +124,8 @@ export const ControlCustomizerModal: React.FC<ControlCustomizerModalProps> = ({
       });
     } else if (active.target === 'sprint') {
       const sprintGap = Math.round(14 * controls.buttonScale);
-      const baseRight = marginX + layout.jumpSize + sprintGap;
-      const baseBottom = marginY + Math.round(4 * controls.buttonScale);
+      const baseRight = marginX + layout.sprintSize;
+      const baseBottom = marginY + layout.attackSize + layout.sprintSize + 20;
       const maxX = Math.max(8, stageWidth - layout.sprintSize - 8) - baseRight;
       const minX = 8 - baseRight;
       const maxY = Math.max(8, stageHeight - layout.sprintSize - 8) - baseBottom;

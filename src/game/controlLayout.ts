@@ -50,8 +50,8 @@ export function computeControlLayout(controls:ControlCustomization,stageWidth:nu
   const joyLeft=clamp(margin+controls.joyOffset.x,8,w-joySize-8);
   const joyBottom=clamp(bottom+controls.joyOffset.y,8,h-joySize-8);
   const raw=[
-    {key:'attack',size:attackSize,x:w-margin-attackSize+(controls.jumpOffset.x),y:h-bottom-attackSize-controls.jumpOffset.y},
-    {key:'jump',size:jumpSize,x:w-margin-attackSize-jumpSize-12+(controls.sprintOffset.x),y:h-bottom-jumpSize-controls.sprintOffset.y},
+    {key:'attack',size:attackSize,x:w-margin-attackSize,y:h-bottom-attackSize},
+    {key:'jump',size:jumpSize,x:w-margin-attackSize-jumpSize-12+(controls.jumpOffset.x),y:h-bottom-jumpSize-controls.jumpOffset.y},
     {key:'grapple',size:grappleSize,x:w-margin-attackSize-grappleSize-12+(controls.grappleOffset.x),y:h-bottom-attackSize-grappleSize-14-controls.grappleOffset.y},
     {key:'dodge',size:dodgeSize,x:w-margin-attackSize-grappleSize-dodgeSize-24+(controls.dodgeOffset.x),y:h-bottom-attackSize-grappleSize-14-controls.dodgeOffset.y},
     {key:'sprint',size:sprintSize,x:w-margin-sprintSize+(controls.sprintOffset.x),y:h-bottom-attackSize-sprintSize-20-controls.sprintOffset.y},
