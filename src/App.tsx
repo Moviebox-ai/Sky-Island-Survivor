@@ -522,6 +522,11 @@ export default function App() {
           settings={settings}
           onChange={handleSettingsChange}
           onClose={() => setSettingsOpen(false)}
+          onReplayTutorial={() => {
+            engineRef.current?.replayTutorial();
+            setSettingsOpen(false);
+            if (phase === 'paused') engineRef.current?.resumeGame();
+          }}
           onOpenCustomizer={() => {
             setSettingsOpen(false);
             setCustomizerOpen(true);
