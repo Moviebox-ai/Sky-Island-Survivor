@@ -62,7 +62,9 @@ import {
 import { AudioManager } from './audio';
 import {
   addMaterial, craftWeapon as craftWeaponFromInventory,
+  createSkyWardenBoss, damageBoss, recordBossDefeat, stepBoss,
   resolveMeleeAttack, useHealingPotion, WEAPONS,
+  type BossState,
 } from '../game/adventure';
 import {
   buildIslandGroup,
@@ -224,6 +226,8 @@ export class SkyWorldEngine {
   private player: PlayerState = createInitialPlayerState();
   private enemies: EnemyState[] = createEnemyStates(this.currentLevel === 2 ? LEVEL_TWO_ENEMY_SPAWNS : ENEMY_SPAWNS);
   private inventory = loadAdventureInventory();
+  private boss: BossState = createSkyWardenBoss();
+  private bossVisual!: SentinelVisual;
   private progression: ProgressionState = loadProgressionState();
   private attackCooldown = 0;
   private attackAnimTimer = 0;
@@ -619,6 +623,23 @@ export class SkyWorldEngine {
       this.sentinelVisuals.set(sp.id, vis);
     }
 
+    // A dormant guardian watches the Ancient Gate; it becomes combat-active when approached.
+    const bossSpawn: import('../game/types').EnemySpawnDef = {
+      id: 'sky_warden', islandId: 10, archetype: 'tempest_orbiter',
+      homeX: 12, homeY: 20, homeZ: -182,
+      patrolEndX: 12, patrolEndZ: -182, orbitRadius: 0,
+      detectRange: 22, speed: 0, damage: 28,
+    };
+    this.bossVisual = createSentinelVisual(bossSpawn);
+    this.bossVisual.group.scale.setScalar(2.35);
+    this.bossVisual.coreMat.color.setHex(0xa78bfa);
+    this.bossVisual.coreMat.emissive.setHex(0x7c3aed);
+    this.bossVisual.coreMat.emissiveIntensity = 1.1;
+    this.bossVisual.healthFillMat.color.setHex(0xa78bfa);
+    this.bossVisual.healthBar.position.y = 1.9;
+    this.bossVisual.group.visible = false;
+    this.scene.add(this.bossVisual.group);
+
     // Build Ancient Sky Portal
     this.portalVisual = createPortalVisual(PORTAL_DEF, this.textures);
     this.scene.add(this.portalVisual.group);
@@ -897,6 +918,7 @@ export class SkyWorldEngine {
     this.player = createInitialPlayerState();
     this.applyProgressionBonuses(true);
     this.stamina = this.maxStamina;
+    this.resetBossEncounter();
     this.dodgeState = { ...EMPTY_DODGE_STATE };
     this.grappleState = { ...EMPTY_GRAPPLE_STATE };
     if (this.grappleRope) this.grappleRope.visible = false;
@@ -938,6 +960,7 @@ export class SkyWorldEngine {
     this.player = createInitialPlayerState();
     this.applyProgressionBonuses(true);
     this.stamina = this.maxStamina;
+    this.resetBossEncounter();
     this.player.activeCheckpointId = Math.max(1, Math.min(TOTAL_ISLANDS, journey.checkpointId));
     respawnAtCheckpoint(this.player, CHECKPOINTS);
     this.player.hp = this.player.maxHp;
@@ -1002,6 +1025,7 @@ export class SkyWorldEngine {
     this.sentinelVisuals.forEach((visual) => { visual.group.visible = false; });
     this.levelOneIslandGroups.forEach((group) => { group.visible = !jungle; });
     this.levelTwoWorldGroup.visible = jungle;
+    if (this.bossVisual) this.bossVisual.group.visible = jungle && !this.boss.defeated;
     if (this.cloudMesh) this.cloudMesh.visible = !jungle;
 
     (this.scene.background as THREE.Color).setHex(jungle ? 0x173b2d : 0x5ea9f0);
@@ -1040,6 +1064,7 @@ export class SkyWorldEngine {
     this.player = createInitialPlayerState();
     this.applyProgressionBonuses(true);
     this.stamina = this.maxStamina;
+    this.resetBossEncounter();
     this.enemies = createEnemyStates(this.currentLevel === 2 ? LEVEL_TWO_ENEMY_SPAWNS : ENEMY_SPAWNS);
     this.bolts = createStormBoltPool(BOLT_POOL_SIZE);
     this.crystalsCollected = CRYSTALS.map(() => false);
@@ -2363,6 +2388,33 @@ export class SkyWorldEngine {
     }
 
     this.camera.lookAt(_camTarget);
+  }
+
+  private resetBossEncounter(): void {
+    this.boss = createSkyWardenBoss();
+    if (this.inventory.defeatedBossIds.includes(this.boss.id)) {
+      this.boss.health = 0;
+      this.boss.defeated = true;
+      this.boss.phase = 'defeated';
+    }
+    if (this.bossVisual) this.bossVisual.group.visible = this.currentLevel === 2 && !this.boss.defeated;
+  }
+
+  private updateBossVisual(dt: number): void {
+    if (!this.bossVisual) return;
+    const visual = this.bossVisual;
+    visual.group.visible = this.currentLevel === 2 && !this.boss.defeated;
+    if (!visual.group.visible) return;
+    visual.group.position.set(this.boss.x, this.boss.y + Math.sin(this.worldTime * 1.7) * 0.18, this.boss.z);
+    visual.core.rotation.y += dt * 1.8;
+    visual.outerRing.rotation.z += dt * (this.boss.phase === 'charge' ? 2.8 : 0.65);
+    visual.wings.rotation.y += dt * (this.boss.phase === 'charge' ? 3.2 : 0.9);
+    visual.telegraphRing.visible = this.boss.phase === 'windup';
+    visual.healthBar.visible = this.boss.phase !== 'dormant' || this.boss.health < this.boss.maxHealth;
+    const ratio = THREE.MathUtils.clamp(this.boss.health / this.boss.maxHealth, 0, 1);
+    visual.healthFill.scale.x = ratio;
+    visual.healthFill.position.x = -(1 - ratio) * 0.5;
+    visual.coreMat.emissiveIntensity = this.boss.phase === 'charge' ? 1.8 : 1.1;
   }
 
   private get maxStamina(): number {
