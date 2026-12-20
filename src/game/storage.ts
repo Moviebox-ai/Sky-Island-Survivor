@@ -14,6 +14,8 @@ export const DEFAULT_CONTROL_CUSTOMIZATION: ControlCustomization = {
   joyOffset: { x: 0, y: 0 },
   jumpOffset: { x: 0, y: 0 },
   sprintOffset: { x: 0, y: 0 },
+  grappleOffset: { x: 0, y: 0 },
+  dodgeOffset: { x: 0, y: 0 },
 };
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -33,6 +35,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
     joyOffset: { ...DEFAULT_CONTROL_CUSTOMIZATION.joyOffset },
     jumpOffset: { ...DEFAULT_CONTROL_CUSTOMIZATION.jumpOffset },
     sprintOffset: { ...DEFAULT_CONTROL_CUSTOMIZATION.sprintOffset },
+    grappleOffset: { ...DEFAULT_CONTROL_CUSTOMIZATION.grappleOffset },
+    dodgeOffset: { ...DEFAULT_CONTROL_CUSTOMIZATION.dodgeOffset },
   },
 };
 
@@ -63,6 +67,14 @@ export function loadSettings(): GameSettings {
         sprintOffset: {
           ...DEFAULT_CONTROL_CUSTOMIZATION.sprintOffset,
           ...(rawControls?.sprintOffset ?? {}),
+        },
+        grappleOffset: {
+          ...DEFAULT_CONTROL_CUSTOMIZATION.grappleOffset,
+          ...(rawControls?.grappleOffset ?? {}),
+        },
+        dodgeOffset: {
+          ...DEFAULT_CONTROL_CUSTOMIZATION.dodgeOffset,
+          ...(rawControls?.dodgeOffset ?? {}),
         },
       },
     };
