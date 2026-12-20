@@ -5,6 +5,7 @@ import { InventoryModal } from './components/InventoryModal';
 import { SkillTreeModal } from './components/SkillTreeModal';
 import { WorldMapModal } from './components/WorldMapModal';
 import { TutorialOverlay } from './components/TutorialOverlay';
+import { LeaderboardModal } from './components/LeaderboardModal';
 import { SettingsModal } from './components/SettingsModal';
 import { OutcomeModal, PauseModal } from './components/StatusModals';
 import { TitleScreen } from './components/TitleScreen';
@@ -123,6 +124,11 @@ export default function App() {
   const [customizerOpen, setCustomizerOpen] = useState(false);
   const [skillsOpen, setSkillsOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [rewardedAvailable, setRewardedAvailable] = useState(false);
+  const [canReviveWithAd, setCanReviveWithAd] = useState(false);
+  const [canDoubleRewardWithAd, setCanDoubleRewardWithAd] = useState(false);
+  const leaderboardReturnPhase = useRef<GamePhase>('title');
   const [isReady, setIsReady] = useState(false);
   const [contextLost, setContextLost] = useState(false);
   const [isTouchCapable, setIsTouchCapable] = useState(() => detectTouchDevice());
@@ -183,7 +189,19 @@ export default function App() {
       onHudUpdate: (snapshot) => setHud(snapshot),
       onRunComplete: (summary) => {
         setRunSummary(summary);
-        playgama.notifyGameplayStop();
+        playgama.notifyGameplayStop(summary.outcome, summary.level);
+        void playgama.submitRunScores(summary);
+        setCanReviveWithAd(summary.outcome === 'defeat' && (engineRef.current?.canRewardedRevive() ?? false));
+        setCanDoubleRewardWithAd(summary.outcome === 'victory' && (engineRef.current?.canDoubleRewardWithAd() ?? false));
+      },
+      onLevelComplete: (level) => {
+        if (level === 1) {
+          playgama.notifyGameplayStop('victory', 1);
+          playgama.notifyGameplayStart(2);
+        }
+        const currentEngine = engineRef.current;
+        currentEngine?.pauseForAd();
+        void playgama.showInterstitial('level_completed').finally(() => currentEngine?.resumeAfterAd());
       },
       onPhaseChange: (nextPhase) => {
         setPhase(nextPhase);
@@ -191,7 +209,12 @@ export default function App() {
       onContextLost: (lost) => setContextLost(lost),
       onReady: () => {
         setIsReady(true);
-        void playgama.init();
+        setRewardedAvailable(playgama.isRewardedSupported());
+        playgama.setLifecycleHandlers({
+          onPause: (paused) => engineRef.current?.setPlatformPaused(paused),
+          onAudioEnabled: (enabled) => engineRef.current?.setPlatformAudioEnabled(enabled),
+        });
+        playgama.notifyGameReady();
       },
       onProgressUpdated: () => {
         setSavedJourney(loadSavedJourney());
@@ -248,10 +271,26 @@ export default function App() {
       void tryLockLandscapeOrientation();
     }
     setRunSummary(null);
+    setCanReviveWithAd(false);
+    setCanDoubleRewardWithAd(false);
     setSettingsOpen(false);
     engineRef.current?.startNewGame();
-    playgama.notifyGameplayStart();
+    playgama.notifyGameplayStart(1);
   }, [isTouchCapable]);
+
+  const handleRestart = useCallback(() => {
+    const currentEngine = engineRef.current;
+    setRunSummary(null);
+    setCanReviveWithAd(false);
+    setCanDoubleRewardWithAd(false);
+    setSettingsOpen(false);
+    currentEngine?.pauseForAd();
+    void playgama.showInterstitial('game_restart').finally(() => {
+      currentEngine?.resumeAfterAd();
+      currentEngine?.startNewGame();
+      playgama.notifyGameplayStart(1);
+    });
+  }, []);
 
   const handleContinueSaved = useCallback(() => {
     if (!savedJourney) {
@@ -264,19 +303,18 @@ export default function App() {
     setRunSummary(null);
     setSettingsOpen(false);
     engineRef.current?.startFromSavedJourney(savedJourney);
-    playgama.notifyGameplayStart();
+    playgama.notifyGameplayStart(savedJourney.level ?? 1);
   }, [isTouchCapable, savedJourney, handleStart]);
 
   const handleContinueAfterDefeat = useCallback(() => {
     setRunSummary(null);
     setSettingsOpen(false);
     engineRef.current?.continueFromCheckpoint();
-    playgama.notifyGameplayStart();
-  }, []);
+    playgama.notifyGameplayStart(hud.level);
+  }, [hud.level]);
 
   const handlePause = useCallback(() => {
     engineRef.current?.pauseGame();
-    playgama.notifyGameplayStop();
   }, []);
 
   useEffect(() => {
@@ -296,15 +334,55 @@ export default function App() {
   const handleResume = useCallback(() => {
     setSettingsOpen(false);
     engineRef.current?.resumeGame();
-    playgama.notifyGameplayStart();
-  }, []);
+    playgama.notifyGameplayStart(hud.level);
+  }, [hud.level]);
 
   const handleTitle = useCallback(() => {
     setRunSummary(null);
     setSettingsOpen(false);
     engineRef.current?.returnToTitle();
-    playgama.notifyGameplayStop();
   }, []);
+
+  const handleOpenLeaderboards = useCallback(() => {
+    leaderboardReturnPhase.current = phase;
+    if (phase === 'playing') engineRef.current?.pauseGame();
+    setLeaderboardOpen(true);
+  }, [phase]);
+
+  const handleCloseLeaderboards = useCallback(() => {
+    setLeaderboardOpen(false);
+    if (leaderboardReturnPhase.current === 'playing') engineRef.current?.resumeGame();
+  }, []);
+
+  const handleRewardedPotion = useCallback(async () => {
+    const currentEngine = engineRef.current;
+    currentEngine?.pauseForAd();
+    const rewarded = await playgama.showRewarded('free_healing_potion');
+    currentEngine?.resumeAfterAd();
+    if (rewarded) currentEngine?.grantRewardedPotion();
+  }, []);
+
+  const handleRewardedRevive = useCallback(async () => {
+    const currentEngine = engineRef.current;
+    if (!currentEngine || !canReviveWithAd) return;
+    currentEngine.pauseForAd();
+    const rewarded = await playgama.showRewarded('revive_after_death');
+    currentEngine.resumeAfterAd();
+    if (rewarded && currentEngine.reviveAfterRewardedAd()) {
+      setRunSummary(null);
+      setCanReviveWithAd(false);
+      playgama.notifyGameplayStart(hud.level);
+    }
+  }, [canReviveWithAd, hud.level]);
+
+  const handleDoubleReward = useCallback(async () => {
+    const currentEngine = engineRef.current;
+    if (!currentEngine || !canDoubleRewardWithAd) return;
+    currentEngine.pauseForAd();
+    const rewarded = await playgama.showRewarded('double_level_reward');
+    currentEngine.resumeAfterAd();
+    if (rewarded && currentEngine.doubleLevelRewardAfterAd()) setCanDoubleRewardWithAd(false);
+  }, [canDoubleRewardWithAd]);
 
   const handleTouchInput = useCallback(
     (joyX: number, joyY: number, jumpHeld: boolean, sprintHeld: boolean) => {
@@ -348,6 +426,7 @@ export default function App() {
     !customizerOpen &&
     !skillsOpen &&
     !mapOpen &&
+    !leaderboardOpen &&
     (settings.touchControls === 'on' ||
       (settings.touchControls === 'auto' && isTouchCapable));
 
@@ -421,6 +500,9 @@ export default function App() {
           onOpenSettings={() => setSettingsOpen(true)}
           progression={progression}
           onClaimDailyReward={() => engineRef.current?.claimDailyReward()}
+          onOpenLeaderboards={handleOpenLeaderboards}
+          rewardedAvailable={rewardedAvailable}
+          onWatchPotionAd={handleRewardedPotion}
           compact={isCompactLandscape}
         />
       )}
@@ -432,7 +514,7 @@ export default function App() {
           muted={settings.muted}
           onToggleMute={toggleMute}
           onPause={handlePause}
-          onRestart={handleStart}
+          onRestart={handleRestart}
           onOpenInventory={() => { engineRef.current?.recordTutorialAction('inventory'); setInventoryOpen(true); }}
           onUsePotion={() => engineRef.current?.usePotion()}
           onOpenSkills={() => { engineRef.current?.pauseGame(); setSkillsOpen(true); }}
@@ -474,7 +556,7 @@ export default function App() {
       )}
 
       {/* Pause Modal */}
-      {isReady && phase === 'paused' && !settingsOpen && !customizerOpen && !skillsOpen && !mapOpen && (
+      {isReady && phase === 'paused' && !settingsOpen && !customizerOpen && !skillsOpen && !mapOpen && !leaderboardOpen && (
         <PauseModal
           hud={hud}
           onResume={handleResume}
@@ -485,6 +567,8 @@ export default function App() {
           compact={isCompactLandscape}
         />
       )}
+
+      {leaderboardOpen && <LeaderboardModal onClose={handleCloseLeaderboards} />}
 
       {mapOpen && hud.mapData && (
         <WorldMapModal snapshot={hud.mapData} onClose={() => { setMapOpen(false); engineRef.current?.resumeGame(); }} />
@@ -517,11 +601,16 @@ export default function App() {
       {isReady && (phase === 'victory' || phase === 'defeat') && runSummary && (
         <OutcomeModal
           summary={runSummary}
-          onPlayAgain={handleStart}
+          onPlayAgain={handleRestart}
           onContinueCheckpoint={
             phase === 'defeat' ? handleContinueAfterDefeat : undefined
           }
           onTitle={handleTitle}
+          canReviveWithAd={rewardedAvailable && canReviveWithAd}
+          onReviveWithAd={handleRewardedRevive}
+          canDoubleRewardWithAd={rewardedAvailable && canDoubleRewardWithAd}
+          onDoubleRewardWithAd={handleDoubleReward}
+          onOpenLeaderboards={handleOpenLeaderboards}
         />
       )}
 
