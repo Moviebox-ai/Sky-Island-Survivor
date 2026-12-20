@@ -17,6 +17,8 @@ export interface ControlCustomization {
   joyOffset: ControlOffset;
   jumpOffset: ControlOffset;
   sprintOffset: ControlOffset;
+  grappleOffset: ControlOffset;
+  dodgeOffset: ControlOffset;
 }
 
 export interface GameSettings {
