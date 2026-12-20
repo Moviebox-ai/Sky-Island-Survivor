@@ -172,6 +172,8 @@ export class SkyWorldEngine {
   private environmentState: EnvironmentCycleState = sampleEnvironmentCycle(151.2);
   private weatherState: WeatherState = chooseWeather('meadow', 0);
   private weatherParticles!: WeatherParticleField;
+  private lightningFlashTimer = 0;
+  private lightningBucket = -1;
   private rimLight: THREE.DirectionalLight;
   private skyMat: THREE.ShaderMaterial;
   private textures: ProceduralTextureSet;
@@ -1690,7 +1692,7 @@ export class SkyWorldEngine {
     (this.skyMat.uniforms.uSunDir.value as THREE.Vector3).copy(sun);
     this.sunLight.position.copy(sun).multiplyScalar(90).add(this.playerRig.root.position);
     this.sunLight.intensity = palette.sunIntensity;
-    this.hemiLight.intensity = palette.hemisphereIntensity;
+    this.hemiLight.intensity = palette.hemisphereIntensity + (this.lightningFlashTimer > 0 ? 2.8 * (this.lightningFlashTimer / 0.18) : 0);
     this.renderer.toneMappingExposure = palette.exposure;
     if (this.scene.fog instanceof THREE.FogExp2) {
       this.scene.fog.color.setHex(palette.fog);
@@ -1701,6 +1703,17 @@ export class SkyWorldEngine {
     this.weatherState = this.settings.weatherEnabled
       ? chooseWeather(island.theme, island.id + Math.floor(this.worldTime / 180))
       : sampleWeather('clear');
+    this.audio.updateWeather(this.weatherState.kind, this.weatherState.intensity);
+    const lightningBucket = Math.floor(this.worldTime);
+    if (this.weatherState.kind === 'storm' && lightningBucket !== this.lightningBucket) {
+      this.lightningBucket = lightningBucket;
+      const chance = Math.abs(Math.sin(lightningBucket * 78.233 + island.id * 12.9898));
+      if (chance > 0.91) {
+        this.lightningFlashTimer = 0.18;
+        this.audio.playThunder();
+      }
+    }
+    this.lightningFlashTimer = Math.max(0, this.lightningFlashTimer - 1 / 60);
     // Weather influences atmospheric visibility and sunlight without adding per-frame allocations.
     if (this.scene.fog instanceof THREE.FogExp2 && this.weatherState.intensity > 0) {
       this.scene.fog.density = palette.fogDensity + (1 - this.weatherState.visibility) * 0.0022;
