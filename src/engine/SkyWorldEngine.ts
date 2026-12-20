@@ -1156,7 +1156,9 @@ export class SkyWorldEngine {
     this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
     const hits = this.raycaster.intersectObjects(this.grappleAnchorMeshes.map((entry) => entry.mesh), false);
     const hitId = hits[0]?.object.userData.grappleAnchorId as string | undefined;
-    const anchor = this.grappleAnchorMeshes.find((entry) => entry.def.id === hitId)?.def ?? null;
+    const anchorDef = this.grappleAnchorMeshes.find((entry) => entry.def.id === hitId)?.def ?? null;
+    // Authored world anchors are enabled by default; the pure grapple rule also supports disabled runtime anchors.
+    const anchor = anchorDef ? { ...anchorDef, enabled: true } : null;
     const result = beginGrapple(this.player, anchor, this.grappleState, this.stamina);
     if (!result.started) return;
     this.grappleState = result.state;
