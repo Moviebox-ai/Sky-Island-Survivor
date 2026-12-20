@@ -67,6 +67,7 @@ const INITIAL_HUD: HudSnapshot = {
   experience: 0,
   experienceToNextLevel: 145,
   skillPoints: 0,
+  comboCount: 0,
   crystalsCollected: Array.from({ length: TOTAL_CRYSTALS }, () => false),
   crystalCount: 0,
   totalCrystals: TOTAL_CRYSTALS,
