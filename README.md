@@ -37,7 +37,7 @@ A browser-based 3D third-person survival adventure built with **Three.js 0.187**
 | Grapple | G / Right-click | Yellow Hook button |
 | Sprint | Shift | Sprint toggle |
 | Heal | H | Heart button in HUD |
-| Inventory / skills | HUD backpack / Skills buttons | HUD backpack / Skills buttons |
+| Inventory / skills / settings / sound / restart | HUD menu | HUD menu |
 | World map | Click mini-map | Tap mini-map |
 | Pause / settings | Esc / P / HUD | HUD pause button |
 | Mute | M | HUD sound button |
