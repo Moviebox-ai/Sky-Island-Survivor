@@ -918,7 +918,10 @@ export class SkyWorldEngine {
     this.audio.setPaused(false);
     this.currentLevel = journey.level === 2 ? 2 : 1;
     this.applyLevelEnvironment(this.currentLevel);
-    this.worldTime = Math.max(0, (journey.timeOfDay ?? 0.28) * 540 - 151.2);
+    const cycleSpeed = Math.max(0.05, this.settings.cycleSpeed);
+    const cycleDuration = 540 / cycleSpeed;
+    const restoredElapsed = (((((journey.timeOfDay ?? 0.28) * 540 - 151.2) / cycleSpeed) % cycleDuration) + cycleDuration) % cycleDuration;
+    this.worldTime = restoredElapsed;
     this.player = createInitialPlayerState();
     this.player.activeCheckpointId = Math.max(1, Math.min(TOTAL_ISLANDS, journey.checkpointId));
     respawnAtCheckpoint(this.player, CHECKPOINTS);
@@ -1083,7 +1086,7 @@ export class SkyWorldEngine {
       elapsedSeconds: this.elapsedRunSeconds,
       damageTaken: this.damageTaken,
       updatedAt: Date.now(),
-      timeOfDay: ((151.2 + this.worldTime) / 540) % 1,
+      timeOfDay: this.environmentState.timeOfDay,
     });
     this.callbacks.onProgressUpdated?.();
   }
@@ -1462,7 +1465,7 @@ export class SkyWorldEngine {
     this.updateAdaptiveResolution(rawDt, dt);
 
     this.worldTime += dt;
-    this.updateEnvironmentCycle();
+    this.updateEnvironmentCycle(dt);
 
     if (this.bannerTimer > 0) {
       this.bannerTimer -= dt;
@@ -1483,7 +1486,14 @@ export class SkyWorldEngine {
     const focusY = this.phase === 'title' ? 2 : this.player.y;
     const focusZ = this.phase === 'title' ? -35 : this.player.z;
     this.sunLight.target.position.set(focusX, focusY, focusZ);
-    this.sunLight.position.set(focusX + 35, focusY + 55, focusZ + 28);
+    const sunElevation = this.environmentState.sunElevation;
+    const sunAzimuth = this.environmentState.sunAzimuth;
+    const sunHorizontal = Math.cos(Math.asin(THREE.MathUtils.clamp(sunElevation, -1, 1)));
+    this.sunLight.position.set(
+      focusX + Math.cos(sunAzimuth) * sunHorizontal * 90,
+      focusY + sunElevation * 90,
+      focusZ + Math.sin(sunAzimuth) * sunHorizontal * 90,
+    );
     this.rimLight.target.position.set(focusX, focusY, focusZ);
     this.rimLight.position.set(focusX - 38, focusY + 22, focusZ - 32);
 
@@ -1832,9 +1842,9 @@ export class SkyWorldEngine {
     });
   }
 
-  private updateEnvironmentCycle(): void {
+  private updateEnvironmentCycle(dt: number): void {
     // A 0.28 phase offset starts a new adventure in daylight while preserving a full 9-minute cycle.
-    this.environmentState = sampleEnvironmentCycle(151.2 + this.worldTime, { cycleDurationSeconds: 540, speed: this.settings.cycleSpeed, fixedTime: this.settings.fixedTimeOfDay });
+    this.environmentState = sampleEnvironmentCycle(151.2 / Math.max(0.05, this.settings.cycleSpeed) + this.worldTime, { cycleDurationSeconds: 540, speed: this.settings.cycleSpeed, fixedTime: this.settings.fixedTimeOfDay });
     const state = this.environmentState;
     const palette = state.palette;
     this.skyMat.uniforms.uZenith.value.setHex(palette.zenith);
@@ -1875,7 +1885,7 @@ export class SkyWorldEngine {
         this.audio.playThunder();
       }
     }
-    this.lightningFlashTimer = Math.max(0, this.lightningFlashTimer - 1 / 60);
+    this.lightningFlashTimer = Math.max(0, this.lightningFlashTimer - dt);
     // Weather influences atmospheric visibility and sunlight without adding per-frame allocations.
     if (this.scene.fog instanceof THREE.FogExp2 && this.weatherState.intensity > 0) {
       this.scene.fog.density = palette.fogDensity + (1 - this.weatherState.visibility) * 0.0022;
