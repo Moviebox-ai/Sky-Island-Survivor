@@ -2279,6 +2279,7 @@ export class SkyWorldEngine {
       phase: this.phase,
       hp: Math.round(this.player.hp),
       maxHp: this.player.maxHp,
+      stamina: Math.round(this.stamina),
       crystalsCollected: [...this.crystalsCollected],
       crystalCount: count,
       totalCrystals: TOTAL_CRYSTALS,
