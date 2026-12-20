@@ -1,23 +1,30 @@
 {
+  "sendAnalyticsEvents": true,
   "advertisement": {
+    "minimumDelayBetweenInterstitial": 180,
     "interstitial": {
+      "placementFallback": "level_completed",
+      "preloadOnStart": "level_completed",
       "placements": [
         { "id": "level_completed" },
         { "id": "game_restart" }
       ]
     },
     "rewarded": {
+      "placementFallback": "free_healing_potion",
+      "preloadOnStart": "free_healing_potion",
       "placements": [
         { "id": "revive_after_death" },
         { "id": "double_level_reward" },
         { "id": "free_healing_potion" }
       ]
-    }
+    },
+    "useBuiltInErrorPopup": true
   },
   "leaderboards": [
-    { "id": "fastest_completion", "name": "Fastest Completion" },
-    { "id": "total_score", "name": "Total Score" },
-    { "id": "crystals_collected", "name": "Sky Crystals Collected" }
+    { "id": "fastest_completion", "isMain": false },
+    { "id": "total_score", "isMain": true },
+    { "id": "crystals_collected", "isMain": false }
   ],
   "achievements": [
     { "id": "first_crystal", "name": "First Light", "description": "Collect your first Sky Crystal." },
