@@ -1193,7 +1193,7 @@ export class SkyWorldEngine {
     const weapon = WEAPONS[this.inventory.equippedWeapon];
     this.attackCooldown = weapon.cooldownSeconds;
     this.attackAnimTimer = 0.38;
-    const targets = this.enemies.filter((enemy) => !enemy.defeated).map((enemy) => ({
+    const targets = this.enemies.filter((enemy) => !enemy.defeated && isEnemySpawnActive(enemy.def, this.environmentState.isNight)).map((enemy) => ({
       id: enemy.def.id,
       x: enemy.x,
       z: enemy.z,
