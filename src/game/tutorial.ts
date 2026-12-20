@@ -42,3 +42,17 @@ export function skipTutorial(): TutorialProgress {
 export function replayTutorial(): TutorialProgress {
   return createTutorialProgress();
 }
+
+import type { ProgressionState } from './skills';
+
+export function readTutorialProgress(state: ProgressionState): TutorialProgress {
+  return { step: state.tutorialCompleted ? TUTORIAL_STEPS.length : state.tutorialStep, completed: state.tutorialCompleted };
+}
+
+export function saveTutorialProgress(state: ProgressionState, progress: TutorialProgress): ProgressionState {
+  return {
+    ...state,
+    tutorialStep: Math.min(TUTORIAL_STEPS.length, Math.max(0, progress.step)),
+    tutorialCompleted: progress.completed,
+  };
+}
