@@ -366,6 +366,16 @@ export const GameHud: React.FC<GameHudProps> = ({
         </div>
       )}
 
+      {!isWideStage && (
+        <div className="mt-1 flex justify-center px-3">
+          <div className="hud-panel flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[10px] font-semibold text-cyan-100">
+            <Navigation size={13} style={{ transform: `rotate(${hud.objectiveBearing * 180 / Math.PI}deg)` }} />
+            <span className="max-w-[150px] truncate">{hud.objectiveLabel}</span>
+            <span className="font-mono-num text-slate-300">{hud.objectiveDistance}m</span>
+          </div>
+        </div>
+      )}
+
       {/* Non-blocking Event Banner */}
       {hud.bannerText && (
         <div className={`${compact ? 'mt-1.5' : 'mt-3'} flex justify-center px-4`}>
