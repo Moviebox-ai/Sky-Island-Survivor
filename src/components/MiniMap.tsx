@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import type { MiniMapSnapshot } from '../game/types';
+import { isMapCellExplored } from '../game/minimap';
 
 interface MiniMapProps {
   snapshot: MiniMapSnapshot;
@@ -28,6 +29,9 @@ export const MiniMap: React.FC<MiniMapProps> = ({ snapshot, expanded = false, on
     const centerX = width / 2;
     const centerY = height / 2;
     const bounds = snapshot.bounds;
+    const worldScale = expanded
+      ? Math.min((width - 56) / Math.max(1, bounds.maxX - bounds.minX), (height - 56) / Math.max(1, bounds.maxZ - bounds.minZ))
+      : Math.min(width, height) / 105;
     context.clearRect(0, 0, width, height);
     context.fillStyle = '#071426';
     context.fillRect(0, 0, width, height);
@@ -72,9 +76,9 @@ export const MiniMap: React.FC<MiniMapProps> = ({ snapshot, expanded = false, on
     for (const island of snapshot.islands) {
       const center = mapPoint(island.x, island.z);
       const edge = mapPoint(island.x + island.radius, island.z);
-      const radius = Math.max(2, Math.abs(edge.x - center.x));
-      const explored = expanded || island.id === snapshot.currentIslandId;
-      if (!explored && !snapshot.exploredCells.length) continue;
+      const radius = Math.max(2, island.radius * worldScale);
+      const explored = expanded || island.id === snapshot.currentIslandId || isMapCellExplored(snapshot.exploredCells, island.x, island.z, bounds);
+      if (!explored) continue;
       context.beginPath();
       context.arc(center.x, center.y, radius, 0, Math.PI * 2);
       context.fillStyle = island.id === snapshot.currentIslandId ? 'rgba(14, 116, 144, 0.58)' : 'rgba(71, 85, 105, 0.48)';
@@ -92,6 +96,7 @@ export const MiniMap: React.FC<MiniMapProps> = ({ snapshot, expanded = false, on
 
     for (const point of snapshot.points) {
       if (point.collected) continue;
+      if (!expanded && !isMapCellExplored(snapshot.exploredCells, point.x, point.z, bounds)) continue;
       const distance = Math.hypot(point.x - snapshot.playerX, point.z - snapshot.playerZ);
       if (!expanded && distance > 48) continue;
       const p = mapPoint(point.x, point.z);
