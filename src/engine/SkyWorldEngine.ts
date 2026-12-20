@@ -1597,7 +1597,8 @@ export class SkyWorldEngine {
 
     if (this.phase === 'playing') {
       this.hudEmitAccum += dt;
-      if (this.hudEmitAccum >= 0.1) {
+      const hudInterval = this.settings.graphicsQuality === 'low' ? 0.2 : 0.1;
+      if (this.hudEmitAccum >= hudInterval) {
         this.hudEmitAccum = 0;
         this.emitHudSnapshot();
       }
