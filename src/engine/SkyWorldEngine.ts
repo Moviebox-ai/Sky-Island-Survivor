@@ -883,6 +883,10 @@ export class SkyWorldEngine {
     this.currentLevel = 1;
     this.applyLevelEnvironment(1);
     this.player = createInitialPlayerState();
+    this.stamina = 100;
+    this.dodgeState = { ...EMPTY_DODGE_STATE };
+    this.grappleState = { ...EMPTY_GRAPPLE_STATE };
+    if (this.grappleRope) this.grappleRope.visible = false;
     this.enemies = createEnemyStates(this.currentLevel === 2 ? LEVEL_TWO_ENEMY_SPAWNS : ENEMY_SPAWNS);
     this.attackCooldown = 0;
     this.bolts = createStormBoltPool(BOLT_POOL_SIZE);
@@ -1345,6 +1349,8 @@ export class SkyWorldEngine {
     this.joyX = 0;
     this.joyY = 0;
     this.pointerDragging = false;
+    this.grappleState.active = false;
+    if (this.grappleRope) this.grappleRope.visible = false;
   };
 
   private handlePointerDown = (e: PointerEvent) => {
