@@ -2581,6 +2581,14 @@ export class SkyWorldEngine {
     this.adPausedFromPlaying = false;
   }
 
+  public canRewardedRevive(): boolean {
+    return !this.rewardedReviveUsed;
+  }
+
+  public canDoubleRewardWithAd(): boolean {
+    return this.pendingDoubleRewardShards > 0 && !this.doubleRewardClaimed;
+  }
+
   public reviveAfterRewardedAd(): boolean {
     if (this.phase !== 'defeat' || this.rewardedReviveUsed) return false;
     this.rewardedReviveUsed = true;
