@@ -14,7 +14,7 @@ interface ControlCustomizerModalProps {
   compact?: boolean;
 }
 
-type DragTarget = 'joy' | 'jump' | 'sprint';
+type DragTarget = 'joy' | 'jump' | 'sprint' | 'grapple' | 'dodge';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -58,6 +58,8 @@ export const ControlCustomizerModal: React.FC<ControlCustomizerModalProps> = ({
         joyOffset: { ...DEFAULT_CONTROL_CUSTOMIZATION.joyOffset },
         jumpOffset: { ...DEFAULT_CONTROL_CUSTOMIZATION.jumpOffset },
         sprintOffset: { ...DEFAULT_CONTROL_CUSTOMIZATION.sprintOffset },
+        grappleOffset: { ...DEFAULT_CONTROL_CUSTOMIZATION.grappleOffset },
+        dodgeOffset: { ...DEFAULT_CONTROL_CUSTOMIZATION.dodgeOffset },
       },
     });
   };
@@ -112,7 +114,7 @@ export const ControlCustomizerModal: React.FC<ControlCustomizerModalProps> = ({
           y: clamp(controls.jumpOffset.y - stageDy, minY, maxY),
         },
       });
-    } else {
+    } else if (active.target === 'sprint') {
       const sprintGap = Math.round(14 * controls.buttonScale);
       const baseRight = marginX + layout.jumpSize + sprintGap;
       const baseBottom = marginY + Math.round(4 * controls.buttonScale);
@@ -124,6 +126,32 @@ export const ControlCustomizerModal: React.FC<ControlCustomizerModalProps> = ({
         sprintOffset: {
           x: clamp(controls.sprintOffset.x - stageDx, minX, maxX),
           y: clamp(controls.sprintOffset.y - stageDy, minY, maxY),
+        },
+      });
+    } else if (active.target === 'grapple') {
+      const baseRight = marginX + layout.jumpSize + 18;
+      const baseBottom = marginY + layout.jumpSize + 12;
+      const maxX = Math.max(8, stageWidth - layout.grappleSize - 8) - baseRight;
+      const minX = 8 - baseRight;
+      const maxY = Math.max(8, stageHeight - layout.grappleSize - 8) - baseBottom;
+      const minY = 8 - baseBottom;
+      updateControls({
+        grappleOffset: {
+          x: clamp(controls.grappleOffset.x - stageDx, minX, maxX),
+          y: clamp(controls.grappleOffset.y - stageDy, minY, maxY),
+        },
+      });
+    } else {
+      const baseRight = marginX + layout.jumpSize + 18;
+      const baseBottom = marginY;
+      const maxX = Math.max(8, stageWidth - layout.dodgeSize - 8) - baseRight;
+      const minX = 8 - baseRight;
+      const maxY = Math.max(8, stageHeight - layout.dodgeSize - 8) - baseBottom;
+      const minY = 8 - baseBottom;
+      updateControls({
+        dodgeOffset: {
+          x: clamp(controls.dodgeOffset.x - stageDx, minX, maxX),
+          y: clamp(controls.dodgeOffset.y - stageDy, minY, maxY),
         },
       });
     }
@@ -138,6 +166,7 @@ export const ControlCustomizerModal: React.FC<ControlCustomizerModalProps> = ({
   const knobSize = Math.round(layout.joySize * 0.42);
   const sprintFont = Math.max(11, Math.round(layout.sprintSize * 0.2));
   const jumpFont = Math.max(13, Math.round(layout.jumpSize * 0.21));
+  const actionFont = Math.max(10, Math.round(layout.grappleSize * 0.17));
   const hudIconSize = Math.max(16, Math.round(layout.hudButtonSize * 0.42));
 
   return (
@@ -351,6 +380,54 @@ export const ControlCustomizerModal: React.FC<ControlCustomizerModalProps> = ({
         }`}
       >
         Sprint
+      </div>
+
+      {/* Draggable Hook Preview */}
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label="Drag to reposition Grapple Hook Button"
+        onPointerDown={(e) => startDrag('grapple', e)}
+        onPointerMove={moveDrag}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        style={{
+          right: `${layout.grappleRight}px`,
+          bottom: `${layout.grappleBottom}px`,
+          width: `${layout.grappleSize}px`,
+          height: `${layout.grappleSize}px`,
+          fontSize: `${actionFont}px`,
+          opacity: layout.opacity,
+        }}
+        className={`absolute flex items-center justify-center rounded-full border-2 bg-amber-400/90 text-slate-950 font-extrabold touch-none cursor-grab active:cursor-grabbing ${
+          selected === 'grapple' ? 'border-amber-100 ring-2 ring-amber-400/60' : 'border-dashed border-white'
+        }`}
+      >
+        Hook
+      </div>
+
+      {/* Draggable Roll Preview */}
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label="Drag to reposition Dodge Roll Button"
+        onPointerDown={(e) => startDrag('dodge', e)}
+        onPointerMove={moveDrag}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        style={{
+          right: `${layout.dodgeRight}px`,
+          bottom: `${layout.dodgeBottom}px`,
+          width: `${layout.dodgeSize}px`,
+          height: `${layout.dodgeSize}px`,
+          fontSize: `${actionFont}px`,
+          opacity: layout.opacity,
+        }}
+        className={`absolute flex items-center justify-center rounded-full border-2 bg-violet-500/90 text-white font-extrabold touch-none cursor-grab active:cursor-grabbing ${
+          selected === 'dodge' ? 'border-amber-100 ring-2 ring-amber-400/60' : 'border-dashed border-white'
+        }`}
+      >
+        Roll
       </div>
 
       {/* Draggable Jump Preview */}
