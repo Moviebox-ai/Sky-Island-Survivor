@@ -1922,8 +1922,8 @@ export class SkyWorldEngine {
     const lightningBucket = Math.floor(this.worldTime);
     if (this.weatherState.kind === 'storm' && lightningBucket !== this.lightningBucket) {
       this.lightningBucket = lightningBucket;
-      const chance = Math.abs(Math.sin(lightningBucket * 78.233 + island.id * 12.9898));
-      if (chance > 0.91) {
+      const strikeRoll = Math.abs(Math.sin(lightningBucket * 78.233 + island.id * 12.9898));
+      if (strikeRoll < this.weatherState.lightningChancePerSecond) {
         this.lightningFlashTimer = 0.18;
         this.audio.playThunder();
       }
