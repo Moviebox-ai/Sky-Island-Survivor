@@ -10,12 +10,22 @@ A browser-based 3D third-person survival adventure built with **Three.js 0.187**
 - Existing bridges, platforms, checkpoints, crystals, shrines, enemies, and portal placements retain their authored gameplay coordinates; the central traversal plateau is intentionally kept nearly level.
 - Instanced foliage and biome props, existing procedural albedo/bump/roughness maps, animated sky, cloud sea, and quality-scaled shadow rendering.
 - Melee combat, six enemy archetypes across both realms, inventory/crafting, persistent progress, and touch controls.
+- Dynamic 9-minute day-night cycle with interpolated sky, fog, lighting and exposure, plus procedural moon and night stars.
+- Deterministic biome-weighted weather (clear/cloudy/rain/storm/snow/desert dust), quality-scaled pooled particles, procedural ambience and thunder.
+- Weather gusts influence airborne gliding; time-of-day and environment settings persist with saved journeys.
 - Playgama HTML5 integration with a safe standalone browser fallback.
 
 ## Controls
 
 - **Desktop**: WASD / Arrow Keys move · Space jump/glide · Shift sprint · Mouse drag / Q / E camera · F attack · H heal · M mute · R restart · Esc / P pause.
 - **Touch**: left joystick, right-side camera drag, jump, sprint, attack, and heal buttons.
+
+## Environment settings
+
+- **Day-night cycle**: approximately 9 real-time minutes per in-game day; cycle speed can be adjusted from 0.25x to 4x.
+- **Time of day**: dynamic, dawn, midday, sunset, or midnight.
+- **Weather effects**: toggle rain, snow, storm, and dust effects. Weather is weighted by biome (Frostpeak favors snow, Golden Dune favors dust, Tempest Ridge favors storms).
+- **Graphics quality**: weather particle count scales down on low quality and software WebGL.
 
 ## Development
 
