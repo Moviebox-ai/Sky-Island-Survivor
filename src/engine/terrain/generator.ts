@@ -93,3 +93,44 @@ export function createIslandTerrainGeometry(
   geometry.computeBoundingSphere();
   return geometry;
 }
+
+/** Irregular tapered underside mesh replaces the old cylindrical cliff wall. */
+export function createIslandUndersideGeometry(
+  island: IslandDef,
+  radialSegments: number,
+  rings = 9,
+): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const seed = island.id * 7919 + island.theme.length * 104729 + 503;
+  for (let ring = 0; ring <= rings; ring++) {
+    const t = ring / rings;
+    const baseRadius = island.radius * (0.985 - t * 0.76);
+    const y = -0.35 - t * Math.max(4, island.depth - 0.4);
+    for (let segment = 0; segment < radialSegments; segment++) {
+      const angle = segment / radialSegments * Math.PI * 2;
+      const angular = valueNoise(Math.cos(angle) * 3 + t * 4, Math.sin(angle) * 3 - t * 5, seed);
+      const fine = valueNoise(Math.cos(angle) * 9, Math.sin(angle) * 9, seed + 19);
+      const radius = baseRadius * (1 + angular * 0.075 + fine * 0.035);
+      const verticalBreak = t > 0.55 ? Math.abs(angular) * t * 1.1 : 0;
+      positions.push(Math.cos(angle) * radius, y - verticalBreak, Math.sin(angle) * radius);
+      uvs.push(segment / radialSegments * 4, t * 3);
+    }
+  }
+  for (let ring = 0; ring < rings; ring++) {
+    const row = ring * radialSegments, nextRow = (ring + 1) * radialSegments;
+    for (let segment = 0; segment < radialSegments; segment++) {
+      const next = (segment + 1) % radialSegments;
+      indices.push(row + segment, nextRow + segment, nextRow + next);
+      indices.push(row + segment, nextRow + next, row + next);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+  return geometry;
+}
