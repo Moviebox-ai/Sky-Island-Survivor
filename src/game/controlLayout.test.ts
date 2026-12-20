@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {computeControlLayout,hasControlOverlap,resolveControlOverlaps} from './controlLayout';
 import {DEFAULT_CONTROL_CUSTOMIZATION} from './storage';
 test('default touch controls keep action targets separated at common landscape sizes',()=>{
- for(const [w,h] of [[640,360],[740,360],[844,390],[932,430],[2412,1084],[1180,820]]){
+ for(const [w,h] of [[640,360],[740,360],[844,390],[932,430],[2412,1084],[1180,820],[1920,1080]]){
   const l=computeControlLayout(DEFAULT_CONTROL_CUSTOMIZATION,w,h,true);
   const rects=[['attack',l.attackRight,l.attackBottom,l.attackSize],['jump',l.jumpRight,l.jumpBottom,l.jumpSize],['hook',l.grappleRight,l.grappleBottom,l.grappleSize],['roll',l.dodgeRight,l.dodgeBottom,l.dodgeSize],['sprint',l.sprintRight,l.sprintBottom,l.sprintSize]].map(([key,r,b,size])=>({key,x:w-Number(r)-Number(size),y:h-Number(b)-Number(size),size:Number(size)}));
   assert.equal(hasControlOverlap(rects,10),false,JSON.stringify({w,h,rects}));
