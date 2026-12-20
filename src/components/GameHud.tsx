@@ -117,6 +117,9 @@ export const GameHud: React.FC<GameHudProps> = ({
               style={{ width: `${hpPct}%` }}
             />
           </div>
+          <div className="mt-1 h-1.5 w-full rounded-full bg-slate-900/90 overflow-hidden border border-white/10" aria-label="Stamina">
+            <div className="h-full bg-sky-400 transition-all duration-150" style={{ width: `${Math.max(0, Math.min(100, hud.stamina))}%` }} />
+          </div>
 
           <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-slate-300">
             <div className="truncate">
