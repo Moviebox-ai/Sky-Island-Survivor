@@ -32,6 +32,16 @@ test('left-handed mirroring and scaling limits are deterministic',()=>{
 test('legacy saved settings migrate to safe HUD defaults without losing controls',()=>{
  const original=globalThis.window;
  Object.defineProperty(globalThis,'window',{configurable:true,value:{matchMedia:()=>({matches:true}),localStorage:{getItem:()=>JSON.stringify({controls:{buttonScale:1.2,jumpOffset:{x:7,y:9}}})}}});
- try { const migrated=loadSettings(); assert.equal(migrated.hudStyle,'minimal'); assert.equal(migrated.hudScale,1); assert.equal(migrated.leftHandedMode,false); assert.equal(migrated.controls.buttonScale,1.2); assert.deepEqual(migrated.controls.jumpOffset,{x:7,y:9}); }
+ try { const migrated=loadSettings(); assert.equal(migrated.hudStyle,'minimal'); assert.equal(migrated.hudScale,1); assert.equal(migrated.leftHandedMode,false); assert.equal(migrated.controls.buttonScale,1.2); assert.deepEqual(migrated.controls.jumpOffset,{x:7,y:9}); const repaired=computeControlLayout(migrated.controls,640,360,true); const boxes=[{x:640-repaired.attackRight-repaired.attackSize,y:360-repaired.attackBottom-repaired.attackSize,size:repaired.attackSize},{x:640-repaired.jumpRight-repaired.jumpSize,y:360-repaired.jumpBottom-repaired.jumpSize,size:repaired.jumpSize},{x:640-repaired.grappleRight-repaired.grappleSize,y:360-repaired.grappleBottom-repaired.grappleSize,size:repaired.grappleSize},{x:640-repaired.dodgeRight-repaired.dodgeSize,y:360-repaired.dodgeBottom-repaired.dodgeSize,size:repaired.dodgeSize},{x:640-repaired.sprintRight-repaired.sprintSize,y:360-repaired.sprintBottom-repaired.sprintSize,size:repaired.sprintSize}]; assert.equal(hasControlOverlap(boxes,10),false); }
  finally { if(original)Object.defineProperty(globalThis,'window',{configurable:true,value:original}); else delete (globalThis as {window?:Window}).window; }
+});
+
+test('fresh settings select Minimal HUD on touch devices and Standard on desktop',()=>{
+ const original=globalThis.window;
+ try {
+  Object.defineProperty(globalThis,'window',{configurable:true,value:{matchMedia:()=>({matches:true}),localStorage:{getItem:()=>null}}});
+  assert.equal(loadSettings().hudStyle,'minimal');
+  Object.defineProperty(globalThis,'window',{configurable:true,value:{matchMedia:()=>({matches:false}),localStorage:{getItem:()=>null}}});
+  assert.equal(loadSettings().hudStyle,'standard');
+ } finally { if(original)Object.defineProperty(globalThis,'window',{configurable:true,value:original}); else delete (globalThis as {window?:Window}).window; }
 });
