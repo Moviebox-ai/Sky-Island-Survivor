@@ -82,6 +82,8 @@ import {
 } from './models';
 import { createProceduralTextures, type ProceduralTextureSet } from './textures';
 import { getPortalProgression } from '../game/progression';
+import { sampleEnvironmentCycle, type EnvironmentCycleState } from './environmentCycle';
+import { chooseWeather, type WeatherState } from './weather';
 
 export interface EngineCallbacks {
   onHudUpdate: (hud: HudSnapshot) => void;
@@ -165,6 +167,9 @@ export class SkyWorldEngine {
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private sunLight: THREE.DirectionalLight;
+  private hemiLight!: THREE.HemisphereLight;
+  private environmentState: EnvironmentCycleState = sampleEnvironmentCycle(151.2);
+  private weatherState: WeatherState = chooseWeather('meadow', 0);
   private rimLight: THREE.DirectionalLight;
   private skyMat: THREE.ShaderMaterial;
   private textures: ProceduralTextureSet;
@@ -398,6 +403,7 @@ export class SkyWorldEngine {
 
     // Warm/Cool Three-Point Sky Lighting Contrast (<= 1 shadow caster)
     const hemi = new THREE.HemisphereLight(0xc8ecff, 0x3f4e3d, settings.graphicsQuality === 'high' ? 1.16 : 1.04);
+    this.hemiLight = hemi;
     this.scene.add(hemi);
 
     this.sunLight = new THREE.DirectionalLight(0xfff1d6, 2.6);
@@ -1320,6 +1326,7 @@ export class SkyWorldEngine {
     this.updateAdaptiveResolution(rawDt, dt);
 
     this.worldTime += dt;
+    this.updateEnvironmentCycle();
 
     if (this.bannerTimer > 0) {
       this.bannerTimer -= dt;
@@ -1658,6 +1665,40 @@ export class SkyWorldEngine {
       damageTaken: this.damageTaken,
       isNewBest: finalScore > prevBest,
     });
+  }
+
+  private updateEnvironmentCycle(): void {
+    // A 0.28 phase offset starts a new adventure in daylight while preserving a full 9-minute cycle.
+    this.environmentState = sampleEnvironmentCycle(151.2 + this.worldTime);
+    const state = this.environmentState;
+    const palette = state.palette;
+    this.skyMat.uniforms.uZenith.value.setHex(palette.zenith);
+    this.skyMat.uniforms.uMidSky.value.setHex(palette.midSky);
+    this.skyMat.uniforms.uHorizon.value.setHex(palette.horizon);
+    this.skyMat.uniforms.uSunGlow.value.setHex(palette.sunGlow);
+    const sun = new THREE.Vector3(
+      Math.cos(state.sunAzimuth) * Math.cos(Math.asin(state.sunElevation)),
+      state.sunElevation,
+      Math.sin(state.sunAzimuth) * Math.cos(Math.asin(state.sunElevation)),
+    ).normalize();
+    (this.skyMat.uniforms.uSunDir.value as THREE.Vector3).copy(sun);
+    this.sunLight.position.copy(sun).multiplyScalar(90).add(this.playerRig.root.position);
+    this.sunLight.intensity = palette.sunIntensity;
+    this.hemiLight.intensity = palette.hemisphereIntensity;
+    this.renderer.toneMappingExposure = palette.exposure;
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      this.scene.fog.color.setHex(palette.fog);
+      this.scene.fog.density = palette.fogDensity;
+    }
+    const islands = this.getActiveIslands();
+    const island = islands.find((entry) => entry.id === this.player.currentIslandId) ?? islands[0];
+    this.weatherState = chooseWeather(island.theme, island.id + Math.floor(this.worldTime / 180));
+    // Weather influences atmospheric visibility and sunlight without adding per-frame allocations.
+    if (this.scene.fog instanceof THREE.FogExp2 && this.weatherState.intensity > 0) {
+      this.scene.fog.density = palette.fogDensity + (1 - this.weatherState.visibility) * 0.0022;
+    }
+    if (this.weatherState.kind === 'storm') this.sunLight.intensity *= 0.72;
+    if (this.weatherState.kind === 'dust') this.sunLight.intensity *= 0.86;
   }
 
   private syncVisualsFromState(dt: number): void {
