@@ -3,6 +3,8 @@ import { ControlCustomizerModal } from './components/ControlCustomizerModal';
 import { GameHud } from './components/GameHud';
 import { InventoryModal } from './components/InventoryModal';
 import { SkillTreeModal } from './components/SkillTreeModal';
+import { WorldMapModal } from './components/WorldMapModal';
+import { TutorialOverlay } from './components/TutorialOverlay';
 import { SettingsModal } from './components/SettingsModal';
 import { OutcomeModal, PauseModal } from './components/StatusModals';
 import { TitleScreen } from './components/TitleScreen';
@@ -72,6 +74,11 @@ const INITIAL_HUD: HudSnapshot = {
   bossHp: 900,
   bossMaxHp: 900,
   bossActive: false,
+  tutorialStep: 0,
+  tutorialCompleted: false,
+  objectiveLabel: 'Gather Sky Crystals',
+  objectiveDistance: 0,
+  objectiveBearing: 0,
   crystalsCollected: Array.from({ length: TOTAL_CRYSTALS }, () => false),
   crystalCount: 0,
   totalCrystals: TOTAL_CRYSTALS,
@@ -114,6 +121,7 @@ export default function App() {
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [customizerOpen, setCustomizerOpen] = useState(false);
   const [skillsOpen, setSkillsOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const [contextLost, setContextLost] = useState(false);
   const [isTouchCapable, setIsTouchCapable] = useState(() => detectTouchDevice());
@@ -329,6 +337,7 @@ export default function App() {
     !inventoryOpen &&
     !customizerOpen &&
     !skillsOpen &&
+    !mapOpen &&
     (settings.touchControls === 'on' ||
       (settings.touchControls === 'auto' && isTouchCapable));
 
@@ -400,6 +409,8 @@ export default function App() {
           onStart={handleStart}
           onContinue={handleContinueSaved}
           onOpenSettings={() => setSettingsOpen(true)}
+          onOpenMap={() => { engineRef.current?.pauseGame(); setMapOpen(true); }}
+          miniMapEnabled={settings.miniMapEnabled}
           progression={progression}
           onClaimDailyReward={() => engineRef.current?.claimDailyReward()}
           compact={isCompactLandscape}
@@ -414,7 +425,7 @@ export default function App() {
           onToggleMute={toggleMute}
           onPause={handlePause}
           onRestart={handleStart}
-          onOpenInventory={() => setInventoryOpen(true)}
+          onOpenInventory={() => { engineRef.current?.recordTutorialAction('inventory'); setInventoryOpen(true); }}
           onOpenSkills={() => { engineRef.current?.pauseGame(); setSkillsOpen(true); }}
           onOpenSettings={() => {
             engineRef.current?.pauseGame();
@@ -462,6 +473,14 @@ export default function App() {
           onTitle={handleTitle}
           compact={isCompactLandscape}
         />
+      )}
+
+      {mapOpen && hud.mapData && (
+        <WorldMapModal snapshot={hud.mapData} onClose={() => { setMapOpen(false); engineRef.current?.resumeGame(); }} />
+      )}
+
+      {phase === 'playing' && !hud.tutorialCompleted && !settingsOpen && !inventoryOpen && !skillsOpen && !mapOpen && !customizerOpen && (
+        <TutorialOverlay step={hud.tutorialStep} onSkip={() => engineRef.current?.skipTutorial()} />
       )}
 
       {skillsOpen && (
