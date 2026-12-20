@@ -84,6 +84,7 @@ import {
 } from './models';
 import { createProceduralTextures, type ProceduralTextureSet } from './textures';
 import { getPortalProgression } from '../game/progression';
+import { isEnemySpawnActive } from '../game/enemySchedule';
 import { sampleEnvironmentCycle, type EnvironmentCycleState } from './environmentCycle';
 import { chooseWeather, sampleWeather, type WeatherState } from './weather';
 import { WeatherParticleField } from './weatherParticles';
@@ -1744,7 +1745,8 @@ export class SkyWorldEngine {
     }
 
     // Enemy AI & Storm Bolts
-    const aiEvents = stepEnemiesAndBolts(this.enemies, this.bolts, this.player, dt, this.worldTime);
+    const activeEnemies = this.enemies.filter((enemy) => isEnemySpawnActive(enemy.def, this.environmentState.isNight));
+    const aiEvents = stepEnemiesAndBolts(activeEnemies, this.bolts, this.player, dt, this.worldTime);
     if (aiEvents.telegraphsStarted.length > 0) {
       this.audio.playEnemyWarning();
     }
@@ -2115,8 +2117,9 @@ export class SkyWorldEngine {
       const e = this.enemies[i];
       const vis = this.sentinelVisuals.get(e.def.id);
       if (!vis) continue;
-      vis.group.visible = !e.defeated;
-      if (e.defeated) continue;
+      const activeAtThisTime = isEnemySpawnActive(e.def, this.environmentState.isNight);
+      vis.group.visible = !e.defeated && activeAtThisTime;
+      if (e.defeated || !activeAtThisTime) continue;
       vis.group.position.set(e.x, e.y, e.z);
       vis.group.rotation.y = e.yaw;
       const healthRatio = THREE.MathUtils.clamp(e.health / Math.max(1, e.maxHealth), 0, 1);
