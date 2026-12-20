@@ -246,6 +246,10 @@ export interface HudSnapshot {
   hp: number;
   maxHp: number;
   stamina: number;
+  playerLevel: number;
+  experience: number;
+  experienceToNextLevel: number;
+  skillPoints: number;
   crystalsCollected: boolean[];
   crystalCount: number;
   totalCrystals: number;
