@@ -84,6 +84,7 @@ import { createProceduralTextures, type ProceduralTextureSet } from './textures'
 import { getPortalProgression } from '../game/progression';
 import { sampleEnvironmentCycle, type EnvironmentCycleState } from './environmentCycle';
 import { chooseWeather, sampleWeather, type WeatherState } from './weather';
+import { WeatherParticleField } from './weatherParticles';
 
 export interface EngineCallbacks {
   onHudUpdate: (hud: HudSnapshot) => void;
@@ -170,6 +171,7 @@ export class SkyWorldEngine {
   private hemiLight!: THREE.HemisphereLight;
   private environmentState: EnvironmentCycleState = sampleEnvironmentCycle(151.2);
   private weatherState: WeatherState = chooseWeather('meadow', 0);
+  private weatherParticles!: WeatherParticleField;
   private rimLight: THREE.DirectionalLight;
   private skyMat: THREE.ShaderMaterial;
   private textures: ProceduralTextureSet;
@@ -298,6 +300,7 @@ export class SkyWorldEngine {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x5ea9f0);
     this.scene.fog = new THREE.FogExp2(0x9bd1fa, 0.0006);
+    this.weatherParticles = new WeatherParticleField(this.scene, settings.graphicsQuality, this.isSoftwareGl);
 
     this.camera = new THREE.PerspectiveCamera(aspect < 0.8 ? 68 : 58, aspect, 0.25, 560);
 
@@ -1341,6 +1344,7 @@ export class SkyWorldEngine {
 
     this.syncVisualsFromState(dt);
     this.updateParticlesAndClouds(dt);
+    this.weatherParticles.update(dt, this.player, this.weatherState);
     this.updateCamera(dt);
 
     // Move sun shadow frustum and cool rim light around player/camera focus
@@ -2163,6 +2167,7 @@ export class SkyWorldEngine {
       }
     });
 
+    this.weatherParticles.dispose();
     this.textures.dispose();
     this.envRenderTarget.dispose();
     this.renderer.dispose();
