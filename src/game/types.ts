@@ -27,6 +27,10 @@ export interface GameSettings {
   graphicsQuality: GraphicsQuality;
   cameraSensitivity: number;
   touchControls: TouchControlMode;
+  cycleSpeed: number;
+  fixedTimeOfDay: number | null;
+  weatherEnabled: boolean;
+  miniMapEnabled: boolean;
   controls: ControlCustomization;
 }
 
@@ -280,4 +284,5 @@ export interface SavedJourney {
   elapsedSeconds: number;
   damageTaken: number;
   updatedAt: number;
+  timeOfDay?: number;
 }
