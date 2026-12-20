@@ -1250,6 +1250,8 @@ export class SkyWorldEngine {
       }
     }
     if (hits.length === 0) {
+      this.comboCount = 0;
+      this.comboWindowTimer = 0;
       this.spawnBurst(this.player.x + Math.sin(this.player.yaw) * 1.5, this.player.y + 1, this.player.z + Math.cos(this.player.yaw) * 1.5, 4, 0x93c5fd, 2.4, 0.45);
     }
     this.emitHudSnapshot();
