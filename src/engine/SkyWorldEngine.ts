@@ -83,7 +83,7 @@ import {
 import { createProceduralTextures, type ProceduralTextureSet } from './textures';
 import { getPortalProgression } from '../game/progression';
 import { sampleEnvironmentCycle, type EnvironmentCycleState } from './environmentCycle';
-import { chooseWeather, type WeatherState } from './weather';
+import { chooseWeather, sampleWeather, type WeatherState } from './weather';
 
 export interface EngineCallbacks {
   onHudUpdate: (hud: HudSnapshot) => void;
@@ -845,6 +845,7 @@ export class SkyWorldEngine {
     this.audio.setPaused(false);
     this.currentLevel = journey.level === 2 ? 2 : 1;
     this.applyLevelEnvironment(this.currentLevel);
+    this.worldTime = Math.max(0, (journey.timeOfDay ?? 0.28) * 540 - 151.2);
     this.player = createInitialPlayerState();
     this.player.activeCheckpointId = Math.max(1, Math.min(TOTAL_ISLANDS, journey.checkpointId));
     respawnAtCheckpoint(this.player, CHECKPOINTS);
@@ -1009,6 +1010,7 @@ export class SkyWorldEngine {
       elapsedSeconds: this.elapsedRunSeconds,
       damageTaken: this.damageTaken,
       updatedAt: Date.now(),
+      timeOfDay: ((151.2 + this.worldTime) / 540) % 1,
     });
     this.callbacks.onProgressUpdated?.();
   }
@@ -1669,7 +1671,7 @@ export class SkyWorldEngine {
 
   private updateEnvironmentCycle(): void {
     // A 0.28 phase offset starts a new adventure in daylight while preserving a full 9-minute cycle.
-    this.environmentState = sampleEnvironmentCycle(151.2 + this.worldTime);
+    this.environmentState = sampleEnvironmentCycle(151.2 + this.worldTime, { cycleDurationSeconds: 540, speed: this.settings.cycleSpeed, fixedTime: this.settings.fixedTimeOfDay });
     const state = this.environmentState;
     const palette = state.palette;
     this.skyMat.uniforms.uZenith.value.setHex(palette.zenith);
@@ -1692,7 +1694,9 @@ export class SkyWorldEngine {
     }
     const islands = this.getActiveIslands();
     const island = islands.find((entry) => entry.id === this.player.currentIslandId) ?? islands[0];
-    this.weatherState = chooseWeather(island.theme, island.id + Math.floor(this.worldTime / 180));
+    this.weatherState = this.settings.weatherEnabled
+      ? chooseWeather(island.theme, island.id + Math.floor(this.worldTime / 180))
+      : sampleWeather('clear');
     // Weather influences atmospheric visibility and sunlight without adding per-frame allocations.
     if (this.scene.fog instanceof THREE.FogExp2 && this.weatherState.intensity > 0) {
       this.scene.fog.density = palette.fogDensity + (1 - this.weatherState.visibility) * 0.0022;
