@@ -227,6 +227,8 @@ export class SkyWorldEngine {
   private progression: ProgressionState = loadProgressionState();
   private attackCooldown = 0;
   private attackAnimTimer = 0;
+  private comboCount = 0;
+  private comboWindowTimer = 0;
   private bolts: StormBolt[] = createStormBoltPool(BOLT_POOL_SIZE);
   private crystalsCollected: boolean[] = CRYSTALS.map(() => false);
   private relicsCollected: boolean[] = SKY_RELICS.map(() => false);
@@ -1206,6 +1208,8 @@ export class SkyWorldEngine {
     if (this.phase !== 'playing' || this.attackCooldown > 0) return;
     const weapon = WEAPONS[this.inventory.equippedWeapon];
     const skillBonuses = getSkillBonuses(this.progression);
+    this.comboCount = this.comboWindowTimer > 0 ? Math.min(3, this.comboCount + 1) : 1;
+    this.comboWindowTimer = 0.78 + skillBonuses.comboWindowBonus;
     this.attackCooldown = weapon.cooldownSeconds * skillBonuses.attackSpeedMultiplier;
     this.attackAnimTimer = 0.38;
     const targets = this.enemies.filter((enemy) => !enemy.defeated && isEnemySpawnActive(enemy.def, this.environmentState.isNight)).map((enemy) => ({
@@ -1223,7 +1227,9 @@ export class SkyWorldEngine {
       {
         const enemy = this.enemies.find((entry) => entry.def.id === hit.targetId);
         if (!enemy) continue;
-        const damage = Math.min(enemy.health, Math.max(1, Math.round(hit.damage * skillBonuses.damageMultiplier)));
+        const airborneMultiplier = this.player.grounded ? 1 : skillBonuses.airborneDamageMultiplier;
+        const comboMultiplier = 1 + Math.max(0, this.comboCount - 1) * 0.035;
+        const damage = Math.min(enemy.health, Math.max(1, Math.round(hit.damage * skillBonuses.damageMultiplier * airborneMultiplier * comboMultiplier)));
         enemy.health = Math.max(0, enemy.health - damage);
         if (enemy.health <= 0) {
           this.awardExperience(XP_REWARDS.enemy);
@@ -1538,6 +1544,8 @@ export class SkyWorldEngine {
 
   private stepGameplay(dt: number): void {
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
+    this.comboWindowTimer = Math.max(0, this.comboWindowTimer - dt);
+    if (this.comboWindowTimer <= 0) this.comboCount = 0;
     this.dodgeState = stepDodge(this.dodgeState, dt);
     this.grappleState = stepGrappleState(this.grappleState, dt);
     const skillBonuses = getSkillBonuses(this.progression);
@@ -2457,6 +2465,7 @@ export class SkyWorldEngine {
       experience: this.progression.xp,
       experienceToNextLevel: xpForNextLevel(this.progression.level),
       skillPoints: this.progression.skillPoints,
+      comboCount: this.comboCount,
       crystalsCollected: [...this.crystalsCollected],
       crystalCount: count,
       totalCrystals: TOTAL_CRYSTALS,
