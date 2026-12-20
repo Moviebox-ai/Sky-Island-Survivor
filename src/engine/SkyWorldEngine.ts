@@ -961,6 +961,7 @@ export class SkyWorldEngine {
     this.jumpJustPressed = false;
     this.showBanner('LEVEL 1 · SKY ISLANDS — Gather 10 Sky Crystals and reach the portal!');
     this.setPhase('playing');
+    if (this.platformPaused) this.setPlatformPaused(true);
     this.snapCameraBehindPlayer();
     this.emitHudSnapshot();
   }
@@ -1008,6 +1009,7 @@ export class SkyWorldEngine {
     this.orientCameraTowardIsland(isl);
     this.showBanner(`Resumed Level ${this.currentLevel} · ${isl.name}`);
     this.setPhase('playing');
+    if (this.platformPaused) this.setPlatformPaused(true);
     this.snapCameraBehindPlayer();
     this.emitHudSnapshot();
   }
@@ -1102,6 +1104,8 @@ export class SkyWorldEngine {
     this.jumpJustPressed = false;
     this.showBanner('LEVEL 2 UNLOCKED · ANCIENT JUNGLE REALM — Find 10 Ancient Runes!');
     this.setPhase('playing');
+    if (this.platformPaused) this.setPlatformPaused(true);
+    this.callbacks.onLevelComplete?.(1);
     if (this.platformPaused) this.setPlatformPaused(true);
     this.persistProgress();
     this.snapCameraBehindPlayer();
