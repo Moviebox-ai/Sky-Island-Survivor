@@ -212,10 +212,10 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
         aria-label="Grapple"
         onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); onGrapple(); }}
         style={{
-          right: `calc(${layout.jumpRight + layout.jumpSize + 18}px + env(safe-area-inset-right))`,
-          bottom: `calc(${layout.jumpBottom + layout.jumpSize + 12}px + env(safe-area-inset-bottom))`,
-          width: `${layout.jumpSize * 0.82}px`,
-          height: `${layout.jumpSize * 0.82}px`,
+          right: `calc(${layout.grappleRight}px + env(safe-area-inset-right))`,
+          bottom: `calc(${layout.grappleBottom}px + env(safe-area-inset-bottom))`,
+          width: `${layout.grappleSize}px`,
+          height: `${layout.grappleSize}px`,
           fontSize: `${jumpFont * 0.72}px`,
           opacity: layout.opacity,
         }}
@@ -228,10 +228,10 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
         aria-label="Dodge Roll"
         onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); onDodge(); }}
         style={{
-          right: `calc(${layout.jumpRight + layout.jumpSize + 18}px + env(safe-area-inset-right))`,
-          bottom: `calc(${layout.jumpBottom}px + env(safe-area-inset-bottom))`,
-          width: `${layout.jumpSize * 0.82}px`,
-          height: `${layout.jumpSize * 0.82}px`,
+          right: `calc(${layout.dodgeRight}px + env(safe-area-inset-right))`,
+          bottom: `calc(${layout.dodgeBottom}px + env(safe-area-inset-bottom))`,
+          width: `${layout.dodgeSize}px`,
+          height: `${layout.dodgeSize}px`,
           fontSize: `${jumpFont * 0.72}px`,
           opacity: layout.opacity,
         }}
