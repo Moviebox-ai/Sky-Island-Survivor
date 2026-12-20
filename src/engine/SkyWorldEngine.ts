@@ -1346,6 +1346,7 @@ export class SkyWorldEngine {
     const previousHp = this.player.hp;
     const result = useHealingPotion(this.inventory, this.player.hp, this.player.maxHp, healAmount);
     if (!result.used) {
+      if (this.inventory.healingPotions > 0 && this.player.hp >= this.player.maxHp) this.recordTutorialAction('heal');
       this.showBanner(this.inventory.healingPotions <= 0 ? 'No healing potions remaining' : 'Health is already full');
       return;
     }
