@@ -642,6 +642,31 @@ export const PORTAL_DEF: PortalDef = {
   facingYaw: -Math.PI * 0.5,
 };
 
+/** Twenty optional traversal anchors, two per island; existing bridges and checkpoints remain unchanged. */
+export const GRAPPLE_ANCHORS = ISLANDS.flatMap((island) => {
+  const ringIslands = island.id === 4 || island.id === 7 || island.id === 9;
+  return [
+    {
+      id: `island-${island.id}-anchor-a`,
+      islandId: island.id,
+      x: island.x - island.radius * 0.62,
+      y: island.yTop + 5.2,
+      z: island.z - island.radius * 0.2,
+      radius: 1.1,
+      kind: island.theme === 'ancient_jungle' ? 'tree' as const : 'floating_rock' as const,
+    },
+    {
+      id: `island-${island.id}-anchor-b`,
+      islandId: island.id,
+      x: island.x + island.radius * 0.58,
+      y: island.yTop + (ringIslands ? 7.0 : 4.6),
+      z: island.z + island.radius * 0.3,
+      radius: ringIslands ? 1.4 : 1.0,
+      kind: ringIslands ? 'ring' as const : island.theme === 'ancient_jungle' ? 'tree' as const : 'pillar' as const,
+    },
+  ];
+});
+
 export const INITIAL_PLAYER_SPAWN = {
   x: 0,
   y: 0,
