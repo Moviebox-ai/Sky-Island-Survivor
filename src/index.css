@@ -63,3 +63,30 @@ body,
     animation: none;
   }
 }
+
+
+@keyframes tutorialPulse {
+  0%, 100% { filter: drop-shadow(0 0 2px rgba(34, 211, 238, 0.65)); }
+  50% { filter: drop-shadow(0 0 12px rgba(34, 211, 238, 0.95)); }
+}
+
+body[data-tutorial-action="move"] [data-tutorial-action="move"],
+body[data-tutorial-action="camera"] [data-tutorial-action="camera"],
+body[data-tutorial-action="jump"] [data-tutorial-action="jump"],
+body[data-tutorial-action="attack"] [data-tutorial-action="attack"],
+body[data-tutorial-action="heal"] [data-tutorial-action="heal"],
+body[data-tutorial-action="grapple"] [data-tutorial-action="grapple"],
+body[data-tutorial-action="dodge"] [data-tutorial-action="dodge"],
+body[data-tutorial-action="inventory"] [data-tutorial-action="inventory"] {
+  outline: 2px solid rgba(103, 232, 249, 0.95);
+  outline-offset: 3px;
+  animation: tutorialPulse 1.15s ease-in-out infinite;
+}
+
+body[data-tutorial-action="camera"] [data-tutorial-action="camera"] {
+  box-shadow: inset 0 0 0 2px rgba(103, 232, 249, 0.7), inset 0 0 48px rgba(34, 211, 238, 0.13);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-tutorial-action] [data-tutorial-action] { animation: none; }
+}
