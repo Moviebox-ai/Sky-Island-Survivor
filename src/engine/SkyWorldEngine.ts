@@ -235,6 +235,11 @@ export class SkyWorldEngine {
   private bossVisual!: SentinelVisual;
   private progression: ProgressionState = loadProgressionState();
   private exploration = loadMapExplorationState();
+  private rewardedReviveUsed = false;
+  private pendingDoubleRewardShards = 0;
+  private doubleRewardClaimed = false;
+  private adPausedFromPlaying = false;
+  private hostPauseOwned = false;
   private attackCooldown = 0;
   private attackAnimTimer = 0;
   private comboCount = 0;
@@ -920,6 +925,9 @@ export class SkyWorldEngine {
     }
     this.audio.setPaused(false);
     this.currentLevel = 1;
+    this.rewardedReviveUsed = false;
+    this.pendingDoubleRewardShards = 0;
+    this.doubleRewardClaimed = false;
     this.applyLevelEnvironment(1);
     this.player = createInitialPlayerState();
     this.applyProgressionBonuses(true);
@@ -1937,6 +1945,10 @@ export class SkyWorldEngine {
     const prevBest = this.bestScore;
     this.bestScore = saveBestScore(finalScore);
     if (outcome === 'victory') {
+      this.inventory = addMaterial(this.inventory, 'sky_shard', 5);
+      saveAdventureInventory(this.inventory);
+      this.pendingDoubleRewardShards = 5;
+      this.doubleRewardClaimed = false;
       this.awardExperience(XP_REWARDS.levelComplete);
       saveBestTime(this.elapsedRunSeconds);
       saveUnlockedLand(TOTAL_ISLANDS);
@@ -2527,6 +2539,69 @@ export class SkyWorldEngine {
     saveAdventureInventory(this.inventory);
     this.applyProgressionBonuses(false);
     this.callbacks.onProgressUpdated?.();
+    this.emitHudSnapshot();
+    return true;
+  }
+
+  public setPlatformPaused(paused: boolean): void {
+    if (paused) {
+      if (this.phase === 'playing') {
+        this.hostPauseOwned = true;
+        this.pauseGame();
+      }
+    } else if (this.hostPauseOwned) {
+      this.hostPauseOwned = false;
+      if (this.phase === 'paused') this.resumeGame();
+    }
+  }
+
+  public setPlatformAudioEnabled(enabled: boolean): void {
+    this.audio.setPlatformAudioEnabled(enabled);
+  }
+
+  public pauseForAd(): void {
+    if (this.phase === 'playing') {
+      this.adPausedFromPlaying = true;
+      this.pauseGame();
+    }
+    this.audio.setPlatformAudioEnabled(false);
+  }
+
+  public resumeAfterAd(): void {
+    this.audio.setPlatformAudioEnabled(true);
+    if (this.adPausedFromPlaying && this.phase === 'paused') this.resumeGame();
+    this.adPausedFromPlaying = false;
+  }
+
+  public reviveAfterRewardedAd(): boolean {
+    if (this.phase !== 'defeat' || this.rewardedReviveUsed) return false;
+    this.rewardedReviveUsed = true;
+    respawnAtCheckpoint(this.player, CHECKPOINTS);
+    this.player.hp = Math.max(35, Math.round(this.player.maxHp * 0.55));
+    this.player.invulnTimer = 2.2;
+    this.stamina = this.maxStamina;
+    this.bolts = createStormBoltPool(BOLT_POOL_SIZE);
+    this.setPhase('playing');
+    this.showBanner('REWARDED REVIVE · The journey continues!');
+    this.persistProgress();
+    this.emitHudSnapshot();
+    return true;
+  }
+
+  public grantRewardedPotion(): void {
+    this.inventory = { ...this.inventory, healingPotions: Math.min(99, this.inventory.healingPotions + 1) };
+    saveAdventureInventory(this.inventory);
+    this.showBanner('Reward claimed · +1 Healing Potion');
+    this.emitHudSnapshot();
+  }
+
+  public doubleLevelRewardAfterAd(): boolean {
+    if (this.phase !== 'victory' || this.doubleRewardClaimed || this.pendingDoubleRewardShards <= 0) return false;
+    this.doubleRewardClaimed = true;
+    this.inventory = addMaterial(this.inventory, 'sky_shard', this.pendingDoubleRewardShards);
+    saveAdventureInventory(this.inventory);
+    this.pendingDoubleRewardShards = 0;
+    this.showBanner('Reward doubled · +5 Sky Shards');
     this.emitHudSnapshot();
     return true;
   }
