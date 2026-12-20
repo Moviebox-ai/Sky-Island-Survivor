@@ -32,11 +32,12 @@ A browser-based 3D third-person survival adventure built with **Three.js 0.187**
 | Camera | Mouse drag / Q / E | Drag right side of screen |
 | Jump / glide | Space (hold to glide) | Jump button (hold to glide) |
 | Sprint | Shift | Sprint button |
-| Attack | F | Attack button |
-| Grapple | G / Right-click | Hook button |
-| Dodge roll | Ctrl / Alt | Roll button |
+| Attack | F | Large red Attack button |
+| Dodge roll | Ctrl / Alt | Purple Roll button |
+| Grapple | G / Right-click | Yellow Hook button |
+| Sprint | Shift | Sprint toggle |
 | Heal | H | Heart button in HUD |
-| Inventory / skills | HUD backpack / Skills buttons | HUD backpack / Skills buttons |
+| Inventory / skills / settings / sound / restart | HUD menu | HUD menu |
 | World map | Click mini-map | Tap mini-map |
 | Pause / settings | Esc / P / HUD | HUD pause button |
 | Mute | M | HUD sound button |
@@ -49,6 +50,13 @@ A browser-based 3D third-person survival adventure built with **Three.js 0.187**
 - **Graphics quality**: weather particle count scales down on low quality and software WebGL; mini-map/HUD refresh drops to 5 Hz on Low and runs at 10 Hz on Medium/High.
 - **Mini-map**: independently toggleable; explored cells are saved per realm.
 - **Tutorial**: replay from Settings; progress/completion is stored with the player progression save.
+
+## HUD and touch preferences
+
+- Phones default to the Minimal HUD; Standard and Full styles are selectable in Settings.
+- HUD scale (70–130%), action-button size, left-handed mode, haptic feedback, floating-joystick preference and mini-map size are saved in the versioned settings record. Older settings receive safe defaults on load.
+- The mobile HUD uses a compact health/stamina/XP strip, a one-line objective pill, a three-button utility menu and a circular map button. The action cluster keeps Attack as the primary target with Jump, Hook and Roll arranged around it.
+- Touch input uses independent pointer IDs for movement, camera, jump and action presses so simultaneous joystick + jump + attack input remains supported.
 
 ## Progression and navigation
 
@@ -67,6 +75,10 @@ A browser-based 3D third-person survival adventure built with **Three.js 0.187**
 - Online Playgama in-game leaderboards require a Playgama Bridge SaaS public token and the `leaderboards` SaaS feature enabled for the `playgama` platform. Add the token from the Playgama dashboard to the Bridge configuration in your deployment workflow; do not commit private credentials. Until enabled, the UI reports the online board as unavailable and shows genuine local personal-best records instead.
 - Configure `fastest_completion` to sort ascending (lower seconds are better); `total_score` and `crystals_collected` should sort descending. The app submits these scores after a run. Platform-native leaderboard modes are delegated to Bridge when available.
 - Platform pause/audio events pause the game and respect host mute state. Rewarded/interstitial flows additionally mute audio and resume only the phase they paused.
+
+## HUD screenshot capture
+
+Install Playwright once (`npm install -D playwright` and `npx playwright install chromium`), start the game with `npm run dev`, then run `npm run screenshot:hud`. The script captures landscape phone, tablet and desktop viewport screenshots into `artifacts/hud/`. It attempts to start a new run from the title screen before capture; use a stable local test save for repeatable gameplay state.
 
 ## Development
 

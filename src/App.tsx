@@ -527,7 +527,10 @@ export default function App() {
           isWideStage={isWideStage}
           compact={isCompactLandscape}
           hudButtonScale={settings.controls.hudButtonScale}
-        />
+        
+          hudScale={settings.hudScale ?? 1}
+          hudStyle={settings.hudStyle ?? 'minimal'}
+          miniMapSize={settings.miniMapSize ?? 'small'}/>
       )}
 
       {inventoryOpen && phase === 'playing' && (
@@ -552,7 +555,14 @@ export default function App() {
           stageWidth={stageWidth}
           stageHeight={stageHeight}
           compact={isCompactLandscape}
-        />
+        
+          hapticsEnabled={settings.hapticsEnabled ?? true}
+          leftHandedMode={settings.leftHandedMode ?? false}
+          floatingJoystick={settings.floatingJoystick ?? false}
+          grappleAvailable={hud.grappleAvailable ?? false}
+          dodgeCooldown={hud.dodgeCooldown ?? 0}
+          weaponName={hud.weaponName}
+          comboCount={hud.comboCount}/>
       )}
 
       {/* Pause Modal */}

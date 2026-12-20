@@ -94,7 +94,7 @@ import { isEnemySpawnActive } from '../game/enemySchedule';
 import { sampleEnvironmentCycle, type EnvironmentCycleState } from './environmentCycle';
 import { chooseWeather, sampleWeather, type WeatherState } from './weather';
 import { WeatherParticleField } from './weatherParticles';
-import { beginGrapple, clampGrappleVelocity, computeGrappleAcceleration, distance3D, EMPTY_GRAPPLE_STATE, GRAPPLE_MAX_RANGE, stepGrappleState, type GrappleState } from '../game/grappling';
+import { beginGrapple, clampGrappleVelocity, computeGrappleAcceleration, distance3D, EMPTY_GRAPPLE_STATE, GRAPPLE_MAX_RANGE, GRAPPLE_MIN_RANGE, GRAPPLE_STAMINA_COST, stepGrappleState, type GrappleState } from '../game/grappling';
 import { DODGE_DURATION, DODGE_SPEED, EMPTY_DODGE_STATE, startDodge, stepDodge, type DodgeState } from '../game/dodge';
 import { awardExperience as awardExperienceState, claimDailyReward as claimDailyRewardState, getSkillBonuses, purchaseSkill as purchaseProgressionSkill, respecSkills as respecProgressionSkills, xpForNextLevel, XP_REWARDS, SKILL_RESPEC_COST, type ProgressionState, type SkillId } from '../game/skills';
 import { getMapBounds, revealMapArea } from '../game/minimap';
@@ -2745,6 +2745,8 @@ export class SkyWorldEngine {
       objectives,
     );
     const tutorialProgress = readTutorialProgress(this.progression);
+    const grappleRange = GRAPPLE_MAX_RANGE * getSkillBonuses(this.progression).grappleRangeMultiplier;
+    const grappleAvailable = this.grappleState.cooldown <= 0 && !this.grappleState.active && this.stamina >= GRAPPLE_STAMINA_COST && this.grappleAnchorMeshes.some(({ def }) => { const distance = distance3D(this.player, def); return distance >= GRAPPLE_MIN_RANGE && distance <= grappleRange; });
     const mapData = {
       level: this.currentLevel,
       playerX: this.player.x,
@@ -2802,6 +2804,9 @@ export class SkyWorldEngine {
       emberCores: this.inventory.materials.ember_core,
       frostOre: this.inventory.materials.frost_ore,
       unlockedWeapons: [...this.inventory.unlockedWeapons],
+      grappleAvailable,
+      grappleCooldown: this.grappleState.cooldown,
+      dodgeCooldown: this.dodgeState.cooldown,
     });
   }
 

@@ -53,7 +53,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({ hud, onCraft, on
             </div>
           ))}
         </div>
-        <p className="text-[11px] text-slate-400">Defeat storm enemies to collect Sky Shards. The Sky Warden drops bonus materials and healing potions. Keyboard: F attack, H heal.</p>
+        <p className="text-[11px] text-slate-400">Defeat storm enemies to collect Sky Shards. The Sky Warden drops bonus materials and healing potions. <span className="keyboard-only-hint">Keyboard: F attack, H heal.</span></p>
       </section>
     </div>
   );

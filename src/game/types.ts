@@ -33,6 +33,12 @@ export interface GameSettings {
   fixedTimeOfDay: number | null;
   weatherEnabled: boolean;
   miniMapEnabled: boolean;
+  hudStyle?: 'minimal' | 'standard' | 'full';
+  hudScale?: number;
+  leftHandedMode?: boolean;
+  hapticsEnabled?: boolean;
+  floatingJoystick?: boolean;
+  miniMapSize?: 'small' | 'medium' | 'large';
   controls: ControlCustomization;
 }
 
@@ -318,6 +324,9 @@ export interface HudSnapshot {
   emberCores: number;
   frostOre: number;
   unlockedWeapons: string[];
+  grappleAvailable?: boolean;
+  grappleCooldown?: number;
+  dodgeCooldown?: number;
 }
 
 export interface RunSummary {

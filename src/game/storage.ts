@@ -34,6 +34,12 @@ export const DEFAULT_SETTINGS: GameSettings = {
   fixedTimeOfDay: null,
   weatherEnabled: true,
   miniMapEnabled: true,
+  hudStyle: 'standard',
+  hudScale: 1,
+  leftHandedMode: false,
+  hapticsEnabled: true,
+  floatingJoystick: false,
+  miniMapSize: 'small',
   controls: {
     ...DEFAULT_CONTROL_CUSTOMIZATION,
     joyOffset: { ...DEFAULT_CONTROL_CUSTOMIZATION.joyOffset },
@@ -47,7 +53,10 @@ export const DEFAULT_SETTINGS: GameSettings = {
 export function loadSettings(): GameSettings {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY_SETTINGS);
-    if (!raw) return structuredClone ? structuredClone(DEFAULT_SETTINGS) : { ...DEFAULT_SETTINGS };
+    if (!raw) {
+      const defaults = structuredClone ? structuredClone(DEFAULT_SETTINGS) : { ...DEFAULT_SETTINGS };
+      return { ...defaults, hudStyle: typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches ? 'minimal' : 'standard' };
+    }
     const parsed = JSON.parse(raw) as Partial<GameSettings>;
     const rawControls = parsed.controls;
     return {
@@ -57,6 +66,12 @@ export function loadSettings(): GameSettings {
       fixedTimeOfDay: typeof parsed.fixedTimeOfDay === 'number' ? ((parsed.fixedTimeOfDay % 1) + 1) % 1 : null,
       weatherEnabled: typeof parsed.weatherEnabled === 'boolean' ? parsed.weatherEnabled : true,
       miniMapEnabled: typeof parsed.miniMapEnabled === 'boolean' ? parsed.miniMapEnabled : true,
+      hudStyle: parsed.hudStyle === 'standard' || parsed.hudStyle === 'full' ? parsed.hudStyle : parsed.hudStyle === 'minimal' ? 'minimal' : (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches ? 'minimal' : 'standard'),
+      hudScale: typeof parsed.hudScale === 'number' ? Math.min(1.3, Math.max(.7, parsed.hudScale)) : 1,
+      leftHandedMode: typeof parsed.leftHandedMode === 'boolean' ? parsed.leftHandedMode : false,
+      hapticsEnabled: typeof parsed.hapticsEnabled === 'boolean' ? parsed.hapticsEnabled : true,
+      floatingJoystick: typeof parsed.floatingJoystick === 'boolean' ? parsed.floatingJoystick : false,
+      miniMapSize: parsed.miniMapSize === 'medium' || parsed.miniMapSize === 'large' ? parsed.miniMapSize : 'small',
       controls: {
         ...DEFAULT_CONTROL_CUSTOMIZATION,
         ...(rawControls ?? {}),

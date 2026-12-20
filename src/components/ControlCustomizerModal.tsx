@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Check, Move, Pause, RotateCcw, Settings, Volume2 } from 'lucide-react';
-import { computeControlLayout } from '../game/controlLayout';
+import { computeControlLayout, hasControlOverlap } from '../game/controlLayout';
 import { DEFAULT_CONTROL_CUSTOMIZATION } from '../game/storage';
 import type { ControlCustomization, GameSettings } from '../game/types';
 
@@ -39,6 +39,14 @@ export const ControlCustomizerModal: React.FC<ControlCustomizerModalProps> = ({
 
   const controls = settings.controls;
   const layout = computeControlLayout(controls, stageWidth, stageHeight, compact);
+  const previewRects = [
+    { x: stageWidth-layout.attackRight-layout.attackSize, y: stageHeight-layout.attackBottom-layout.attackSize, size: layout.attackSize },
+    { x: stageWidth-layout.jumpRight-layout.jumpSize, y: stageHeight-layout.jumpBottom-layout.jumpSize, size: layout.jumpSize },
+    { x: stageWidth-layout.grappleRight-layout.grappleSize, y: stageHeight-layout.grappleBottom-layout.grappleSize, size: layout.grappleSize },
+    { x: stageWidth-layout.dodgeRight-layout.dodgeSize, y: stageHeight-layout.dodgeBottom-layout.dodgeSize, size: layout.dodgeSize },
+    { x: stageWidth-layout.sprintRight-layout.sprintSize, y: stageHeight-layout.sprintBottom-layout.sprintSize, size: layout.sprintSize },
+  ];
+  const hasOverlap = hasControlOverlap(previewRects, 10);
 
   const updateControls = (patch: Partial<ControlCustomization>) => {
     onChange({
@@ -116,8 +124,8 @@ export const ControlCustomizerModal: React.FC<ControlCustomizerModalProps> = ({
       });
     } else if (active.target === 'sprint') {
       const sprintGap = Math.round(14 * controls.buttonScale);
-      const baseRight = marginX + layout.jumpSize + sprintGap;
-      const baseBottom = marginY + Math.round(4 * controls.buttonScale);
+      const baseRight = marginX + layout.sprintSize;
+      const baseBottom = marginY + layout.attackSize + layout.sprintSize + 20;
       const maxX = Math.max(8, stageWidth - layout.sprintSize - 8) - baseRight;
       const minX = 8 - baseRight;
       const maxY = Math.max(8, stageHeight - layout.sprintSize - 8) - baseBottom;
@@ -214,9 +222,7 @@ export const ControlCustomizerModal: React.FC<ControlCustomizerModalProps> = ({
                 Customize Buttons
               </h2>
             </div>
-            <span className="text-[11px] text-sky-200/85">
-              Drag controls below to reposition
-            </span>
+            <div className="flex items-center gap-2"><span className={`text-[10px] ${hasOverlap ? 'text-rose-300' : 'text-emerald-300'}`}>{hasOverlap ? 'Overlap detected — adjust positions' : 'Auto-spacing prevents overlap'}</span><button type="button" onClick={resetDefaults} className="rounded-md bg-slate-700 px-2 py-1 text-[10px] font-semibold text-white">Reset to default</button></div>
           </div>
 
           <div className={`grid grid-cols-2 ${compact ? 'gap-x-4 gap-y-2' : 'gap-x-5 gap-y-3'} text-xs`}>

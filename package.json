@@ -7,6 +7,7 @@
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
+    "screenshot:hud": "tsx scripts/hud-screenshots.ts",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test": "tsx --test src/game/physics.test.ts src/game/adventure.test.ts src/game/worldData.test.ts src/game/progression.test.ts src/game/enemyAi.test.ts src/engine/environmentCycle.test.ts src/engine/weather.test.ts src/game/dodge.test.ts src/game/grappling.test.ts src/game/enemySchedule.test.ts src/game/controlLayout.test.ts src/game/skills.test.ts src/game/storage.test.ts src/game/minimap.test.ts src/game/questCompass.test.ts src/game/tutorial.test.ts src/sdk/playgama.test.ts"
