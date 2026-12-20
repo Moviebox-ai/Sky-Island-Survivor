@@ -13,6 +13,7 @@ import type {
 } from '../game/types';
 import { CHECKPOINTS, CRYSTALS, PORTAL_DEF } from '../game/worldData';
 import type { ProceduralTextureSet } from './textures';
+import { createIslandTerrainGeometry, createIslandUndersideGeometry } from './terrain/generator';
 
 export interface PlayerRig {
   root: THREE.Group;
@@ -494,7 +495,7 @@ export function buildIslandGroup(
   // Top walkable biome plateau
   const topCapHeight = 1.1;
   const terrainSegments = graphicsQuality === 'high' && !isSoftwareGl ? 64 : 44;
-  const topGeo = new THREE.CylinderGeometry(island.radius, island.radius * 0.985, topCapHeight, terrainSegments, 2);
+  const topGeo = createIslandTerrainGeometry(island, terrainSegments, graphicsQuality === 'high' && !isSoftwareGl ? 52 : 34);
   const useBasaltTex = pal.surface === 'basalt';
   const useGrassTex = pal.surface === 'grass';
   const useSandTex = pal.surface === 'sand';
@@ -532,7 +533,7 @@ export function buildIslandGroup(
     clearcoatRoughness: isSanctum ? 0.34 : 0.72,
   });
   const topMesh = new THREE.Mesh(topGeo, topMat);
-  topMesh.position.set(island.x, island.yTop - topCapHeight * 0.5, island.z);
+  topMesh.position.set(island.x, island.yTop, island.z);
   topMesh.receiveShadow = !isSoftwareGl;
   topMesh.castShadow = !isSoftwareGl;
   topMesh.userData.camCollider = true;
@@ -557,7 +558,7 @@ export function buildIslandGroup(
   group.add(overhangRing);
 
   // Stone cliff collar just under rim
-  const rimGeo = new THREE.CylinderGeometry(island.radius * 0.98, island.radius * 0.87, 2.4, graphicsQuality === 'high' && !isSoftwareGl ? 40 : 28, 2);
+  const rimGeo = createIslandUndersideGeometry(island, graphicsQuality === 'high' && !isSoftwareGl ? 64 : 40, graphicsQuality === 'high' && !isSoftwareGl ? 12 : 8);
   const rockMat = new THREE.MeshStandardMaterial({
     color: pal.rockColor,
     map: textures.stoneMap,
@@ -569,7 +570,7 @@ export function buildIslandGroup(
     flatShading: true,
   });
   const rimMesh = new THREE.Mesh(rimGeo, rockMat);
-  rimMesh.position.set(island.x, island.yTop - topCapHeight - 1.05, island.z);
+  rimMesh.position.set(island.x, island.yTop, island.z);
   rimMesh.receiveShadow = !isSoftwareGl;
   rimMesh.userData.camCollider = true;
   group.add(rimMesh);

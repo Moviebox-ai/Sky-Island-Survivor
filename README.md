@@ -1,17 +1,16 @@
 # Sky Island Survivor
 
-A 3D third-person survival adventure built with **Three.js**, **WebGL**, **TypeScript**, and **React**. Explore ten biome-themed floating islands, collect Sky Crystals and relics, fight Storm Sentinels, challenge the Sky Warden, craft weapons, and reach the summit portal.
+A browser-based 3D third-person survival adventure built with **Three.js 0.187**, **React 19**, **TypeScript**, and **Vite**. Explore ten biome-themed floating islands and the Ancient Jungle Realm, collect crystals and relics, fight biome-specific enemies, craft weapons, and reach the summit gate.
 
-## Gameplay
+## Gameplay and rendering
 
-- **10 Floating Islands** with distinct biome themes, bridges, platforms, checkpoints, moving rafts, shrines, and updrafts.
-- **Three Storm Sentinel archetypes** with patrol, pursuit, telegraphed melee, and ranged bolt attacks.
-- **Melee combat** with directional attack arcs, weapon damage/range/cooldown, enemy health, and defeat rewards.
-- **Final boss encounter**: The Sky Warden uses a telegraphed charge attack and has a dedicated health bar.
-- **Inventory and crafting**: persistent Sky Shards, Ember Cores, Frost Ore, healing potions, and unlockable weapons.
-- **Progress persistence**: inventory is validated and normalized before loading from local storage.
-- **Graphics scaling**: quality presets and a reduced device-pixel-ratio cap on touch devices.
-- **Playgama HTML5 integration** with safe standalone fallback.
+- Ten distinct floating-island biomes plus the Ancient Jungle Realm.
+- Deterministic procedural island heightfields with island-specific seeds, radial edge taper, and a jagged hanging-rock underside.
+- Shared terrain height sampling between the rendered island mesh and player ground-support physics.
+- Existing bridges, platforms, checkpoints, crystals, shrines, enemies, and portal placements retain their authored gameplay coordinates; the central traversal plateau is intentionally kept nearly level.
+- Instanced foliage and biome props, existing procedural albedo/bump/roughness maps, animated sky, cloud sea, and quality-scaled shadow rendering.
+- Melee combat, six enemy archetypes across both realms, inventory/crafting, persistent progress, and touch controls.
+- Playgama HTML5 integration with a safe standalone browser fallback.
 
 ## Controls
 
@@ -19,6 +18,8 @@ A 3D third-person survival adventure built with **Three.js**, **WebGL**, **TypeS
 - **Touch**: left joystick, right-side camera drag, jump, sprint, attack, and heal buttons.
 
 ## Development
+
+Requires Node.js compatible with the Vite 8 toolchain.
 
 ```bash
 npm install
@@ -28,15 +29,53 @@ npm test
 npm run build
 ```
 
-The production web bundle is generated in dist/ and can be used for the HTML5/Playgama deployment flow.
+The production web bundle is generated in `dist/` for HTML5/Playgama deployment. The GitHub Pages workflow also runs type-checking, unit tests, and a production build for pull requests.
 
-## Project Structure
+## Procedural terrain
 
-- src/game/ — simulation, physics, enemy AI, adventure combat/boss/inventory rules, persistence, and tests.
-- src/engine/ — Three.js world, rendering, animation, audio, and gameplay orchestration.
-- src/components/ — React title screen, HUD, inventory, settings, outcome dialogs, and touch controls.
-- src/sdk/ — Playgama Bridge integration.
+Terrain shape is deterministic from the island ID and biome. No runtime random state is used, so reloads and saved journeys keep the same island silhouettes. The center of each island remains a safe, mostly level gameplay area; terrain relief increases toward the perimeter.
 
-## Android status
+## Optional CC0 texture assets
 
-The current project is a browser-based HTML5 game with touch controls and a landscape-oriented web manifest. It is not yet a native Android Studio/Capacitor project and does not produce an APK/AAB. Native Android packaging, Android lifecycle integration, and device testing remain a separate delivery step.
+The current built-in procedural textures remain the guaranteed fallback. External CC0 PBR maps can be added without changing source code once the texture loader is enabled in a future graphics phase.
+
+Recommended sources:
+- [Poly Haven](https://polyhaven.com/textures) — CC0 materials.
+- [ambientCG](https://ambientcg.com/list?category=Surface) — CC0 PBR materials.
+
+Keep downloaded assets out of the initial game bundle unless they are compressed and size-budgeted. For larger texture sets, use Git LFS or KTX2/Basis assets rather than committing uncompressed 4K JPG maps.
+
+Suggested layout for future material packs:
+
+```text
+public/textures/
+  grass/{albedo,normal,rough,ao}.jpg
+  rock/{albedo,normal,rough,ao}.jpg
+  sand/{albedo,normal,rough,ao}.jpg
+  snow/{albedo,normal,rough,ao}.jpg
+  bark/{albedo,normal,rough,ao}.jpg
+  marble/{albedo,normal,rough,ao}.jpg
+  basalt/{albedo,normal,rough,ao}.jpg
+  manifest.json
+```
+
+Use matching material maps from a single CC0 asset, keep their filenames consistent, and retain the source attribution/license metadata alongside the download record.
+
+## Quality and performance
+
+- **Low**: reduced terrain tessellation, no real-time shadows on software GL, reduced foliage/particles, and conservative DPR.
+- **Medium**: balanced terrain detail, shadows where supported, and adaptive DPR.
+- **High**: increased terrain/underside tessellation, higher shadow-map resolution, and denser decorative instances.
+
+These presets describe relative rendering cost; FPS must be measured on target devices. Mid-range Android 30 FPS and flagship 60 FPS remain performance targets, not verified guarantees.
+
+## Project structure
+
+- `src/game/` — simulation, physics, enemy AI, combat/inventory rules, persistence, and tests.
+- `src/engine/` — Three.js world, terrain generator, rendering, animation, audio, and gameplay orchestration.
+- `src/components/` — React title screen, HUD, inventory, settings, outcome dialogs, and touch controls.
+- `src/sdk/` — Playgama Bridge integration.
+
+## Platform
+
+This is a browser-based HTML5 game with touch controls. It is not a native Android Studio/Capacitor project and does not produce an APK/AAB.

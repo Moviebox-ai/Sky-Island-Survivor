@@ -10,6 +10,7 @@ import {
   checkWindUpdrafts,
   createInitialPlayerState,
   evaluateMovingPlatforms,
+  findHighestSupportAt,
   respawnAtCheckpoint,
   stepPlayerPhysics,
 } from './physics';
@@ -295,4 +296,16 @@ test('box platforms remain valid and consecutive island bridges/rafts are within
     const centerDist = Math.hypot(ax - bx, az - bz);
     assert.ok(centerDist < 9.5, `Bridge/raft gap ${aId} -> ${bId} too wide: ${centerDist.toFixed(2)}`);
   }
+});
+
+test('terrain support height matches the rendered deterministic heightfield near the island rim', async () => {
+  const { sampleIslandTerrainHeight } = await import('../engine/terrain/generator');
+  const island = ISLANDS[0];
+  const x = island.x + island.radius * 0.9;
+  const z = island.z;
+  const groundY = sampleIslandTerrainHeight(island, x, z);
+  const support = findHighestSupportAt(x, groundY + 0.2, z, ISLANDS, [], []);
+  assert.ok(support);
+  assert.equal(support?.islandId, island.id);
+  assert.equal(support?.yTop, groundY);
 });
