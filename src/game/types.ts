@@ -324,6 +324,9 @@ export interface HudSnapshot {
   emberCores: number;
   frostOre: number;
   unlockedWeapons: string[];
+  grappleAvailable?: boolean;
+  grappleCooldown?: number;
+  dodgeCooldown?: number;
 }
 
 export interface RunSummary {

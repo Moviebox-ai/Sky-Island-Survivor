@@ -558,7 +558,9 @@ export default function App() {
         
           hapticsEnabled={settings.hapticsEnabled ?? true}
           leftHandedMode={settings.leftHandedMode ?? false}
-          floatingJoystick={settings.floatingJoystick ?? false}/>
+          floatingJoystick={settings.floatingJoystick ?? false}
+          grappleAvailable={hud.grappleAvailable ?? false}
+          dodgeCooldown={hud.dodgeCooldown ?? 0}/>
       )}
 
       {/* Pause Modal */}
