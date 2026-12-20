@@ -21,6 +21,7 @@ import {
 } from './game/storage';
 import type { GamePhase, GameSettings, HudSnapshot, RunSummary, SavedJourney } from './game/types';
 import type { ProgressionState, SkillId } from './game/skills';
+import { TUTORIAL_STEPS } from './game/tutorial';
 import { TOTAL_CRYSTALS, TOTAL_ISLANDS, TOTAL_RELICS } from './game/worldData';
 import { playgama } from './sdk/playgama';
 
@@ -330,6 +331,15 @@ export default function App() {
   const handleEquipWeapon = useCallback((weapon: 'starter_blade' | 'storm_sabre' | 'frost_axe') => {
     engineRef.current?.equipWeapon(weapon);
   }, []);
+
+  useEffect(() => {
+    const action = phase === 'playing' && !hud.tutorialCompleted
+      ? TUTORIAL_STEPS[hud.tutorialStep]?.id
+      : undefined;
+    if (action) document.body.dataset.tutorialAction = action;
+    else delete document.body.dataset.tutorialAction;
+    return () => { delete document.body.dataset.tutorialAction; };
+  }, [phase, hud.tutorialStep, hud.tutorialCompleted]);
 
   const showTouchControls =
     phase === 'playing' &&
