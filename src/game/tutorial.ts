@@ -1,3 +1,5 @@
+import type { ProgressionState } from './skills';
+
 export type TutorialAction = 'move' | 'camera' | 'jump' | 'attack' | 'heal' | 'grapple' | 'dodge' | 'inventory';
 
 export interface TutorialStep {
@@ -42,8 +44,6 @@ export function skipTutorial(): TutorialProgress {
 export function replayTutorial(): TutorialProgress {
   return createTutorialProgress();
 }
-
-import type { ProgressionState } from './skills';
 
 export function readTutorialProgress(state: ProgressionState): TutorialProgress {
   return { step: state.tutorialCompleted ? TUTORIAL_STEPS.length : state.tutorialStep, completed: state.tutorialCompleted };
