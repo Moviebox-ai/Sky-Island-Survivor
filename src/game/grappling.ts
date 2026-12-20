@@ -48,16 +48,19 @@ export function beginGrapple(
   anchor: GrappleAnchor | null,
   state: GrappleState,
   stamina: number,
+  maxRange = GRAPPLE_MAX_RANGE,
+  cooldownSeconds = GRAPPLE_COOLDOWN,
 ): GrappleStartResult {
   if (state.cooldown > 0 || state.active) return { state: { ...state }, stamina, started: false, reason: 'cooldown' };
   if (stamina < GRAPPLE_STAMINA_COST) return { state: { ...state }, stamina, started: false, reason: 'stamina' };
   if (!anchor || !anchor.enabled || !anchor.id) return { state: { ...state }, stamina, started: false, reason: 'invalid_anchor' };
   const distance = distance3D(player, anchor);
-  if (distance < GRAPPLE_MIN_RANGE || distance > GRAPPLE_MAX_RANGE) {
+  const safeRange = Math.max(GRAPPLE_MIN_RANGE, Math.min(40, Number.isFinite(maxRange) ? maxRange : GRAPPLE_MAX_RANGE));
+  if (distance < GRAPPLE_MIN_RANGE || distance > safeRange) {
     return { state: { ...state }, stamina, started: false, reason: 'range' };
   }
   return {
-    state: { active: true, anchorId: anchor.id, cooldown: GRAPPLE_COOLDOWN, ropeLength: distance },
+    state: { active: true, anchorId: anchor.id, cooldown: Math.max(0.25, Math.min(10, cooldownSeconds)), ropeLength: distance },
     stamina: stamina - GRAPPLE_STAMINA_COST,
     started: true,
     reason: 'started',
