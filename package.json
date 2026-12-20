@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/game/physics.test.ts src/game/adventure.test.ts src/game/worldData.test.ts src/game/progression.test.ts src/game/enemyAi.test.ts src/engine/environmentCycle.test.ts src/engine/weather.test.ts src/game/dodge.test.ts src/game/grappling.test.ts src/game/enemySchedule.test.ts"
+    "test": "tsx --test src/game/physics.test.ts src/game/adventure.test.ts src/game/worldData.test.ts src/game/progression.test.ts src/game/enemyAi.test.ts src/engine/environmentCycle.test.ts src/engine/weather.test.ts src/game/dodge.test.ts src/game/grappling.test.ts src/game/enemySchedule.test.ts src/game/controlLayout.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
