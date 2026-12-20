@@ -39,6 +39,8 @@ export interface InputSample {
   sprintHeld: boolean;
   weatherWindX?: number;
   weatherWindZ?: number;
+  /** Skill modifier; values below 1 soften the terminal glide descent. */
+  glideFallMultiplier?: number;
 }
 
 export interface MovingPlatformSnapshot {
@@ -322,7 +324,8 @@ export function stepPlayerPhysics(
     player.vz += Math.max(-6, Math.min(6, input.weatherWindZ ?? 0)) * 0.22 * dt;
   }
   player.vy += GRAVITY * dt;
-  const maxFall = isGliding ? -5.6 : -32;
+  const glideFallMultiplier = Math.max(0.85, Math.min(1.05, input.glideFallMultiplier ?? 1));
+  const maxFall = isGliding ? -5.6 * glideFallMultiplier : -32;
   if (player.vy < maxFall) player.vy = maxFall;
 
   const prevX = player.x;
