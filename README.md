@@ -13,6 +13,8 @@ A browser-based 3D third-person survival adventure built with **Three.js 0.187**
 - Dynamic 9-minute day-night cycle with interpolated sky, fog, lighting and exposure, plus procedural moon and night stars.
 - Deterministic biome-weighted weather (clear/cloudy/rain/storm/snow/desert dust), quality-scaled pooled particles, procedural ambience and thunder.
 - Weather gusts influence airborne gliding; time-of-day and environment settings persist with saved journeys.
+- Grappling hook with twenty authored island anchors, center-screen raycast targeting, curved rope, cooldown and stamina costs.
+- Directional dodge roll with stamina/cooldown, dust feedback and a 0.3-second invulnerability window; stamina is shown in the HUD.
 - Playgama HTML5 integration with a safe standalone browser fallback.
 
 ## Controls
