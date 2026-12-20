@@ -1,111 +1,69 @@
 import type { ControlCustomization } from './types';
 
 export interface ComputedControlLayout {
-  joySize: number;
-  joyRadius: number;
-  joyLeft: number;
-  joyBottom: number;
-  jumpSize: number;
-  jumpRight: number;
-  jumpBottom: number;
-  sprintSize: number;
-  sprintRight: number;
-  sprintBottom: number;
-  grappleSize: number;
-  grappleRight: number;
-  grappleBottom: number;
-  dodgeSize: number;
-  dodgeRight: number;
-  dodgeBottom: number;
-  hudButtonSize: number;
-  opacity: number;
+  joySize:number; joyRadius:number; joyLeft:number; joyBottom:number;
+  jumpSize:number; jumpRight:number; jumpBottom:number;
+  sprintSize:number; sprintRight:number; sprintBottom:number;
+  grappleSize:number; grappleRight:number; grappleBottom:number;
+  dodgeSize:number; dodgeRight:number; dodgeBottom:number;
+  attackSize:number; attackRight:number; attackBottom:number;
+  hudButtonSize:number; opacity:number;
 }
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
+type Rect={x:number;y:number;size:number};
+const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
+const overlaps=(a:Rect,b:Rect,gap=10)=>a.x < b.x+b.size+gap && a.x+a.size+gap>b.x && a.y<b.y+b.size+gap && a.y+a.size+gap>b.y;
+export function hasControlOverlap(rects:Rect[],gap=10):boolean {
+  return rects.some((a,i)=>rects.slice(i+1).some(b=>overlaps(a,b,gap)));
 }
-
-export function computeControlLayout(
-  controls: ControlCustomization,
-  stageWidth: number,
-  stageHeight: number,
-  compact: boolean,
-): ComputedControlLayout {
-  const safeW = Math.max(320, stageWidth);
-  const safeH = Math.max(280, stageHeight);
-
-  const btnScale = clamp(controls.buttonScale, 0.8, 1.65);
-  const joyScale = clamp(controls.joystickScale, 0.8, 1.55);
-  const hudScale = clamp(controls.hudButtonScale, 0.85, 1.45);
-  const opacity = clamp(controls.buttonOpacity, 0.45, 1.0);
-
-  const joySize = Math.round((compact ? 104 : 114) * joyScale);
-  const jumpSize = Math.round((compact ? 74 : 84) * btnScale);
-  const sprintSize = Math.round((compact ? 58 : 66) * btnScale);
-  const grappleSize = Math.round(jumpSize * 0.82);
-  const dodgeSize = Math.round(jumpSize * 0.82);
-  const hudButtonSize = Math.round((compact ? 42 : 44) * hudScale);
-
-  const marginX = compact ? 20 : 28;
-  const marginY = compact ? 16 : 26;
-
-  const joyLeft = clamp(
-    marginX + controls.joyOffset.x,
-    8,
-    Math.max(8, safeW - joySize - 8),
-  );
-  const joyBottom = clamp(
-    marginY + controls.joyOffset.y,
-    8,
-    Math.max(8, safeH - joySize - 8),
-  );
-
-  const jumpRight = clamp(
-    marginX + controls.jumpOffset.x,
-    8,
-    Math.max(8, safeW - jumpSize - 8),
-  );
-  const jumpBottom = clamp(
-    marginY + controls.jumpOffset.y,
-    8,
-    Math.max(8, safeH - jumpSize - 8),
-  );
-
-  const sprintGap = Math.round(14 * btnScale);
-  const sprintRight = clamp(
-    marginX + jumpSize + sprintGap + controls.sprintOffset.x,
-    8,
-    Math.max(8, safeW - sprintSize - 8),
-  );
-  const sprintBottom = clamp(
-    marginY + Math.round(4 * btnScale) + controls.sprintOffset.y,
-    8,
-    Math.max(8, safeH - sprintSize - 8),
-  );
-
-  const grappleRight = clamp(marginX + jumpSize + 18 + controls.grappleOffset.x, 8, Math.max(8, safeW - grappleSize - 8));
-  const grappleBottom = clamp(marginY + jumpSize + 12 + controls.grappleOffset.y, 8, Math.max(8, safeH - grappleSize - 8));
-  const dodgeRight = clamp(marginX + jumpSize + 18 + controls.dodgeOffset.x, 8, Math.max(8, safeW - dodgeSize - 8));
-  const dodgeBottom = clamp(marginY + controls.dodgeOffset.y, 8, Math.max(8, safeH - dodgeSize - 8));
-
+export function resolveControlOverlaps<T extends Rect>(items:T[],width:number,height:number,gap=10):T[] {
+  const out=items.map(v=>({...v}));
+  const pad=8;
+  for(let pass=0;pass<out.length*4;pass++){
+    let changed=false;
+    for(let i=0;i<out.length;i++) for(let j=i+1;j<out.length;j++){
+      const a=out[i],b=out[j]; if(!overlaps(a,b,gap)) continue;
+      const move=Math.min(a.size,b.size)*0.55+gap;
+      const acx=a.x+a.size/2,bcx=b.x+b.size/2,acy=a.y+a.size/2,bcy=b.y+b.size/2;
+      if(Math.abs(acx-bcx)>Math.abs(acy-bcy)) b.x=clamp(b.x+(bcx>=acx?move:-move),pad,width-b.size-pad);
+      else b.y=clamp(b.y+(bcy>=acy?move:-move),pad,height-b.size-pad);
+      changed=true;
+    }
+    if(!changed) break;
+  }
+  return out;
+}
+export function mirrorControlOffset(offset:{x:number;y:number},width:number):{x:number;y:number}{
+  return {x:width-offset.x,y:offset.y};
+}
+export function computeControlLayout(controls:ControlCustomization,stageWidth:number,stageHeight:number,compact:boolean):ComputedControlLayout {
+  const w=Math.max(320,stageWidth),h=Math.max(280,stageHeight);
+  const bs=clamp(controls.buttonScale,.8,1.65),js=clamp(controls.joystickScale,.8,1.55);
+  const hs=clamp(controls.hudButtonScale,.7,1.45),opacity=clamp(controls.buttonOpacity,.45,1);
+  const joySize=Math.max(96,Math.round(Math.min(w*.19,h*.34)*(compact?1.02:1)*js));
+  const attackSize=Math.max(72,Math.round(Math.min(78,h*.13)*bs));
+  const jumpSize=Math.max(64,Math.round(Math.min(68,h*.12)*bs));
+  const grappleSize=56,dodgeSize=56,sprintSize=52;
+  const margin=Math.max(12,Math.min(24,w*.025));
+  const bottom=Math.max(12,Math.min(22,h*.045));
+  const joyLeft=clamp(margin+controls.joyOffset.x,8,w-joySize-8);
+  const joyBottom=clamp(bottom+controls.joyOffset.y,8,h-joySize-8);
+  const raw=[
+    {key:'attack',size:attackSize,x:w-margin-attackSize+(controls.jumpOffset.x),y:h-bottom-attackSize-controls.jumpOffset.y},
+    {key:'jump',size:jumpSize,x:w-margin-attackSize-jumpSize-12+(controls.sprintOffset.x),y:h-bottom-jumpSize-controls.sprintOffset.y},
+    {key:'grapple',size:grappleSize,x:w-margin-attackSize-grappleSize-12+(controls.grappleOffset.x),y:h-bottom-attackSize-grappleSize-14-controls.grappleOffset.y},
+    {key:'dodge',size:dodgeSize,x:w-margin-attackSize-grappleSize-dodgeSize-24+(controls.dodgeOffset.x),y:h-bottom-attackSize-grappleSize-14-controls.dodgeOffset.y},
+    {key:'sprint',size:sprintSize,x:w-margin-jumpSize-sprintSize-18,y:h-bottom-jumpSize-sprintSize-18},
+  ];
+  const fixed=resolveControlOverlaps(raw,w,h,10);
+  const get=(key:string)=>fixed.find(v=>v.key===key)!;
+  const a=get('attack'),j=get('jump'),g=get('grapple'),d=get('dodge'),s=get('sprint');
   return {
-    joySize,
-    joyRadius: Math.round(joySize * 0.37),
-    joyLeft,
-    joyBottom,
-    jumpSize,
-    jumpRight,
-    jumpBottom,
-    sprintSize,
-    sprintRight,
-    sprintBottom,
-    grappleSize,
-    grappleRight,
-    grappleBottom,
-    dodgeSize,
-    dodgeRight,
-    dodgeBottom,
-    hudButtonSize,
-    opacity,
+    joySize,joyRadius:Math.round(joySize*.36),joyLeft,joyBottom,
+    attackSize:a.size,attackRight:w-a.x-a.size,attackBottom:h-a.y-a.size,
+    jumpSize:j.size,jumpRight:w-j.x-j.size,jumpBottom:h-j.y-j.size,
+    sprintSize:s.size,sprintRight:w-s.x-s.size,sprintBottom:h-s.y-s.size,
+    grappleSize:g.size,grappleRight:w-g.x-g.size,grappleBottom:h-g.y-g.size,
+    dodgeSize:d.size,dodgeRight:w-d.x-d.size,dodgeBottom:h-d.y-d.size,
+    hudButtonSize:Math.round(40*hs),opacity,
   };
 }

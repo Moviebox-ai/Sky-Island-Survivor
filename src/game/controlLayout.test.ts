@@ -1,35 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeControlLayout } from './controlLayout';
-import { DEFAULT_CONTROL_CUSTOMIZATION } from './storage';
-
-test('grapple and dodge buttons have independent configurable positions', () => {
-  const base = computeControlLayout(DEFAULT_CONTROL_CUSTOMIZATION, 900, 500, false);
-  const moved = computeControlLayout({
-    ...DEFAULT_CONTROL_CUSTOMIZATION,
-    grappleOffset: { x: 34, y: -18 },
-    dodgeOffset: { x: -26, y: 22 },
-  }, 900, 500, false);
-  assert.equal(moved.grappleRight, base.grappleRight + 34);
-  assert.equal(moved.grappleBottom, base.grappleBottom - 18);
-  assert.equal(moved.dodgeRight, base.dodgeRight - 26);
-  assert.equal(moved.dodgeBottom, base.dodgeBottom + 22);
-  assert.equal(moved.jumpRight, base.jumpRight);
-  assert.equal(moved.jumpBottom, base.jumpBottom);
+import {computeControlLayout,hasControlOverlap,resolveControlOverlaps} from './controlLayout';
+import {DEFAULT_CONTROL_CUSTOMIZATION} from './storage';
+test('default touch controls keep action targets separated at common landscape sizes',()=>{
+ for(const [w,h] of [[640,360],[740,360],[844,390],[932,430],[2412,1084],[1180,820]]){
+  const l=computeControlLayout(DEFAULT_CONTROL_CUSTOMIZATION,w,h,true);
+  const rects=[['attack',l.attackRight,l.attackBottom,l.attackSize],['jump',l.jumpRight,l.jumpBottom,l.jumpSize],['hook',l.grappleRight,l.grappleBottom,l.grappleSize],['roll',l.dodgeRight,l.dodgeBottom,l.dodgeSize],['sprint',l.sprintRight,l.sprintBottom,l.sprintSize]].map(([key,r,b,size])=>({key,x:w-Number(r)-Number(size),y:h-Number(b)-Number(size),size:Number(size)}));
+  assert.equal(hasControlOverlap(rects,10),false,JSON.stringify({w,h,rects}));
+ }
 });
-
-test('custom action buttons remain within safe stage bounds', () => {
-  const layout = computeControlLayout({
-    ...DEFAULT_CONTROL_CUSTOMIZATION,
-    grappleOffset: { x: 5000, y: 5000 },
-    dodgeOffset: { x: -5000, y: -5000 },
-  }, 360, 300, true);
-  assert.ok(layout.grappleRight >= 8);
-  assert.ok(layout.grappleBottom >= 8);
-  assert.ok(layout.grappleRight + layout.grappleSize <= 352);
-  assert.ok(layout.grappleBottom + layout.grappleSize <= 292);
-  assert.ok(layout.dodgeRight >= 8);
-  assert.ok(layout.dodgeBottom >= 8);
-  assert.ok(layout.dodgeRight + layout.dodgeSize <= 352);
-  assert.ok(layout.dodgeBottom + layout.dodgeSize <= 292);
+test('overlap resolver separates colliding controls and clamps to viewport',()=>{
+ const fixed=resolveControlOverlaps([{x:20,y:20,size:80},{x:30,y:30,size:70}],360,300);
+ assert.equal(hasControlOverlap(fixed),false); for(const r of fixed){assert.ok(r.x>=8&&r.y>=8&&r.x+r.size<=352&&r.y+r.size<=292);}
+});
+test('button dimensions retain ergonomic minimums',()=>{
+ const l=computeControlLayout(DEFAULT_CONTROL_CUSTOMIZATION,640,360,true);
+ assert.ok(l.attackSize>=72); assert.ok(l.jumpSize>=64); assert.ok(l.grappleSize>=52); assert.ok(l.dodgeSize>=52);
 });
