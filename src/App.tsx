@@ -59,6 +59,7 @@ const INITIAL_HUD: HudSnapshot = {
   phase: 'title',
   hp: 100,
   maxHp: 100,
+  stamina: 100,
   crystalsCollected: Array.from({ length: TOTAL_CRYSTALS }, () => false),
   crystalCount: 0,
   totalCrystals: TOTAL_CRYSTALS,
