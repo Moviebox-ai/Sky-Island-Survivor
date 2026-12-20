@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ControlCustomizerModal } from './components/ControlCustomizerModal';
 import { GameHud } from './components/GameHud';
 import { InventoryModal } from './components/InventoryModal';
+import { SkillTreeModal } from './components/SkillTreeModal';
 import { SettingsModal } from './components/SettingsModal';
 import { OutcomeModal, PauseModal } from './components/StatusModals';
 import { TitleScreen } from './components/TitleScreen';
@@ -10,12 +11,14 @@ import { AudioManager } from './engine/audio';
 import { SkyWorldEngine } from './engine/SkyWorldEngine';
 import {
   loadBestScore,
+  loadProgressionState,
   loadSavedJourney,
   loadSettings,
   loadUnlockedLands,
   saveSettings,
 } from './game/storage';
 import type { GamePhase, GameSettings, HudSnapshot, RunSummary, SavedJourney } from './game/types';
+import type { ProgressionState, SkillId } from './game/skills';
 import { TOTAL_CRYSTALS, TOTAL_ISLANDS, TOTAL_RELICS } from './game/worldData';
 import { playgama } from './sdk/playgama';
 
@@ -60,6 +63,10 @@ const INITIAL_HUD: HudSnapshot = {
   hp: 100,
   maxHp: 100,
   stamina: 100,
+  playerLevel: 1,
+  experience: 0,
+  experienceToNextLevel: 145,
+  skillPoints: 0,
   crystalsCollected: Array.from({ length: TOTAL_CRYSTALS }, () => false),
   crystalCount: 0,
   totalCrystals: TOTAL_CRYSTALS,
@@ -97,9 +104,11 @@ export default function App() {
   const [runSummary, setRunSummary] = useState<RunSummary | null>(null);
   const [savedJourney, setSavedJourney] = useState<SavedJourney | null>(() => loadSavedJourney());
   const [unlockedLands, setUnlockedLands] = useState<number>(() => loadUnlockedLands());
+  const [progression, setProgression] = useState<ProgressionState>(() => loadProgressionState());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [customizerOpen, setCustomizerOpen] = useState(false);
+  const [skillsOpen, setSkillsOpen] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const [contextLost, setContextLost] = useState(false);
   const [isTouchCapable, setIsTouchCapable] = useState(() => detectTouchDevice());
@@ -173,6 +182,7 @@ export default function App() {
       onProgressUpdated: () => {
         setSavedJourney(loadSavedJourney());
         setUnlockedLands(loadUnlockedLands());
+        setProgression(loadProgressionState());
       },
     });
     engineRef.current = engine;
@@ -313,6 +323,7 @@ export default function App() {
     !settingsOpen &&
     !inventoryOpen &&
     !customizerOpen &&
+    !skillsOpen &&
     (settings.touchControls === 'on' ||
       (settings.touchControls === 'auto' && isTouchCapable));
 
@@ -384,6 +395,8 @@ export default function App() {
           onStart={handleStart}
           onContinue={handleContinueSaved}
           onOpenSettings={() => setSettingsOpen(true)}
+          progression={progression}
+          onClaimDailyReward={() => engineRef.current?.claimDailyReward()}
           compact={isCompactLandscape}
         />
       )}
@@ -397,6 +410,7 @@ export default function App() {
           onPause={handlePause}
           onRestart={handleStart}
           onOpenInventory={() => setInventoryOpen(true)}
+          onOpenSkills={() => { engineRef.current?.pauseGame(); setSkillsOpen(true); }}
           onOpenSettings={() => {
             engineRef.current?.pauseGame();
             setSettingsOpen(true);
@@ -433,7 +447,7 @@ export default function App() {
       )}
 
       {/* Pause Modal */}
-      {isReady && phase === 'paused' && !settingsOpen && !customizerOpen && (
+      {isReady && phase === 'paused' && !settingsOpen && !customizerOpen && !skillsOpen && (
         <PauseModal
           hud={hud}
           onResume={handleResume}
@@ -442,6 +456,25 @@ export default function App() {
           onOpenCustomizer={() => setCustomizerOpen(true)}
           onTitle={handleTitle}
           compact={isCompactLandscape}
+        />
+      )}
+
+      {skillsOpen && (
+        <SkillTreeModal
+          progression={progression}
+          skyShards={hud.skyShards}
+          onUnlock={(id: SkillId) => {
+            engineRef.current?.purchaseSkill(id);
+            setProgression(loadProgressionState());
+          }}
+          onRespec={() => {
+            engineRef.current?.respecSkills();
+            setProgression(loadProgressionState());
+          }}
+          onClose={() => {
+            setSkillsOpen(false);
+            engineRef.current?.resumeGame();
+          }}
         />
       )}
 
