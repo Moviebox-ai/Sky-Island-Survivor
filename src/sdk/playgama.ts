@@ -24,8 +24,9 @@ const ACHIEVEMENTS: AchievementInfo[] = [
 ];
 function isRecord(value: unknown): value is Record<string, unknown> { return Boolean(value) && typeof value === 'object'; }
 export function normalizeLeaderboardEntries(value: unknown): LeaderboardEntry[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter(isRecord).map((entry,index)=>({
+  const rows = isRecord(value) && Array.isArray(value.entries) ? value.entries : value;
+  if (!Array.isArray(rows)) return [];
+  return rows.filter(isRecord).map((entry,index)=>({
     id: typeof entry.id === 'string' ? entry.id : String(index+1),
     name: typeof entry.name === 'string' && entry.name.trim() ? entry.name : 'Wayfarer',
     score: typeof entry.score === 'number' && Number.isFinite(entry.score) ? entry.score : Number(entry.score)||0,
@@ -91,8 +92,8 @@ class PlaygamaAdapter {
     this.lifecycleHandlers=handlers;
     if(this.initialized) this.applyInitialLifecycleState();
   }
-  public isRewardedSupported(): boolean { return this.bridge?.advertisement?.isRewardedSupported===true || this.devMock; }
-  public isInterstitialSupported(): boolean { return this.bridge?.advertisement?.isInterstitialSupported===true || this.devMock; }
+  public isRewardedSupported(): boolean { return (this.initialized && this.bridge?.advertisement?.isRewardedSupported===true) || this.devMock; }
+  public isInterstitialSupported(): boolean { return (this.initialized && this.bridge?.advertisement?.isInterstitialSupported===true) || this.devMock; }
 
   private waitForAd(kind:'rewarded'|'interstitial',placement:string):Promise<boolean> {
     const ad=this.bridge?.advertisement;
@@ -128,7 +129,7 @@ class PlaygamaAdapter {
     if(this.devMock&&this.bridge?.advertisement?.isInterstitialSupported!==true) return Promise.resolve(true);
     return this.waitForAd('interstitial',placement);
   }
-  public getLeaderboardType():LeaderboardMode { return this.bridge?.leaderboards?.type??'not_available'; }
+  public getLeaderboardType():LeaderboardMode { return this.initialized ? (this.bridge?.leaderboards?.type??'not_available') : 'not_available'; }
   public async submitLeaderboardScore(id:LeaderboardId,score:number):Promise<boolean> {
     const module=this.bridge?.leaderboards;
     if(!this.initialized||!module?.setScore||this.getLeaderboardType()==='not_available'||!Number.isFinite(score)||score<0)return false;
@@ -150,11 +151,14 @@ class PlaygamaAdapter {
   public async unlockAchievement(id:string):Promise<boolean>{
     if(!ACHIEVEMENTS.some(item=>item.id===id))return false;
     const unlocked=this.localAchievementIds();if(unlocked.has(id))return true;
+    if(this.initialized&&this.bridge?.achievements?.unlock){
+      try{await this.bridge.achievements.unlock(id);}catch{/* preserve local offline achievement state */}
+    }
     try{
-      if(this.initialized&&this.bridge?.achievements?.unlock)await this.bridge.achievements.unlock(id);
       unlocked.add(id);
       if(typeof window!=='undefined')window.localStorage.setItem(LOCAL_ACHIEVEMENTS_KEY,JSON.stringify([...unlocked]));
-      this.bridge?.platform?.sendMessage?.('player_got_achievement');return true;
+      this.bridge?.platform?.sendMessage?.('player_got_achievement');
+      return true;
     }catch{return false;}
   }
   public async getAchievements():Promise<AchievementInfo[]>{
