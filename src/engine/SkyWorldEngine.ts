@@ -1366,6 +1366,8 @@ export class SkyWorldEngine {
     this.rotateCameraByDelta(dx, dy);
   };
 
+  private handleContextMenu = (e: Event) => { e.preventDefault(); };
+
   private handlePointerUp = () => {
     this.pointerDragging = false;
   };
@@ -1397,6 +1399,7 @@ export class SkyWorldEngine {
     window.addEventListener('blur', this.handleBlur);
     window.addEventListener('resize', this.handleResize);
     this.renderer.domElement.addEventListener('pointerdown', this.handlePointerDown);
+    this.renderer.domElement.addEventListener('contextmenu', this.handleContextMenu);
     window.addEventListener('pointermove', this.handlePointerMove);
     window.addEventListener('pointerup', this.handlePointerUp);
     this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost);
@@ -1542,7 +1545,7 @@ export class SkyWorldEngine {
           this.player.vx += acceleration.x * dt;
           this.player.vy += acceleration.y * dt;
           this.player.vz += acceleration.z * dt;
-          const velocity = clampGrappleVelocity(this.player);
+          const velocity = clampGrappleVelocity({ x: this.player.vx, y: this.player.vy, z: this.player.vz });
           this.player.vx = velocity.x; this.player.vy = velocity.y; this.player.vz = velocity.z;
         }
       } else this.grappleState.active = false;
@@ -2313,6 +2316,7 @@ export class SkyWorldEngine {
     window.removeEventListener('blur', this.handleBlur);
     window.removeEventListener('resize', this.handleResize);
     this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDown);
+    this.renderer.domElement.removeEventListener('contextmenu', this.handleContextMenu);
     window.removeEventListener('pointermove', this.handlePointerMove);
     window.removeEventListener('pointerup', this.handlePointerUp);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
