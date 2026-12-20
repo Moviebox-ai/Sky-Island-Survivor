@@ -172,6 +172,8 @@ export class SkyWorldEngine {
   private environmentState: EnvironmentCycleState = sampleEnvironmentCycle(151.2);
   private weatherState: WeatherState = chooseWeather('meadow', 0);
   private weatherParticles!: WeatherParticleField;
+  private moonMesh!: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+  private starField!: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
   private lightningFlashTimer = 0;
   private lightningBucket = -1;
   private rimLight: THREE.DirectionalLight;
@@ -405,6 +407,36 @@ export class SkyWorldEngine {
       `,
     });
     this.scene.add(new THREE.Mesh(skyGeo, this.skyMat));
+
+    this.moonMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(4.2, 18, 12),
+      new THREE.MeshBasicMaterial({ color: 0xe7efff, fog: false }),
+    );
+    this.moonMesh.visible = false;
+    this.scene.add(this.moonMesh);
+
+    const starGeometry = new THREE.BufferGeometry();
+    const starPositions = new Float32Array(900 * 3);
+    for (let i = 0; i < 900; i++) {
+      const seed = i + 1;
+      const y = Math.sin(seed * 91.7) * 0.92;
+      const angle = seed * 2.399963;
+      const ring = Math.sqrt(Math.max(0, 1 - y * y));
+      starPositions[i * 3] = Math.cos(angle) * ring * 430;
+      starPositions[i * 3 + 1] = y * 430;
+      starPositions[i * 3 + 2] = Math.sin(angle) * ring * 430;
+    }
+    starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    this.starField = new THREE.Points(starGeometry, new THREE.PointsMaterial({
+      color: 0xe4f2ff,
+      size: 1.15,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      fog: false,
+    }));
+    this.starField.frustumCulled = false;
+    this.scene.add(this.starField);
 
     // Warm/Cool Three-Point Sky Lighting Contrast (<= 1 shadow caster)
     const hemi = new THREE.HemisphereLight(0xc8ecff, 0x3f4e3d, settings.graphicsQuality === 'high' ? 1.16 : 1.04);
@@ -1690,6 +1722,11 @@ export class SkyWorldEngine {
       Math.sin(state.sunAzimuth) * Math.cos(Math.asin(state.sunElevation)),
     ).normalize();
     (this.skyMat.uniforms.uSunDir.value as THREE.Vector3).copy(sun);
+    this.moonMesh.position.copy(this.playerRig.root.position).addScaledVector(sun, -250);
+    this.moonMesh.visible = state.moonVisibility > 0.05;
+    this.starField.position.copy(this.playerRig.root.position);
+    this.starField.visible = state.starVisibility > 0.02;
+    this.starField.material.opacity = state.starVisibility * 0.9;
     this.sunLight.position.copy(sun).multiplyScalar(90).add(this.playerRig.root.position);
     this.sunLight.intensity = palette.sunIntensity;
     this.hemiLight.intensity = palette.hemisphereIntensity + (this.lightningFlashTimer > 0 ? 2.8 * (this.lightningFlashTimer / 0.18) : 0);
@@ -2181,6 +2218,10 @@ export class SkyWorldEngine {
     });
 
     this.weatherParticles.dispose();
+    this.moonMesh.geometry.dispose();
+    this.moonMesh.material.dispose();
+    this.starField.geometry.dispose();
+    this.starField.material.dispose();
     this.textures.dispose();
     this.envRenderTarget.dispose();
     this.renderer.dispose();
