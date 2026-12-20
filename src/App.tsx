@@ -560,7 +560,9 @@ export default function App() {
           leftHandedMode={settings.leftHandedMode ?? false}
           floatingJoystick={settings.floatingJoystick ?? false}
           grappleAvailable={hud.grappleAvailable ?? false}
-          dodgeCooldown={hud.dodgeCooldown ?? 0}/>
+          dodgeCooldown={hud.dodgeCooldown ?? 0}
+          weaponName={hud.weaponName}
+          comboCount={hud.comboCount}/>
       )}
 
       {/* Pause Modal */}
