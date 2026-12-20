@@ -108,6 +108,7 @@ export interface EngineCallbacks {
   onContextLost: (lost: boolean) => void;
   onReady: () => void;
   onProgressUpdated?: () => void;
+  onLevelComplete?: (level: number) => void;
 }
 
 interface ParticleSlot {
@@ -1026,6 +1027,7 @@ export class SkyWorldEngine {
     this.orientCameraTowardIsland(isl);
     this.showBanner(`Continued in Level ${this.currentLevel} · ${isl.name}`);
     this.setPhase('playing');
+    this.callbacks.onLevelComplete?.(1);
     this.persistProgress();
     this.snapCameraBehindPlayer();
     this.emitHudSnapshot();
@@ -1964,6 +1966,7 @@ export class SkyWorldEngine {
     this.keysDown.clear();
     this.setPhase(outcome);
     this.emitHudSnapshot();
+    if (outcome === 'victory') this.callbacks.onLevelComplete?.(this.currentLevel);
 
     const activeIslands = this.getActiveIslands();
     const isl = activeIslands.find((i) => i.id === this.player.currentIslandId) ?? activeIslands[0];
