@@ -239,6 +239,8 @@ export class SkyWorldEngine {
   private pendingDoubleRewardShards = 0;
   private doubleRewardClaimed = false;
   private adPausedFromPlaying = false;
+  private platformAudioEnabled = true;
+  private adAudioMuted = false;
   private hostPauseOwned = false;
   private attackCooldown = 0;
   private attackAnimTimer = 0;
@@ -2556,7 +2558,8 @@ export class SkyWorldEngine {
   }
 
   public setPlatformAudioEnabled(enabled: boolean): void {
-    this.audio.setPlatformAudioEnabled(enabled);
+    this.platformAudioEnabled = enabled;
+    this.audio.setPlatformAudioEnabled(enabled && !this.adAudioMuted);
   }
 
   public pauseForAd(): void {
@@ -2564,11 +2567,13 @@ export class SkyWorldEngine {
       this.adPausedFromPlaying = true;
       this.pauseGame();
     }
+    this.adAudioMuted = true;
     this.audio.setPlatformAudioEnabled(false);
   }
 
   public resumeAfterAd(): void {
-    this.audio.setPlatformAudioEnabled(true);
+    this.adAudioMuted = false;
+    this.audio.setPlatformAudioEnabled(this.platformAudioEnabled);
     if (this.adPausedFromPlaying && this.phase === 'paused') this.resumeGame();
     this.adPausedFromPlaying = false;
   }
