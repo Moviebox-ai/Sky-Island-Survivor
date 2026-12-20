@@ -250,6 +250,7 @@ export interface HudSnapshot {
   experience: number;
   experienceToNextLevel: number;
   skillPoints: number;
+  comboCount: number;
   crystalsCollected: boolean[];
   crystalCount: number;
   totalCrystals: number;
