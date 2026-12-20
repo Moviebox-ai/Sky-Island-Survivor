@@ -13,6 +13,7 @@ interface Bridge {
 }
 declare global { interface Window { bridge?: Bridge; } }
 const LOCAL_ACHIEVEMENTS_KEY = 'sky_island_survivor_local_achievements_v1';
+const LOCAL_RECORDS_KEY = 'sky_island_survivor_local_records_v1';
 const ACHIEVEMENTS: AchievementInfo[] = [
   { id:'first_crystal', name:'First Light', description:'Collect your first Sky Crystal.', unlocked:false },
   { id:'all_crystals', name:'Sky Harmonizer', description:'Collect every crystal in a realm.', unlocked:false },
@@ -135,10 +136,14 @@ class PlaygamaAdapter {
     if(!this.initialized||!module?.setScore||this.getLeaderboardType()==='not_available'||!Number.isFinite(score)||score<0)return false;
     try{await module.setScore(id,Math.round(score));return true;}catch{return false;}
   }
-  public async getLeaderboardEntries(id:LeaderboardId):Promise<{entries:LeaderboardEntry[];status:'loaded'|'unavailable'|'offline'}>{
+  public async getLeaderboardEntries(id:LeaderboardId):Promise<{entries:LeaderboardEntry[];status:'loaded'|'unavailable'|'offline'|'local'}>{
     const module=this.bridge?.leaderboards;
-    if(this.getLeaderboardType()!=='in_game'||!module?.getEntries)return{entries:[],status:'unavailable'};
-    try{return{entries:normalizeLeaderboardEntries(await module.getEntries(id)),status:'loaded'};}catch{return{entries:[],status:'offline'};}
+    const local=this.localRecordEntries(id);
+    if(this.getLeaderboardType()!=='in_game'||!module?.getEntries){
+      return{entries:local,status:local.length?'local':'unavailable'};
+    }
+    try{return{entries:normalizeLeaderboardEntries(await module.getEntries(id)),status:'loaded'};}
+    catch{return{entries:local,status:'offline'};}
   }
   public async showNativeLeaderboard(id:LeaderboardId):Promise<boolean>{
     const module=this.bridge?.leaderboards;
@@ -167,7 +172,41 @@ class PlaygamaAdapter {
     const local=this.localAchievementIds();
     return ACHIEVEMENTS.map(item=>({...item,unlocked:local.has(item.id)||(Array.isArray(remote)&&remote.some(entry=>isRecord(entry)&&entry.id===item.id&&entry.unlocked===true))}));
   }
+  private readLocalRecords(): Partial<Record<LeaderboardId, number>> {
+    try {
+      const raw=typeof window!=='undefined'?window.localStorage.getItem(LOCAL_RECORDS_KEY):null;
+      const parsed:unknown=raw?JSON.parse(raw):{};
+      if(!isRecord(parsed))return{};
+      const records:Partial<Record<LeaderboardId,number>>={};
+      for(const id of ['fastest_completion','total_score','crystals_collected'] as const){
+        const score=parsed[id];
+        if(typeof score==='number'&&Number.isFinite(score)&&score>=0)records[id]=score;
+      }
+      return records;
+    } catch { return {}; }
+  }
+  private localRecordEntries(id:LeaderboardId):LeaderboardEntry[] {
+    const score=this.readLocalRecords()[id];
+    return score===undefined?[]:[{id:'local-player',name:'You · This Device',score,rank:1}];
+  }
+  private saveLocalRun(summary:{elapsedSeconds:number;score:number;crystalsCount:number;outcome:'victory'|'defeat'}):void {
+    const records=this.readLocalRecords();
+    const candidates:Partial<Record<LeaderboardId,number>>={
+      total_score:summary.score,
+      crystals_collected:summary.crystalsCount,
+    };
+    if(summary.outcome==='victory')candidates.fastest_completion=summary.elapsedSeconds;
+    for(const id of Object.keys(candidates) as LeaderboardId[]){
+      const score=candidates[id];
+      if(score===undefined)continue;
+      const previous=records[id];
+      records[id]=previous===undefined?score:id==='fastest_completion'?Math.min(previous,score):Math.max(previous,score);
+    }
+    try{if(typeof window!=='undefined')window.localStorage.setItem(LOCAL_RECORDS_KEY,JSON.stringify(records));}catch{/* personal records are optional */}
+  }
+
   public async submitRunScores(summary:{elapsedSeconds:number;score:number;crystalsCount:number;outcome:'victory'|'defeat'}):Promise<void>{
+    this.saveLocalRun(summary);
     const tasks=[this.submitLeaderboardScore('total_score',summary.score),this.submitLeaderboardScore('crystals_collected',summary.crystalsCount)];
     if(summary.outcome==='victory')tasks.push(this.submitLeaderboardScore('fastest_completion',summary.elapsedSeconds));
     await Promise.all(tasks);
