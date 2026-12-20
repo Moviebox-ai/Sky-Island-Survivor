@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ISLANDS, LEVEL_TWO_ISLANDS, TOTAL_ISLANDS } from './worldData';
+import { GRAPPLE_ANCHORS, ISLANDS, LEVEL_TWO_ISLANDS, TOTAL_ISLANDS } from './worldData';
 import { sampleIslandTerrainHeight } from '../engine/terrain/generator';
 
 test('Ancient Jungle Realm has ten named islands using the existing traversal layout', () => {
@@ -28,4 +28,13 @@ test('procedural island terrain is deterministic, island-seeded, and preserves t
     sampleIslandTerrainHeight(island, island.x + island.radius * 0.9, island.z),
   );
   assert.ok(new Set(edgeHeights).size > 5, 'Island-specific seeds should create visibly distinct silhouettes');
+});
+
+
+test('twenty grapple anchors are distributed across all ten islands', () => {
+  assert.equal(GRAPPLE_ANCHORS.length, 20);
+  assert.equal(new Set(GRAPPLE_ANCHORS.map((anchor) => anchor.id)).size, 20);
+  for (const island of ISLANDS) {
+    assert.equal(GRAPPLE_ANCHORS.filter((anchor) => anchor.islandId === island.id).length, 2);
+  }
 });
