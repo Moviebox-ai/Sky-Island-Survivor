@@ -103,6 +103,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
     <div className="absolute inset-0 z-25 pointer-events-none select-none">
       {/* Right-half camera look pad */}
       <div
+        data-tutorial-action="camera"
         className="absolute top-16 right-0 bottom-0 left-1/2 pointer-events-auto"
         onPointerDown={(e) => {
           e.stopPropagation();
@@ -134,6 +135,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
       <div
         role="application"
         aria-label="Movement joystick"
+        data-tutorial-action="move"
         onPointerDown={handleJoyDown}
         onPointerMove={handleJoyMove}
         onPointerUp={handleJoyUp}
@@ -188,6 +190,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
       <button
         type="button"
         aria-label="Attack"
+        data-tutorial-action="attack"
         onPointerDown={(e) => {
           e.stopPropagation();
           e.preventDefault();
@@ -210,6 +213,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
       <button
         type="button"
         aria-label="Grapple"
+        data-tutorial-action="grapple"
         onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); onGrapple(); }}
         style={{
           right: `calc(${layout.grappleRight}px + env(safe-area-inset-right))`,
@@ -226,6 +230,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
       <button
         type="button"
         aria-label="Dodge Roll"
+        data-tutorial-action="dodge"
         onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); onDodge(); }}
         style={{
           right: `calc(${layout.dodgeRight}px + env(safe-area-inset-right))`,
@@ -244,6 +249,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
       <button
         type="button"
         aria-label="Jump"
+        data-tutorial-action="jump"
         onPointerDown={(e) => {
           e.stopPropagation();
           e.currentTarget.setPointerCapture(e.pointerId);
