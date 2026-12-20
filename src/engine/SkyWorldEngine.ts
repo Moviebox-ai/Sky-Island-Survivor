@@ -2604,8 +2604,8 @@ export class SkyWorldEngine {
     }
     const exploredCells = this.currentLevel === 2 ? this.exploration.levelTwoCells : this.exploration.levelOneCells;
     const mapPoints = [
-      ...CRYSTALS.map((crystal, index) => ({ id: crystal.id, x: crystal.x, z: crystal.z, kind: 'crystal' as const, collected: Boolean(this.crystalsCollected[index]) })),
-      ...SKY_RELICS.map((relic, index) => ({ id: relic.id, x: relic.x, z: relic.z, kind: 'relic' as const, collected: Boolean(this.relicsCollected[index]) })),
+      ...CRYSTALS.map((crystal, index) => ({ id: String(crystal.id), x: crystal.x, z: crystal.z, kind: 'crystal' as const, collected: Boolean(this.crystalsCollected[index]) })),
+      ...SKY_RELICS.map((relic, index) => ({ id: String(relic.id), x: relic.x, z: relic.z, kind: 'relic' as const, collected: Boolean(this.relicsCollected[index]) })),
       ...CHECKPOINTS.map((checkpoint) => ({ id: `checkpoint-${checkpoint.id}`, x: checkpoint.x, z: checkpoint.z, kind: 'checkpoint' as const, collected: checkpoint.id <= this.player.activeCheckpointId })),
       ...HEALING_SHRINES.map((shrine) => ({ id: shrine.id, x: shrine.x, z: shrine.z, kind: 'shrine' as const })),
       ...this.enemies.filter((enemy) => !enemy.defeated && isEnemySpawnActive(enemy.def, this.environmentState.isNight)).map((enemy) => ({ id: enemy.def.id, x: enemy.x, z: enemy.z, kind: 'enemy' as const })),
@@ -2614,7 +2614,7 @@ export class SkyWorldEngine {
     const objectives: QuestObjective[] = [];
     if (!this.portalUnlocked) {
       CRYSTALS.forEach((crystal, index) => {
-        if (!this.crystalsCollected[index]) objectives.push({ id: crystal.id, label: 'Sky Crystal', x: crystal.x, z: crystal.z, kind: 'crystal' });
+        if (!this.crystalsCollected[index]) objectives.push({ id: String(crystal.id), label: 'Sky Crystal', x: crystal.x, z: crystal.z, kind: 'crystal' });
       });
     } else if (this.currentLevel === 2 && !this.boss.defeated) {
       objectives.push({ id: this.boss.id, label: 'Defeat the Sky Warden', x: this.boss.x, z: this.boss.z, kind: 'boss' });
