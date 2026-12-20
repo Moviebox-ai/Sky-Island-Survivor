@@ -124,6 +124,8 @@ export interface EnemySpawnDef {
   detectRange: number;
   speed: number;
   damage: number;
+  /** Optional ambush that is dormant during daylight. */
+  nightOnly?: boolean;
 }
 
 export interface PortalDef {
