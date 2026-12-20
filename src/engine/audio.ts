@@ -14,6 +14,9 @@ export class AudioManager {
   private weatherGain: GainNode | null = null;
   private weatherKind = 'clear';
   private weatherLevel = -1;
+  private nightEnabled = false;
+  private nightGain: GainNode | null = null;
+  private nightOscillators: OscillatorNode[] = [];
 
   constructor(settings: GameSettings) {
     this.settings = { ...settings };
@@ -32,6 +35,7 @@ export class AudioManager {
       this.masterGain.connect(this.ctx.destination);
       this.applyVolumes();
       this.startAmbientMusic();
+      this.startNightAmbience();
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       void this.ctx.resume();
@@ -113,6 +117,30 @@ export class AudioManager {
       osc.start(now);
       osc.stop(now + 2.25);
     }, 1500);
+  }
+
+  /** Enables a quiet synthesized nocturnal bed; state is remembered before audio unlock. */
+  public setNightAmbience(enabled: boolean): void {
+    if (this.nightEnabled === enabled) return;
+    this.nightEnabled = enabled;
+    if (!this.ctx || !this.nightGain) return;
+    this.nightGain.gain.setTargetAtTime(enabled ? 0.035 : 0.0001, this.ctx.currentTime, 0.8);
+  }
+
+  private startNightAmbience(): void {
+    if (!this.ctx || !this.musicGain || this.nightGain) return;
+    const gain = this.ctx.createGain();
+    gain.gain.value = this.nightEnabled ? 0.035 : 0.0001;
+    gain.connect(this.musicGain);
+    for (const frequency of [82.41, 123.47]) {
+      const oscillator = this.ctx.createOscillator();
+      oscillator.type = 'sine';
+      oscillator.frequency.value = frequency;
+      oscillator.connect(gain);
+      oscillator.start();
+      this.nightOscillators.push(oscillator);
+    }
+    this.nightGain = gain;
   }
 
   public updateWeather(kind: string, intensity: number): void {
@@ -438,6 +466,12 @@ export class AudioManager {
       window.clearInterval(this.musicTimer);
       this.musicTimer = null;
     }
+    for (const oscillator of this.nightOscillators) {
+      try { oscillator.stop(); } catch { /* already stopped */ }
+    }
+    this.nightOscillators = [];
+    this.nightGain?.disconnect();
+    this.nightGain = null;
     try {
       this.windNode?.stop();
     } catch {
