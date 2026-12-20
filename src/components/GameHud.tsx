@@ -204,9 +204,20 @@ export const GameHud: React.FC<GameHudProps> = ({
             </div>
             <div className="text-[11px] font-medium text-sky-200 tracking-wide">
               {hud.portalUnlocked
-                ? (hud.level === 2 ? 'Jungle Gate Awakened · Enter the Ancient Gate' : 'Portal Awakened · Reach the Summit Gate')
+                ? (hud.level === 2 ? (hud.bossHp > 0 ? 'Ancient Gate · Defeat the Sky Warden' : 'Sky Warden Defeated · Enter the Ancient Gate') : 'Portal Awakened · Reach the Summit Gate')
                 : (hud.level === 2 ? `Find ${hud.totalCrystals} Ancient Runes to Open the Gate` : `Gather ${hud.totalCrystals} Sky Crystals to Open Portal`)}
             </div>
+            {hud.bossActive && (
+              <div className="mt-1.5 w-full min-w-[180px]">
+                <div className="mb-0.5 flex justify-between gap-2 text-[10px] font-bold tracking-wider text-violet-200">
+                  <span>{hud.bossName.toUpperCase()}</span>
+                  <span className="font-mono-num">{Math.max(0, Math.ceil(hud.bossHp))}/{hud.bossMaxHp}</span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full border border-violet-200/20 bg-slate-950/90">
+                  <div className="h-full bg-violet-400 transition-all duration-150" style={{ width: `${Math.max(0, Math.min(100, (hud.bossHp / Math.max(1, hud.bossMaxHp)) * 100))}%` }} />
+                </div>
+              </div>
+            )}
           </div>
         )}
 
