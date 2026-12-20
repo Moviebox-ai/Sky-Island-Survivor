@@ -39,7 +39,7 @@ test('daily rewards use UTC day boundaries, reset missed streaks and cannot be c
   const dayOne = claimDailyReward(createProgressionState(), new Date('2026-12-20T23:55:00+08:00'));
   assert.equal(dayOne.reward?.day, 1);
   assert.equal(getDailyRewardStatus(dayOne.state, new Date('2026-12-20T23:59:00Z')), 'claimed');
-  assert.equal(claimDailyReward(dayOne.state, new Date('2026-12-21T02:00:00Z')).reason, 'already_claimed');
+  assert.equal(claimDailyReward(dayOne.state, new Date('2026-12-20T22:00:00Z')).reason, 'already_claimed');
   const dayTwo = claimDailyReward(dayOne.state, new Date('2026-12-21T23:59:00Z'));
   assert.equal(dayTwo.reward?.day, 2);
   const missed = claimDailyReward(dayTwo.state, new Date('2026-12-23T00:01:00Z'));
