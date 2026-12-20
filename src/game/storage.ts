@@ -24,6 +24,10 @@ export const DEFAULT_SETTINGS: GameSettings = {
   graphicsQuality: 'high',
   cameraSensitivity: 1.0,
   touchControls: 'auto',
+  cycleSpeed: 1,
+  fixedTimeOfDay: null,
+  weatherEnabled: true,
+  miniMapEnabled: true,
   controls: {
     ...DEFAULT_CONTROL_CUSTOMIZATION,
     joyOffset: { ...DEFAULT_CONTROL_CUSTOMIZATION.joyOffset },
@@ -41,6 +45,10 @@ export function loadSettings(): GameSettings {
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
+      cycleSpeed: typeof parsed.cycleSpeed === 'number' ? Math.min(4, Math.max(0.25, parsed.cycleSpeed)) : DEFAULT_SETTINGS.cycleSpeed,
+      fixedTimeOfDay: typeof parsed.fixedTimeOfDay === 'number' ? ((parsed.fixedTimeOfDay % 1) + 1) % 1 : null,
+      weatherEnabled: typeof parsed.weatherEnabled === 'boolean' ? parsed.weatherEnabled : true,
+      miniMapEnabled: typeof parsed.miniMapEnabled === 'boolean' ? parsed.miniMapEnabled : true,
       controls: {
         ...DEFAULT_CONTROL_CUSTOMIZATION,
         ...(rawControls ?? {}),
@@ -147,6 +155,7 @@ export function loadSavedJourney(): SavedJourney | null {
           ? Math.max(0, parsed.damageTaken)
           : 0,
       updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : Date.now(),
+      timeOfDay: typeof parsed.timeOfDay === 'number' && Number.isFinite(parsed.timeOfDay) ? ((parsed.timeOfDay % 1) + 1) % 1 : 0.28,
     };
   } catch {
     return null;
