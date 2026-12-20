@@ -89,7 +89,7 @@ import { sampleEnvironmentCycle, type EnvironmentCycleState } from './environmen
 import { chooseWeather, sampleWeather, type WeatherState } from './weather';
 import { WeatherParticleField } from './weatherParticles';
 import { beginGrapple, clampGrappleVelocity, computeGrappleAcceleration, distance3D, EMPTY_GRAPPLE_STATE, GRAPPLE_MAX_RANGE, stepGrappleState, type GrappleState } from '../game/grappling';
-import { DODGE_SPEED, EMPTY_DODGE_STATE, isDodgeInvulnerable, startDodge, stepDodge, type DodgeState } from '../game/dodge';
+import { DODGE_DURATION, DODGE_SPEED, EMPTY_DODGE_STATE, isDodgeInvulnerable, startDodge, stepDodge, type DodgeState } from '../game/dodge';
 
 export interface EngineCallbacks {
   onHudUpdate: (hud: HudSnapshot) => void;
@@ -1175,9 +1175,14 @@ export class SkyWorldEngine {
     if (!anchor) { this.grappleRope.visible = false; return; }
     const attribute = this.grappleRope.geometry.getAttribute('position') as THREE.BufferAttribute;
     const count = attribute.count;
+    const currentDistance = distance3D(this.player, anchor);
+    const tension = THREE.MathUtils.clamp((this.grappleState.ropeLength - currentDistance) / Math.max(1, this.grappleState.ropeLength * 0.72), 0, 1);
+    const ropeMaterial = this.grappleRope.material as THREE.LineBasicMaterial;
+    ropeMaterial.opacity = 0.68 + 0.26 * (0.5 + 0.5 * Math.sin(this.worldTime * 11 + tension * 4));
+    ropeMaterial.color.setHSL(0.12 - tension * 0.075, 0.95, 0.62);
     for (let i = 0; i < count; i++) {
       const t = i / (count - 1);
-      const sag = Math.sin(t * Math.PI) * Math.min(1.8, this.grappleState.ropeLength * 0.055);
+      const sag = Math.sin(t * Math.PI) * Math.min(1.8, this.grappleState.ropeLength * 0.055) * (1 - tension * 0.82);
       attribute.setXYZ(i,
         THREE.MathUtils.lerp(this.player.x, anchor.x, t),
         THREE.MathUtils.lerp(this.player.y + 1.1, anchor.y, t) - sag,
@@ -1958,6 +1963,8 @@ export class SkyWorldEngine {
     // Update Player Rig position, rotation, squash-and-stretch, and procedural gait
     this.playerRig.root.position.set(this.player.x, this.visualPlayerY, this.player.z);
     this.playerRig.bodyPivot.rotation.y = this.player.yaw;
+    const dodgeProgress = this.dodgeState.timer > 0 ? 1 - this.dodgeState.timer / DODGE_DURATION : 0;
+    this.playerRig.bodyPivot.rotation.x = this.dodgeState.timer > 0 ? Math.sin(dodgeProgress * Math.PI) * Math.PI * 2 : 0;
     this.playerRig.bodyPivot.scale.set(
       this.player.squashX,
       this.player.squashY,
