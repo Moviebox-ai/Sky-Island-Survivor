@@ -246,6 +246,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             type="button"
             tabIndex={-1}
             aria-label="Open inventory"
+            data-tutorial-action="inventory"
             title="Inventory"
             onClick={(e) => { e.currentTarget.blur(); onOpenInventory(); }}
             style={{ width: `${hudBtnPx}px`, height: `${hudBtnPx}px` }}
