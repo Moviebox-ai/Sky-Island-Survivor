@@ -335,8 +335,7 @@ export default function App() {
   const handleResume = useCallback(() => {
     setSettingsOpen(false);
     engineRef.current?.resumeGame();
-    playgama.notifyGameplayStart(hud.level);
-  }, [hud.level]);
+  }, []);
 
   const handleTitle = useCallback(() => {
     setRunSummary(null);
