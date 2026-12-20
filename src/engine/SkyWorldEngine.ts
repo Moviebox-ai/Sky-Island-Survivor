@@ -1275,6 +1275,7 @@ export class SkyWorldEngine {
   public usePotion(): void {
     if (this.phase !== 'playing') return;
     const healAmount = 40 * getSkillBonuses(this.progression).potionHealMultiplier;
+    const previousHp = this.player.hp;
     const result = useHealingPotion(this.inventory, this.player.hp, this.player.maxHp, healAmount);
     if (!result.used) {
       this.showBanner(this.inventory.healingPotions <= 0 ? 'No healing potions remaining' : 'Health is already full');
@@ -1284,7 +1285,7 @@ export class SkyWorldEngine {
     this.player.hp = result.hp;
     saveAdventureInventory(this.inventory);
     this.spawnBurst(this.player.x, this.player.y + 1, this.player.z, 16, 0x34d399, 3.8, 0.9);
-    this.showBanner(`Healing potion used · +${Math.round(result.hp - (this.player.hp - healAmount))} HP`);
+    this.showBanner(`Healing potion used · +${Math.round(result.hp - previousHp)} HP`);
     this.emitHudSnapshot();
   }
 
@@ -1707,6 +1708,7 @@ export class SkyWorldEngine {
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 15);
       this.spawnBurst(cp.x, cp.y + 0.9, cp.z, 14, 0x38bdf8, 4.4, 1.0);
       this.showBanner(`Checkpoint ${cp.id} Saved (+15 HP)`);
+      this.awardExperience(XP_REWARDS.quest);
       this.persistProgress();
       this.emitHudSnapshot();
     }
@@ -1722,6 +1724,7 @@ export class SkyWorldEngine {
         }
       }
       const rCount = this.relicsCollected.filter(Boolean).length;
+      this.awardExperience(XP_REWARDS.relic * newRelics.length);
       this.showBanner(`Golden Sky Relic ${rCount}/${TOTAL_RELICS} (+150)`);
       this.persistProgress();
       this.emitHudSnapshot();
@@ -1739,7 +1742,9 @@ export class SkyWorldEngine {
         }
       }
       const count = this.crystalsCollected.filter(Boolean).length;
+      this.awardExperience(XP_REWARDS.crystal * newlyCollected.length);
       if (count === TOTAL_CRYSTALS && !this.portalUnlocked) {
+        this.awardExperience(XP_REWARDS.quest);
         this.portalUnlocked = true;
         this.audio.playPortalActivate();
         this.cameraTrauma = Math.min(1, this.cameraTrauma + 0.35);
@@ -1838,6 +1843,7 @@ export class SkyWorldEngine {
     const prevBest = this.bestScore;
     this.bestScore = saveBestScore(finalScore);
     if (outcome === 'victory') {
+      this.awardExperience(XP_REWARDS.levelComplete);
       saveBestTime(this.elapsedRunSeconds);
       saveUnlockedLand(TOTAL_ISLANDS);
       clearSavedJourney();
