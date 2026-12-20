@@ -34,9 +34,11 @@ import {
   TOTAL_ISLANDS,
   TOTAL_RELICS,
   WIND_UPDRAFTS,
+  GRAPPLE_ANCHORS,
 } from '../game/worldData';
 import type {
   EnemyState,
+  GrappleAnchorDef,
   GamePhase,
   GameSettings,
   HudSnapshot,
@@ -85,6 +87,8 @@ import { getPortalProgression } from '../game/progression';
 import { sampleEnvironmentCycle, type EnvironmentCycleState } from './environmentCycle';
 import { chooseWeather, sampleWeather, type WeatherState } from './weather';
 import { WeatherParticleField } from './weatherParticles';
+import { beginGrapple, clampGrappleVelocity, computeGrappleAcceleration, distance3D, EMPTY_GRAPPLE_STATE, GRAPPLE_MAX_RANGE, stepGrappleState, type GrappleState } from '../game/grappling';
+import { DODGE_SPEED, EMPTY_DODGE_STATE, isDodgeInvulnerable, startDodge, stepDodge, type DodgeState } from '../game/dodge';
 
 export interface EngineCallbacks {
   onHudUpdate: (hud: HudSnapshot) => void;
@@ -176,6 +180,11 @@ export class SkyWorldEngine {
   private starField!: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
   private lightningFlashTimer = 0;
   private lightningBucket = -1;
+  private dodgeState: DodgeState = { ...EMPTY_DODGE_STATE };
+  private grappleState: GrappleState = { ...EMPTY_GRAPPLE_STATE };
+  private stamina = 100;
+  private grappleAnchorMeshes: Array<{ def: GrappleAnchorDef; mesh: THREE.Mesh }> = [];
+  private grappleRope!: THREE.Line;
   private rimLight: THREE.DirectionalLight;
   private skyMat: THREE.ShaderMaterial;
   private textures: ProceduralTextureSet;
@@ -468,6 +477,29 @@ export class SkyWorldEngine {
     this.rimLight.castShadow = false;
     this.scene.add(this.rimLight);
     this.scene.add(this.rimLight.target);
+
+    for (const def of GRAPPLE_ANCHORS) {
+      const isRing = def.kind === 'ring';
+      const geometry = isRing ? new THREE.TorusGeometry(def.radius, 0.16, 8, 18) : new THREE.IcosahedronGeometry(def.radius, 0);
+      const material = new THREE.MeshStandardMaterial({
+        color: isRing ? 0xfbbf24 : 0x38bdf8,
+        emissive: isRing ? 0x8a4b08 : 0x075985,
+        emissiveIntensity: 1.2,
+        metalness: 0.35,
+        roughness: 0.32,
+      });
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(def.x, def.y, def.z);
+      mesh.userData.grappleAnchorId = def.id;
+      this.scene.add(mesh);
+      this.grappleAnchorMeshes.push({ def, mesh });
+    }
+    const ropePositions = new Float32Array(12 * 3);
+    const ropeGeometry = new THREE.BufferGeometry();
+    ropeGeometry.setAttribute('position', new THREE.BufferAttribute(ropePositions, 3).setUsage(THREE.DynamicDrawUsage));
+    this.grappleRope = new THREE.Line(ropeGeometry, new THREE.LineBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.9 }));
+    this.grappleRope.visible = false;
+    this.scene.add(this.grappleRope);
 
     // Procedural textures
     this.textures = createProceduralTextures(this.renderer.capabilities.getMaxAnisotropy());
@@ -1090,6 +1122,57 @@ export class SkyWorldEngine {
     this.emitHudSnapshot();
   }
 
+  public dodge(): void {
+    if (this.phase !== 'playing') return;
+    const moveX = this.joyX + (this.keysDown.has('KeyD') ? 1 : 0) - (this.keysDown.has('KeyA') ? 1 : 0);
+    const moveZ = this.joyY + (this.keysDown.has('KeyW') ? 1 : 0) - (this.keysDown.has('KeyS') ? 1 : 0);
+    const result = startDodge(this.dodgeState, this.stamina, moveX, moveZ, this.cameraYaw, this.player.yaw);
+    if (!result.started) return;
+    this.dodgeState = result.state;
+    this.stamina = result.stamina;
+    this.player.vx = this.dodgeState.directionX * DODGE_SPEED;
+    this.player.vz = this.dodgeState.directionZ * DODGE_SPEED;
+    this.player.invulnTimer = Math.max(this.player.invulnTimer, this.dodgeState.iframeTimer);
+    this.player.squashX = 1.22;
+    this.player.squashY = 0.78;
+    this.spawnBurst(this.player.x, this.player.y + 0.15, this.player.z, 10, 0xcbd5e1, 2.6, 0.38);
+  }
+
+  public grapple(): void {
+    if (this.phase !== 'playing') return;
+    this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
+    const hits = this.raycaster.intersectObjects(this.grappleAnchorMeshes.map((entry) => entry.mesh), false);
+    const hitId = hits[0]?.object.userData.grappleAnchorId as string | undefined;
+    const anchor = this.grappleAnchorMeshes.find((entry) => entry.def.id === hitId)?.def ?? null;
+    const result = beginGrapple(this.player, anchor, this.grappleState, this.stamina);
+    if (!result.started) return;
+    this.grappleState = result.state;
+    this.stamina = result.stamina;
+    this.grappleRope.visible = true;
+  }
+
+  private updateGrappleRope(): void {
+    if (!this.grappleState.active || !this.grappleState.anchorId) {
+      this.grappleRope.visible = false;
+      return;
+    }
+    const anchor = this.grappleAnchorMeshes.find((entry) => entry.def.id === this.grappleState.anchorId)?.def;
+    if (!anchor) { this.grappleRope.visible = false; return; }
+    const attribute = this.grappleRope.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const count = attribute.count;
+    for (let i = 0; i < count; i++) {
+      const t = i / (count - 1);
+      const sag = Math.sin(t * Math.PI) * Math.min(1.8, this.grappleState.ropeLength * 0.055);
+      attribute.setXYZ(i,
+        THREE.MathUtils.lerp(this.player.x, anchor.x, t),
+        THREE.MathUtils.lerp(this.player.y + 1.1, anchor.y, t) - sag,
+        THREE.MathUtils.lerp(this.player.z, anchor.z, t),
+      );
+    }
+    attribute.needsUpdate = true;
+    this.grappleRope.visible = true;
+  }
+
   public attack(): void {
     if (this.phase !== 'playing' || this.attackCooldown > 0) return;
     const weapon = WEAPONS[this.inventory.equippedWeapon];
@@ -1225,6 +1308,9 @@ export class SkyWorldEngine {
       return;
     }
 
+    if (e.code === 'KeyG' && this.phase === 'playing') { e.preventDefault(); this.grapple(); return; }
+    if ((e.code === 'ControlLeft' || e.code === 'ControlRight' || e.code === 'AltLeft' || e.code === 'AltRight') && this.phase === 'playing') { e.preventDefault(); this.dodge(); return; }
+
     if (e.code === 'KeyF' && this.phase === 'playing') {
       e.preventDefault();
       this.attack();
@@ -1263,6 +1349,7 @@ export class SkyWorldEngine {
   private handlePointerDown = (e: PointerEvent) => {
     if (e.target !== this.renderer.domElement) return;
     this.audio.unlock();
+    if (e.button === 2) { e.preventDefault(); this.grapple(); return; }
     this.pointerDragging = true;
     this.lastPointerX = e.clientX;
     this.lastPointerY = e.clientY;
@@ -1405,6 +1492,9 @@ export class SkyWorldEngine {
 
   private stepGameplay(dt: number): void {
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
+    this.dodgeState = stepDodge(this.dodgeState, dt);
+    this.grappleState = stepGrappleState(this.grappleState, dt);
+    this.stamina = Math.min(100, this.stamina + 13 * dt);
     if (this.hitstopTimer > 0) {
       this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
       return;
@@ -1436,6 +1526,28 @@ export class SkyWorldEngine {
       if (m) m.position.set(snap.x, snap.yTop - snap.height * 0.5, snap.z);
     }
 
+    if (this.dodgeState.timer > 0) {
+      this.player.vx = this.dodgeState.directionX * DODGE_SPEED;
+      this.player.vz = this.dodgeState.directionZ * DODGE_SPEED;
+      this.player.invulnTimer = Math.max(this.player.invulnTimer, this.dodgeState.iframeTimer);
+    }
+    if (this.grappleState.active && this.grappleState.anchorId) {
+      const anchor = this.grappleAnchorMeshes.find((entry) => entry.def.id === this.grappleState.anchorId)?.def;
+      if (anchor) {
+        const distance = distance3D(this.player, anchor);
+        if (distance > GRAPPLE_MAX_RANGE + 3 || distance < 2.2) {
+          this.grappleState.active = false;
+        } else {
+          const acceleration = computeGrappleAcceleration(this.player, anchor);
+          this.player.vx += acceleration.x * dt;
+          this.player.vy += acceleration.y * dt;
+          this.player.vz += acceleration.z * dt;
+          const velocity = clampGrappleVelocity(this.player);
+          this.player.vx = velocity.x; this.player.vy = velocity.y; this.player.vz = velocity.z;
+        }
+      } else this.grappleState.active = false;
+    }
+
     const prevIsland = this.player.currentIslandId;
     const physEvents = stepPlayerPhysics(
       this.player,
@@ -1453,6 +1565,7 @@ export class SkyWorldEngine {
       movingSnaps,
     );
     this.jumpJustPressed = false;
+    this.updateGrappleRope();
 
     // Smoothly rotate third-person camera behind player direction unless manually orbiting or stepping back
     if (this.manualCameraCooldown > 0) {
@@ -2219,6 +2332,8 @@ export class SkyWorldEngine {
       }
     });
 
+    this.grappleRope.geometry.dispose();
+    (this.grappleRope.material as THREE.Material).dispose();
     this.weatherParticles.dispose();
     this.moonMesh.geometry.dispose();
     this.moonMesh.material.dispose();
