@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Backpack, Navigation, Pause, RotateCcw, Settings, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { Backpack, HeartPulse, Navigation, Pause, RotateCcw, Settings, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import type { HudSnapshot } from '../game/types';
 import { MiniMap } from './MiniMap';
 
@@ -10,6 +10,7 @@ interface GameHudProps {
   onPause: () => void;
   onRestart: () => void;
   onOpenInventory: () => void;
+  onUsePotion: () => void;
   onOpenSkills: () => void;
   onOpenSettings: () => void;
   onOpenMap: () => void;
@@ -46,6 +47,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   onPause,
   onRestart,
   onOpenInventory,
+  onUsePotion,
   onOpenSkills,
   onOpenSettings,
   onOpenMap,
@@ -250,6 +252,20 @@ export const GameHud: React.FC<GameHudProps> = ({
             className="rounded-lg hud-panel hover:bg-amber-900/80 flex items-center justify-center text-amber-200 transition-colors cursor-pointer"
           >
             <Backpack style={{ width: `${hudIconPx}px`, height: `${hudIconPx}px` }} />
+          </button>
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={`Use healing potion · ${hud.healingPotions} remaining`}
+            title={`Use healing potion · ${hud.healingPotions} remaining (H)`}
+            data-tutorial-action="heal"
+            disabled={hud.healingPotions <= 0 || hud.hp >= hud.maxHp}
+            onClick={(e) => { e.currentTarget.blur(); onUsePotion(); }}
+            style={{ width: `${hudBtnPx}px`, height: `${hudBtnPx}px` }}
+            className="rounded-lg hud-panel hover:bg-emerald-900/80 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center text-emerald-200 transition-colors cursor-pointer relative"
+          >
+            <HeartPulse style={{ width: `${hudIconPx}px`, height: `${hudIconPx}px` }} />
+            <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-emerald-500 px-1 text-[9px] font-bold text-slate-950">{hud.healingPotions}</span>
           </button>
           <button
             type="button"
