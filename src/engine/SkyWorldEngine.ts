@@ -244,6 +244,7 @@ export class SkyWorldEngine {
   private platformAudioEnabled = true;
   private adAudioMuted = false;
   private hostPauseOwned = false;
+  private platformPaused = false;
   private attackCooldown = 0;
   private attackAnimTimer = 0;
   private comboCount = 0;
@@ -1028,7 +1029,7 @@ export class SkyWorldEngine {
     this.orientCameraTowardIsland(isl);
     this.showBanner(`Continued in Level ${this.currentLevel} · ${isl.name}`);
     this.setPhase('playing');
-    this.callbacks.onLevelComplete?.(1);
+    if (this.platformPaused) this.setPlatformPaused(true);
     this.persistProgress();
     this.snapCameraBehindPlayer();
     this.emitHudSnapshot();
@@ -1101,6 +1102,7 @@ export class SkyWorldEngine {
     this.jumpJustPressed = false;
     this.showBanner('LEVEL 2 UNLOCKED · ANCIENT JUNGLE REALM — Find 10 Ancient Runes!');
     this.setPhase('playing');
+    if (this.platformPaused) this.setPlatformPaused(true);
     this.persistProgress();
     this.snapCameraBehindPlayer();
     this.emitHudSnapshot();
@@ -1168,7 +1170,7 @@ export class SkyWorldEngine {
   }
 
   public resumeGame(): void {
-    if (this.phase !== 'paused') return;
+    if (this.phase !== 'paused' || this.platformPaused) return;
     this.audio.unlock();
     this.audio.setPaused(false);
     this.keysDown.clear();
@@ -2561,13 +2563,15 @@ export class SkyWorldEngine {
   }
 
   public setPlatformPaused(paused: boolean): void {
+    this.platformPaused = paused;
     if (paused) {
       if (this.phase === 'playing') {
         this.hostPauseOwned = true;
         this.pauseGame();
       }
-    } else if (this.hostPauseOwned) {
+    } else if (this.hostPauseOwned || this.adPausedFromPlaying) {
       this.hostPauseOwned = false;
+      this.adPausedFromPlaying = false;
       if (this.phase === 'paused') this.resumeGame();
     }
   }
@@ -2589,8 +2593,10 @@ export class SkyWorldEngine {
   public resumeAfterAd(): void {
     this.adAudioMuted = false;
     this.audio.setPlatformAudioEnabled(this.platformAudioEnabled);
-    if (this.adPausedFromPlaying && this.phase === 'paused') this.resumeGame();
-    this.adPausedFromPlaying = false;
+    if (this.adPausedFromPlaying && !this.platformPaused && this.phase === 'paused') {
+      this.adPausedFromPlaying = false;
+      this.resumeGame();
+    }
   }
 
   public canRewardedRevive(): boolean {
@@ -2610,6 +2616,7 @@ export class SkyWorldEngine {
     this.stamina = this.maxStamina;
     this.bolts = createStormBoltPool(BOLT_POOL_SIZE);
     this.setPhase('playing');
+    if (this.platformPaused) this.setPlatformPaused(true);
     this.showBanner('REWARDED REVIVE · The journey continues!');
     this.persistProgress();
     this.emitHudSnapshot();
