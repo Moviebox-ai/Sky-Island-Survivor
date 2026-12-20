@@ -2592,6 +2592,56 @@ export class SkyWorldEngine {
             this.player.activeCheckpointId,
             relicCount,
           );
+    const mapIslands = activeIslands.map((island) => ({
+      id: island.id, name: island.name, x: island.x, z: island.z, radius: island.radius,
+    }));
+    const mapBounds = getMapBounds(mapIslands);
+    const revealed = revealMapArea(this.exploration, this.currentLevel, this.player.x, this.player.z, mapBounds);
+    if (revealed.changed) {
+      this.exploration = revealed.state;
+      saveMapExplorationState(this.exploration);
+    }
+    const exploredCells = this.currentLevel === 2 ? this.exploration.levelTwoCells : this.exploration.levelOneCells;
+    const mapPoints = [
+      ...CRYSTALS.map((crystal, index) => ({ id: crystal.id, x: crystal.x, z: crystal.z, kind: 'crystal' as const, collected: Boolean(this.crystalsCollected[index]) })),
+      ...SKY_RELICS.map((relic, index) => ({ id: relic.id, x: relic.x, z: relic.z, kind: 'relic' as const, collected: Boolean(this.relicsCollected[index]) })),
+      ...CHECKPOINTS.map((checkpoint) => ({ id: `checkpoint-${checkpoint.id}`, x: checkpoint.x, z: checkpoint.z, kind: 'checkpoint' as const, collected: checkpoint.id <= this.player.activeCheckpointId })),
+      ...HEALING_SHRINES.map((shrine) => ({ id: shrine.id, x: shrine.x, z: shrine.z, kind: 'shrine' as const })),
+      ...this.enemies.filter((enemy) => !enemy.defeated && isEnemySpawnActive(enemy.def, this.environmentState.isNight)).map((enemy) => ({ id: enemy.def.id, x: enemy.x, z: enemy.z, kind: 'enemy' as const })),
+      ...(this.currentLevel === 2 && !this.boss.defeated ? [{ id: this.boss.id, x: this.boss.x, z: this.boss.z, kind: 'boss' as const }] : []),
+    ];
+    const objectives: QuestObjective[] = [];
+    if (!this.portalUnlocked) {
+      CRYSTALS.forEach((crystal, index) => {
+        if (!this.crystalsCollected[index]) objectives.push({ id: crystal.id, label: 'Sky Crystal', x: crystal.x, z: crystal.z, kind: 'crystal' });
+      });
+    } else if (this.currentLevel === 2 && !this.boss.defeated) {
+      objectives.push({ id: this.boss.id, label: 'Defeat the Sky Warden', x: this.boss.x, z: this.boss.z, kind: 'boss' });
+    } else {
+      objectives.push({ id: 'ancient-gate', label: 'Enter the portal', x: PORTAL_DEF.x, z: PORTAL_DEF.z, kind: 'portal' });
+    }
+    if (objectives.length === 0) {
+      const nextCheckpoint = CHECKPOINTS.find((checkpoint) => checkpoint.id > this.player.activeCheckpointId);
+      if (nextCheckpoint) objectives.push({ id: `checkpoint-${nextCheckpoint.id}`, label: 'Reach checkpoint', x: nextCheckpoint.x, z: nextCheckpoint.z, kind: 'checkpoint' });
+    }
+    const compass = resolveQuestCompass(
+      { x: this.player.x, z: this.player.z, cameraYaw: this.cameraYaw },
+      objectives,
+    );
+    const tutorialProgress = readTutorialProgress(this.progression);
+    const mapData = {
+      level: this.currentLevel,
+      playerX: this.player.x,
+      playerZ: this.player.z,
+      playerYaw: this.player.yaw,
+      cameraYaw: this.cameraYaw,
+      currentIslandId: this.player.currentIslandId,
+      bounds: mapBounds,
+      islands: mapIslands,
+      points: mapPoints,
+      exploredCells,
+    };
+
     this.callbacks.onHudUpdate({
       phase: this.phase,
       hp: Math.round(this.player.hp),
@@ -2606,6 +2656,12 @@ export class SkyWorldEngine {
       bossHp: this.boss.health,
       bossMaxHp: this.boss.maxHealth,
       bossActive: this.currentLevel === 2 && !this.boss.defeated && this.boss.phase !== 'dormant',
+      tutorialStep: tutorialProgress.step,
+      tutorialCompleted: tutorialProgress.completed,
+      objectiveLabel: compass.objective?.label ?? 'Explore the islands',
+      objectiveDistance: Math.round(compass.distance),
+      objectiveBearing: compass.relativeBearing,
+      mapData,
       crystalsCollected: [...this.crystalsCollected],
       crystalCount: count,
       totalCrystals: TOTAL_CRYSTALS,
