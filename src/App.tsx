@@ -194,6 +194,7 @@ export default function App() {
         setCanReviveWithAd(summary.outcome === 'defeat' && (engineRef.current?.canRewardedRevive() ?? false));
         setCanDoubleRewardWithAd(summary.outcome === 'victory' && (engineRef.current?.canDoubleRewardWithAd() ?? false));
       },
+      onAchievementUnlocked: (id) => { void playgama.unlockAchievement(id); },
       onLevelComplete: (level) => {
         if (level === 1) {
           playgama.notifyGameplayStop('victory', 1);
