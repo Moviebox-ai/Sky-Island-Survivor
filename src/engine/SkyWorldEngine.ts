@@ -1250,11 +1250,32 @@ export class SkyWorldEngine {
       maxHealth: enemy.maxHealth,
       alive: !enemy.defeated,
     }));
+    if (this.currentLevel === 2 && !this.boss.defeated) {
+      targets.push({ id: this.boss.id, x: this.boss.x, z: this.boss.z, health: this.boss.health, maxHealth: this.boss.maxHealth, alive: true });
+    }
     const hits = resolveMeleeAttack(this.inventory, {
       x: this.player.x, z: this.player.z, yaw: this.player.yaw,
     }, targets);
     for (const hit of hits) {
       {
+        if (hit.targetId === this.boss.id) {
+          const airborneMultiplier = this.player.grounded ? 1 : skillBonuses.airborneDamageMultiplier;
+          const comboMultiplier = 1 + Math.max(0, this.comboCount - 1) * 0.035;
+          const bossDamage = Math.max(1, Math.round(hit.damage * skillBonuses.damageMultiplier * airborneMultiplier * comboMultiplier));
+          damageBoss(this.boss, bossDamage);
+          this.bossVisual.healthBar.visible = true;
+          if (this.boss.defeated) {
+            this.inventory = recordBossDefeat(this.inventory, this.boss.id);
+            saveAdventureInventory(this.inventory);
+            this.bossVisual.group.visible = false;
+            this.spawnBurst(this.boss.x, this.boss.y, this.boss.z, 48, 0xa78bfa, 8.0, 1.8);
+            this.awardExperience(XP_REWARDS.boss);
+            this.showBanner('SKY WARDEN DEFEATED · Ancient Gate unlocked!');
+          } else {
+            this.showBanner(`Sky Warden · ${this.boss.health} / ${this.boss.maxHealth} HP`);
+          }
+          continue;
+        }
         const enemy = this.enemies.find((entry) => entry.def.id === hit.targetId);
         if (!enemy) continue;
         const airborneMultiplier = this.player.grounded ? 1 : skillBonuses.airborneDamageMultiplier;
@@ -1811,6 +1832,22 @@ export class SkyWorldEngine {
       }
     }
 
+    // The Sky Warden guards the Level 2 gate. Its windup is telegraphed and dodge i-frames are respected.
+    if (this.currentLevel === 2 && !this.boss.defeated) {
+      const bossEvents = stepBoss(this.boss, {
+        x: this.player.x, y: this.player.y, z: this.player.z,
+        invulnerable: this.player.invulnTimer > 0,
+      }, dt);
+      if (bossEvents.telegraph) this.showBanner('SKY WARDEN · Incoming charge! Dodge the marked attack!');
+      if (bossEvents.attack) {
+        this.audio.playEnemyWarning();
+        this.spawnBurst(this.boss.x, this.boss.y + 0.4, this.boss.z, 10, 0xa78bfa, 3.2, 0.55);
+      }
+      if (bossEvents.playerDamage > 0) {
+        this.applyPlayerDamage(bossEvents.playerDamage, bossEvents.knockbackX, bossEvents.knockbackZ, false);
+      }
+    }
+
     // Enemy AI & Storm Bolts
     const activeEnemies = this.enemies.filter((enemy) => isEnemySpawnActive(enemy.def, this.environmentState.isNight));
     const aiEvents = stepEnemiesAndBolts(activeEnemies, this.bolts, this.player, dt, this.worldTime);
@@ -1828,7 +1865,9 @@ export class SkyWorldEngine {
 
     // Portal Victory Check
     if (this.phase === 'playing' && checkPortalEntry(this.player, PORTAL_DEF, this.portalUnlocked)) {
-      if (getPortalProgression(this.currentLevel) === 'advance-to-level-two') {
+      if (this.currentLevel === 2 && !this.boss.defeated) {
+        this.showBanner('The Sky Warden still guards the Ancient Gate!');
+      } else if (getPortalProgression(this.currentLevel) === 'advance-to-level-two') {
         this.advanceToLevelTwo();
       } else {
         this.finishRun('victory');
@@ -2008,6 +2047,7 @@ export class SkyWorldEngine {
 
   private syncVisualsFromState(dt: number): void {
     this.skyMat.uniforms.uTime.value = this.worldTime;
+    this.updateBossVisual(dt);
 
     // Gentle low-poly canopy motion gives each island a living, hand-crafted feel.
     for (const target of this.windSwayTargets) {
