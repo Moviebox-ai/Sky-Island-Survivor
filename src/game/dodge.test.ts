@@ -7,7 +7,8 @@ test('dodge spends stamina and grants a short invulnerability window', () => {
   assert.equal(result.started, true);
   assert.equal(result.stamina, 80 - DODGE_STAMINA_COST);
   assert.equal(isDodgeInvulnerable(result.state), true);
-  assert.equal(isDodgeInvulnerable(stepDodge(result.state, 0.35)), false);
+  const afterThreeFrames = stepDodge(stepDodge(stepDodge(result.state, 0.1), 0.1), 0.1);
+  assert.equal(isDodgeInvulnerable(afterThreeFrames), false);
 });
 
 test('dodge rejects insufficient stamina and active cooldown', () => {
