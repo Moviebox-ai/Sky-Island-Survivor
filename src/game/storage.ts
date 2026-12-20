@@ -53,7 +53,10 @@ export const DEFAULT_SETTINGS: GameSettings = {
 export function loadSettings(): GameSettings {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY_SETTINGS);
-    if (!raw) return structuredClone ? structuredClone(DEFAULT_SETTINGS) : { ...DEFAULT_SETTINGS };
+    if (!raw) {
+      const defaults = structuredClone ? structuredClone(DEFAULT_SETTINGS) : { ...DEFAULT_SETTINGS };
+      return { ...defaults, hudStyle: typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches ? 'minimal' : 'standard' };
+    }
     const parsed = JSON.parse(raw) as Partial<GameSettings>;
     const rawControls = parsed.controls;
     return {
