@@ -213,6 +213,7 @@ export const GameHud: React.FC<GameHudProps> = ({
         {/* Combat status */}
         <div className="hidden sm:flex flex-col gap-1 hud-panel rounded-lg px-3 py-2 text-[11px] text-slate-200">
           <span>Weapon <strong className="text-amber-200">{hud.weaponName}</strong></span>
+          <span>Combo <strong className="text-violet-200">{hud.comboCount > 0 ? `x${hud.comboCount}` : '—'}</strong></span>
           <span>Potions <strong className="text-emerald-300">{hud.healingPotions}</strong> · F Attack · H Heal</span>
         </div>
 
