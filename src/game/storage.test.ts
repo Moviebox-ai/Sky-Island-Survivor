@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadProgressionState, loadSavedJourney, loadSettings } from './storage';
+import { loadMapExplorationState, loadProgressionState, loadSavedJourney, loadSettings } from './storage';
 
 test('legacy local saves migrate missing controls and progression fields safely', () => {
   const values = new Map<string, string>();
@@ -14,6 +14,7 @@ test('legacy local saves migrate missing controls and progression fields safely'
   values.set('sky_island_survivor_progression_v1', JSON.stringify({
     level: 4, xp: 25, unlockedSkills: ['warrior_edge'],
   }));
+  values.set('sky_island_survivor_map_exploration_v1', JSON.stringify({ levelOneCells: [1, 1, -2, 9], levelTwoCells: [4] }));
   const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
   const fakeWindow = {
     localStorage: {
@@ -36,6 +37,12 @@ test('legacy local saves migrate missing controls and progression fields safely'
     assert.equal(progression.level, 4);
     assert.equal(progression.skillPoints, 2);
     assert.deepEqual(progression.unlockedSkills, ['warrior_edge']);
+    assert.equal(progression.tutorialCompleted, false);
+    assert.equal(progression.tutorialStep, 0);
+
+    const exploration = loadMapExplorationState();
+    assert.deepEqual(exploration.levelOneCells, [1, 9]);
+    assert.deepEqual(exploration.levelTwoCells, [4]);
   } finally {
     if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow);
     else Reflect.deleteProperty(globalThis, 'window');
