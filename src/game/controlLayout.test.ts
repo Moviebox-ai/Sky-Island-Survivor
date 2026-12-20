@@ -17,3 +17,21 @@ test('button dimensions retain ergonomic minimums',()=>{
  const l=computeControlLayout(DEFAULT_CONTROL_CUSTOMIZATION,640,360,true);
  assert.ok(l.attackSize>=72); assert.ok(l.jumpSize>=64); assert.ok(l.grappleSize>=52); assert.ok(l.dodgeSize>=52);
 });
+
+import {mirrorControlOffset} from './controlLayout';
+import {loadSettings} from './storage';
+test('overlap detector identifies intersecting touch targets',()=>{
+ assert.equal(hasControlOverlap([{x:0,y:0,size:50},{x:45,y:0,size:50}],0),true);
+ assert.equal(hasControlOverlap([{x:0,y:0,size:48},{x:60,y:0,size:48}],10),false);
+});
+test('left-handed mirroring and scaling limits are deterministic',()=>{
+ assert.deepEqual(mirrorControlOffset({x:24,y:12},400),{x:376,y:12});
+ const tiny=computeControlLayout({...DEFAULT_CONTROL_CUSTOMIZATION,buttonScale:9,joystickScale:0},640,360,true);
+ assert.ok(tiny.attackSize>=72); assert.ok(tiny.joySize>=96);
+});
+test('legacy saved settings migrate to safe HUD defaults without losing controls',()=>{
+ const original=globalThis.window;
+ Object.defineProperty(globalThis,'window',{configurable:true,value:{matchMedia:()=>({matches:true}),localStorage:{getItem:()=>JSON.stringify({controls:{buttonScale:1.2,jumpOffset:{x:7,y:9}}})}}});
+ try { const migrated=loadSettings(); assert.equal(migrated.hudStyle,'minimal'); assert.equal(migrated.hudScale,1); assert.equal(migrated.leftHandedMode,false); assert.equal(migrated.controls.buttonScale,1.2); assert.deepEqual(migrated.controls.jumpOffset,{x:7,y:9}); }
+ finally { if(original)Object.defineProperty(globalThis,'window',{configurable:true,value:original}); else delete (globalThis as {window?:Window}).window; }
+});

@@ -78,6 +78,10 @@ A browser-based 3D third-person survival adventure built with **Three.js 0.187**
 - Configure `fastest_completion` to sort ascending (lower seconds are better); `total_score` and `crystals_collected` should sort descending. The app submits these scores after a run. Platform-native leaderboard modes are delegated to Bridge when available.
 - Platform pause/audio events pause the game and respect host mute state. Rewarded/interstitial flows additionally mute audio and resume only the phase they paused.
 
+## HUD screenshot capture
+
+Install Playwright once (`npm install -D playwright` and `npx playwright install chromium`), start the game with `npm run dev`, then run `npm run screenshot:hud`. The script captures landscape phone, tablet and desktop viewport screenshots into `artifacts/hud/`. It attempts to start a new run from the title screen before capture; use a stable local test save for repeatable gameplay state.
+
 ## Development
 
 Requires Node.js compatible with the Vite 8 toolchain.
