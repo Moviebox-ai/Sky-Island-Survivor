@@ -56,6 +56,8 @@ import {
   saveUnlockedLand,
   loadAdventureInventory,
   saveAdventureInventory,
+  loadProgressionState,
+  saveProgressionState,
 } from '../game/storage';
 import { AudioManager } from './audio';
 import {
@@ -90,6 +92,7 @@ import { chooseWeather, sampleWeather, type WeatherState } from './weather';
 import { WeatherParticleField } from './weatherParticles';
 import { beginGrapple, clampGrappleVelocity, computeGrappleAcceleration, distance3D, EMPTY_GRAPPLE_STATE, GRAPPLE_MAX_RANGE, stepGrappleState, type GrappleState } from '../game/grappling';
 import { DODGE_DURATION, DODGE_SPEED, EMPTY_DODGE_STATE, startDodge, stepDodge, type DodgeState } from '../game/dodge';
+import { awardExperience as awardExperienceState, claimDailyReward as claimDailyRewardState, getSkillBonuses, purchaseSkill as purchaseProgressionSkill, respecSkills as respecProgressionSkills, xpForNextLevel, XP_REWARDS, SKILL_RESPEC_COST, type ProgressionState, type SkillId } from '../game/skills';
 
 export interface EngineCallbacks {
   onHudUpdate: (hud: HudSnapshot) => void;
@@ -221,6 +224,7 @@ export class SkyWorldEngine {
   private player: PlayerState = createInitialPlayerState();
   private enemies: EnemyState[] = createEnemyStates(this.currentLevel === 2 ? LEVEL_TWO_ENEMY_SPAWNS : ENEMY_SPAWNS);
   private inventory = loadAdventureInventory();
+  private progression: ProgressionState = loadProgressionState();
   private attackCooldown = 0;
   private attackAnimTimer = 0;
   private bolts: StormBolt[] = createStormBoltPool(BOLT_POOL_SIZE);
@@ -280,6 +284,7 @@ export class SkyWorldEngine {
     this.audio = audio;
     this.callbacks = callbacks;
     this.bestScore = loadBestScore();
+    this.applyProgressionBonuses(true);
 
     // Detect Software WebGL (SwiftShader / llvmpipe / WARP) from GPU renderer string
     this.isSoftwareGl = (() => {
@@ -888,7 +893,8 @@ export class SkyWorldEngine {
     this.currentLevel = 1;
     this.applyLevelEnvironment(1);
     this.player = createInitialPlayerState();
-    this.stamina = 100;
+    this.applyProgressionBonuses(true);
+    this.stamina = this.maxStamina;
     this.dodgeState = { ...EMPTY_DODGE_STATE };
     this.grappleState = { ...EMPTY_GRAPPLE_STATE };
     if (this.grappleRope) this.grappleRope.visible = false;
@@ -928,6 +934,8 @@ export class SkyWorldEngine {
     const restoredElapsed = (((((journey.timeOfDay ?? 0.28) * 540 - 151.2) / cycleSpeed) % cycleDuration) + cycleDuration) % cycleDuration;
     this.worldTime = restoredElapsed;
     this.player = createInitialPlayerState();
+    this.applyProgressionBonuses(true);
+    this.stamina = this.maxStamina;
     this.player.activeCheckpointId = Math.max(1, Math.min(TOTAL_ISLANDS, journey.checkpointId));
     respawnAtCheckpoint(this.player, CHECKPOINTS);
     this.player.hp = this.player.maxHp;
@@ -1159,7 +1167,8 @@ export class SkyWorldEngine {
     const anchorDef = this.grappleAnchorMeshes.find((entry) => entry.def.id === hitId)?.def ?? null;
     // Authored world anchors are enabled by default; the pure grapple rule also supports disabled runtime anchors.
     const anchor = anchorDef ? { ...anchorDef, enabled: true } : null;
-    const result = beginGrapple(this.player, anchor, this.grappleState, this.stamina);
+    const bonuses = getSkillBonuses(this.progression);
+    const result = beginGrapple(this.player, anchor, this.grappleState, this.stamina, GRAPPLE_MAX_RANGE * bonuses.grappleRangeMultiplier, 2.4 * bonuses.grappleCooldownMultiplier);
     if (!result.started) return;
     this.grappleState = result.state;
     this.stamina = result.stamina;
@@ -1196,7 +1205,8 @@ export class SkyWorldEngine {
   public attack(): void {
     if (this.phase !== 'playing' || this.attackCooldown > 0) return;
     const weapon = WEAPONS[this.inventory.equippedWeapon];
-    this.attackCooldown = weapon.cooldownSeconds;
+    const skillBonuses = getSkillBonuses(this.progression);
+    this.attackCooldown = weapon.cooldownSeconds * skillBonuses.attackSpeedMultiplier;
     this.attackAnimTimer = 0.38;
     const targets = this.enemies.filter((enemy) => !enemy.defeated && isEnemySpawnActive(enemy.def, this.environmentState.isNight)).map((enemy) => ({
       id: enemy.def.id,
@@ -1213,8 +1223,10 @@ export class SkyWorldEngine {
       {
         const enemy = this.enemies.find((entry) => entry.def.id === hit.targetId);
         if (!enemy) continue;
-        enemy.health = Math.max(0, enemy.health - hit.damage);
+        const damage = Math.min(enemy.health, Math.max(1, Math.round(hit.damage * skillBonuses.damageMultiplier)));
+        enemy.health = Math.max(0, enemy.health - damage);
         if (enemy.health <= 0) {
+          this.awardExperience(XP_REWARDS.enemy);
           enemy.defeated = true;
           enemy.phase = 'recover';
           this.spawnBurst(enemy.x, enemy.y, enemy.z, 14, 0xfbbf24, 4.4, 0.9);
@@ -1227,7 +1239,7 @@ export class SkyWorldEngine {
           saveAdventureInventory(this.inventory);
           this.showBanner(this.currentLevel === 2 ? 'Jungle creature defeated · material collected!' : 'Storm enemy defeated · material collected!');
         } else {
-          this.showBanner(`Hit ${enemy.def.id} for ${hit.damage}`);
+          this.showBanner(`Hit ${enemy.def.id} for ${damage}`);
         }
       }
     }
@@ -1262,7 +1274,8 @@ export class SkyWorldEngine {
 
   public usePotion(): void {
     if (this.phase !== 'playing') return;
-    const result = useHealingPotion(this.inventory, this.player.hp, this.player.maxHp);
+    const healAmount = 40 * getSkillBonuses(this.progression).potionHealMultiplier;
+    const result = useHealingPotion(this.inventory, this.player.hp, this.player.maxHp, healAmount);
     if (!result.used) {
       this.showBanner(this.inventory.healingPotions <= 0 ? 'No healing potions remaining' : 'Health is already full');
       return;
@@ -1271,7 +1284,7 @@ export class SkyWorldEngine {
     this.player.hp = result.hp;
     saveAdventureInventory(this.inventory);
     this.spawnBurst(this.player.x, this.player.y + 1, this.player.z, 16, 0x34d399, 3.8, 0.9);
-    this.showBanner('Healing potion used · +40 HP');
+    this.showBanner(`Healing potion used · +${Math.round(result.hp - (this.player.hp - healAmount))} HP`);
     this.emitHudSnapshot();
   }
 
@@ -1526,7 +1539,8 @@ export class SkyWorldEngine {
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
     this.dodgeState = stepDodge(this.dodgeState, dt);
     this.grappleState = stepGrappleState(this.grappleState, dt);
-    this.stamina = Math.min(100, this.stamina + 13 * dt);
+    const skillBonuses = getSkillBonuses(this.progression);
+    this.stamina = Math.min(this.maxStamina, this.stamina + 13 * skillBonuses.staminaRegenMultiplier * dt);
     if (this.hitstopTimer > 0) {
       this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
       return;
@@ -1592,6 +1606,7 @@ export class SkyWorldEngine {
         sprintHeld,
         weatherWindX: this.weatherState.windX,
         weatherWindZ: this.weatherState.windZ,
+        glideFallMultiplier: skillBonuses.glideFallMultiplier,
       },
       dt,
       movingSnaps,
@@ -1785,8 +1800,9 @@ export class SkyWorldEngine {
     if (this.phase !== 'playing') return;
     if (!fromVoid && this.player.invulnTimer > 0) return;
 
-    this.player.hp = Math.max(0, this.player.hp - damage);
-    this.damageTaken += damage;
+    const appliedDamage = Math.max(1, Math.round(damage * (1 - getSkillBonuses(this.progression).damageReduction)));
+    this.player.hp = Math.max(0, this.player.hp - appliedDamage);
+    this.damageTaken += appliedDamage;
     this.player.invulnTimer = 1.25;
     this.hitstopTimer = 0.05;
     this.cameraTrauma = Math.min(1, this.cameraTrauma + 0.55);
@@ -2328,6 +2344,87 @@ export class SkyWorldEngine {
     this.camera.lookAt(_camTarget);
   }
 
+  private get maxStamina(): number {
+    return 100 + getSkillBonuses(this.progression).staminaMaxBonus;
+  }
+
+  private applyProgressionBonuses(refill: boolean): void {
+    const bonuses = getSkillBonuses(this.progression);
+    const nextMaxHp = 100 + bonuses.maxHpBonus;
+    const hpIncrease = nextMaxHp - this.player.maxHp;
+    this.player.maxHp = nextMaxHp;
+    this.player.hp = refill
+      ? nextMaxHp
+      : Math.max(0, Math.min(nextMaxHp, this.player.hp + Math.max(0, hpIncrease)));
+    this.stamina = refill ? this.maxStamina : Math.min(this.maxStamina, this.stamina);
+  }
+
+  private awardExperience(amount: number): void {
+    const result = awardExperienceState(this.progression, amount);
+    if (result.gained <= 0) return;
+    this.progression = result.state;
+    saveProgressionState(this.progression);
+    if (result.levelsGained > 0) {
+      this.applyProgressionBonuses(false);
+      this.showBanner(`LEVEL UP! Player level ${this.progression.level} · ${result.levelsGained} skill point(s) earned`);
+    }
+    this.callbacks.onProgressUpdated?.();
+    this.emitHudSnapshot();
+  }
+
+  public purchaseSkill(skillId: SkillId): boolean {
+    const result = purchaseProgressionSkill(this.progression, skillId);
+    if (!result.purchased) {
+      this.showBanner(result.reason === 'prerequisite' ? 'Unlock the prerequisite skill first' : 'Skill point required');
+      return false;
+    }
+    this.progression = result.state;
+    saveProgressionState(this.progression);
+    this.applyProgressionBonuses(false);
+    this.showBanner('Skill unlocked · passive bonus applied');
+    this.callbacks.onProgressUpdated?.();
+    this.emitHudSnapshot();
+    return true;
+  }
+
+  public respecSkills(): boolean {
+    const result = respecProgressionSkills(this.progression, this.inventory.materials.sky_shard, SKILL_RESPEC_COST);
+    if (!result.respeced) {
+      this.showBanner(`Respec requires ${SKILL_RESPEC_COST} Sky Shards`);
+      return false;
+    }
+    this.progression = result.state;
+    this.inventory = { ...this.inventory, materials: { ...this.inventory.materials, sky_shard: result.remainingSkyShards } };
+    saveProgressionState(this.progression);
+    saveAdventureInventory(this.inventory);
+    this.applyProgressionBonuses(false);
+    this.callbacks.onProgressUpdated?.();
+    this.emitHudSnapshot();
+    return true;
+  }
+
+  public claimDailyReward(): boolean {
+    const result = claimDailyRewardState(this.progression);
+    if (!result.reward) return false;
+    this.progression = result.state;
+    this.inventory = {
+      ...this.inventory,
+      materials: { ...this.inventory.materials, sky_shard: Math.min(999, this.inventory.materials.sky_shard + result.reward.skyShards) },
+      healingPotions: Math.min(99, this.inventory.healingPotions + result.reward.potions),
+    };
+    saveProgressionState(this.progression);
+    saveAdventureInventory(this.inventory);
+    this.applyProgressionBonuses(false);
+    this.callbacks.onProgressUpdated?.();
+    this.emitHudSnapshot();
+    return true;
+  }
+
+  /** Call when a future/active boss encounter reaches its defeated state. */
+  public awardBossDefeatExperience(): void {
+    this.awardExperience(XP_REWARDS.boss);
+  }
+
   private emitHudSnapshot(): void {
     const count = this.crystalsCollected.filter(Boolean).length;
     const relicCount = this.relicsCollected.filter(Boolean).length;
@@ -2349,7 +2446,11 @@ export class SkyWorldEngine {
       phase: this.phase,
       hp: Math.round(this.player.hp),
       maxHp: this.player.maxHp,
-      stamina: Math.round(this.stamina),
+      stamina: Math.round((this.stamina / this.maxStamina) * 100),
+      playerLevel: this.progression.level,
+      experience: this.progression.xp,
+      experienceToNextLevel: xpForNextLevel(this.progression.level),
+      skillPoints: this.progression.skillPoints,
       crystalsCollected: [...this.crystalsCollected],
       crystalCount: count,
       totalCrystals: TOTAL_CRYSTALS,
