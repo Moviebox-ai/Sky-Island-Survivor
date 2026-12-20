@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Backpack, Pause, RotateCcw, Settings, Volume2, VolumeX } from 'lucide-react';
+import { Backpack, Pause, RotateCcw, Settings, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import type { HudSnapshot } from '../game/types';
 
 interface GameHudProps {
@@ -9,6 +9,7 @@ interface GameHudProps {
   onPause: () => void;
   onRestart: () => void;
   onOpenInventory: () => void;
+  onOpenSkills: () => void;
   onOpenSettings: () => void;
   isWideStage?: boolean;
   compact?: boolean;
@@ -42,6 +43,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   onPause,
   onRestart,
   onOpenInventory,
+  onOpenSkills,
   onOpenSettings,
   isWideStage = true,
   compact = false,
@@ -119,6 +121,14 @@ export const GameHud: React.FC<GameHudProps> = ({
           </div>
           <div className="mt-1 h-1.5 w-full rounded-full bg-slate-900/90 overflow-hidden border border-white/10" aria-label="Stamina">
             <div className="h-full bg-sky-400 transition-all duration-150" style={{ width: `${Math.max(0, Math.min(100, hud.stamina))}%` }} />
+          </div>
+
+          <div className="mt-1 h-1 w-full rounded-full bg-slate-900/90 overflow-hidden border border-white/10" aria-label="Player experience">
+            <div className="h-full bg-violet-400 transition-all duration-200" style={{ width: `${Math.max(0, Math.min(100, (hud.experience / Math.max(1, hud.experienceToNextLevel)) * 100))}%` }} />
+          </div>
+          <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px] text-violet-200">
+            <span>Player Lv {hud.playerLevel}</span>
+            <span className="font-mono-num">{hud.experience}/{hud.experienceToNextLevel} XP · {hud.skillPoints} SP</span>
           </div>
 
           <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-slate-300">
@@ -218,6 +228,17 @@ export const GameHud: React.FC<GameHudProps> = ({
             className="rounded-lg hud-panel hover:bg-amber-900/80 flex items-center justify-center text-amber-200 transition-colors cursor-pointer"
           >
             <Backpack style={{ width: `${hudIconPx}px`, height: `${hudIconPx}px` }} />
+          </button>
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="Open skill tree"
+            title={`Skill Tree · ${hud.skillPoints} points`}
+            onClick={(e) => { e.currentTarget.blur(); onOpenSkills(); }}
+            style={{ width: `${hudBtnPx}px`, height: `${hudBtnPx}px` }}
+            className="rounded-lg hud-panel hover:bg-violet-900/80 flex items-center justify-center text-violet-200 transition-colors cursor-pointer"
+          >
+            <Sparkles style={{ width: `${hudIconPx}px`, height: `${hudIconPx}px` }} />
           </button>
           <button
             type="button"
