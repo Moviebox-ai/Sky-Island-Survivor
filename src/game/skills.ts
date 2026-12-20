@@ -15,6 +15,8 @@ export interface SkillDefinition {
 export interface SkillBonuses {
   damageMultiplier: number;
   attackSpeedMultiplier: number;
+  airborneDamageMultiplier: number;
+  comboWindowBonus: number;
   staminaMaxBonus: number;
   staminaRegenMultiplier: number;
   glideFallMultiplier: number;
@@ -72,7 +74,7 @@ export const DAILY_REWARDS: readonly DailyReward[] = [
 
 export const SKILL_TREE: readonly SkillDefinition[] = [
   { id: 'warrior_edge', branch: 'warrior', name: 'Tempered Edge', description: '+4% melee damage.', prerequisites: [] },
-  { id: 'warrior_tempo', branch: 'warrior', name: 'Quick Tempo', description: 'Attack cooldowns are 3% shorter.', prerequisites: ['warrior_edge'] },
+  { id: 'warrior_tempo', branch: 'warrior', name: 'Quick Tempo', description: 'Attack cooldowns are 3% shorter and combo timing is more forgiving.', prerequisites: ['warrior_edge'] },
   { id: 'warrior_heavy', branch: 'warrior', name: 'Heavy Impact', description: '+5% melee damage.', prerequisites: ['warrior_edge'] },
   { id: 'warrior_airborne', branch: 'warrior', name: 'Aerial Assault', description: '+4% damage while airborne.', prerequisites: ['warrior_tempo'] },
   { id: 'warrior_focus', branch: 'warrior', name: 'Battle Focus', description: 'Attack cooldowns are 4% shorter.', prerequisites: ['warrior_heavy'] },
@@ -96,6 +98,8 @@ export const SKILL_TREE: readonly SkillDefinition[] = [
 export const EMPTY_SKILL_BONUSES: SkillBonuses = {
   damageMultiplier: 1,
   attackSpeedMultiplier: 1,
+  airborneDamageMultiplier: 1,
+  comboWindowBonus: 0,
   staminaMaxBonus: 0,
   staminaRegenMultiplier: 1,
   glideFallMultiplier: 1,
@@ -207,9 +211,9 @@ export function getSkillBonuses(state: ProgressionState): SkillBonuses {
   for (const id of state.unlockedSkills) {
     switch (id) {
       case 'warrior_edge': bonuses.damageMultiplier += 0.04; break;
-      case 'warrior_tempo': bonuses.attackSpeedMultiplier *= 0.97; break;
+      case 'warrior_tempo': bonuses.attackSpeedMultiplier *= 0.97; bonuses.comboWindowBonus += 0.18; break;
       case 'warrior_heavy': bonuses.damageMultiplier += 0.05; break;
-      case 'warrior_airborne': bonuses.damageMultiplier += 0.04; break;
+      case 'warrior_airborne': bonuses.airborneDamageMultiplier += 0.04; break;
       case 'warrior_focus': bonuses.attackSpeedMultiplier *= 0.96; break;
       case 'warrior_mastery': bonuses.damageMultiplier += 0.06; break;
       case 'explorer_vigor': bonuses.staminaMaxBonus += 8; break;
