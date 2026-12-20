@@ -241,6 +241,7 @@ export interface HudSnapshot {
   phase: GamePhase;
   hp: number;
   maxHp: number;
+  stamina: number;
   crystalsCollected: boolean[];
   crystalCount: number;
   totalCrystals: number;
