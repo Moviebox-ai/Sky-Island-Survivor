@@ -17,6 +17,7 @@ import {
   ISLANDS,
   MOVING_PLATFORMS,
 } from './worldData';
+import { sampleIslandTerrainHeight } from '../engine/terrain/generator';
 
 export const PLAYER_RADIUS = 0.48;
 export const PLAYER_HEIGHT = 1.75;
@@ -132,10 +133,14 @@ export function findHighestSupportAt(
     const dx = x - isl.x;
     const dz = z - isl.z;
     const r = isl.radius + PLAYER_RADIUS * 0.45;
-    if (dx * dx + dz * dz <= r * r && isl.yTop <= maxSupportY) {
-      if (yFeet >= isl.yTop - isl.depth - 0.5) {
-        if (!best || isl.yTop > best.yTop) {
-          best = { yTop: isl.yTop, islandId: isl.id, movingPlatformId: null };
+    if (dx * dx + dz * dz <= r * r) {
+      // Sample just inside the rim when the player's capsule overhangs the island edge.
+      const distance = Math.hypot(dx, dz);
+      const sampleScale = distance > isl.radius - 0.05 ? Math.max(0, (isl.radius - 0.05) / Math.max(distance, 0.001)) : 1;
+      const groundY = sampleIslandTerrainHeight(isl, isl.x + dx * sampleScale, isl.z + dz * sampleScale);
+      if (groundY <= maxSupportY && yFeet >= groundY - isl.depth - 0.5) {
+        if (!best || groundY > best.yTop) {
+          best = { yTop: groundY, islandId: isl.id, movingPlatformId: null };
         }
       }
     }
