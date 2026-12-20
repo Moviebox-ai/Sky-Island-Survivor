@@ -9,7 +9,8 @@ import {
   checkRelicCollection,
   checkWindUpdrafts,
   createInitialPlayerState,
-  evaluateMovingPlatforms,\n  findHighestSupportAt,
+  evaluateMovingPlatforms,
+  findHighestSupportAt,
   respawnAtCheckpoint,
   stepPlayerPhysics,
 } from './physics';
