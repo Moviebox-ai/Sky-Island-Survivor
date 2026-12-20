@@ -265,7 +265,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <div>
               <div className="flex justify-between text-slate-200 mb-1 text-xs">
-                <label htmlFor="set-btn-size">Jump & Sprint Size</label>
+                <label htmlFor="set-btn-size">Action Button Size</label>
                 <span className="font-mono-num text-amber-300 font-semibold">
                   {Math.round(settings.controls.buttonScale * 100)}%
                 </span>
