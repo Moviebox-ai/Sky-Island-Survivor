@@ -89,7 +89,7 @@ import { sampleEnvironmentCycle, type EnvironmentCycleState } from './environmen
 import { chooseWeather, sampleWeather, type WeatherState } from './weather';
 import { WeatherParticleField } from './weatherParticles';
 import { beginGrapple, clampGrappleVelocity, computeGrappleAcceleration, distance3D, EMPTY_GRAPPLE_STATE, GRAPPLE_MAX_RANGE, stepGrappleState, type GrappleState } from '../game/grappling';
-import { DODGE_DURATION, DODGE_SPEED, EMPTY_DODGE_STATE, isDodgeInvulnerable, startDodge, stepDodge, type DodgeState } from '../game/dodge';
+import { DODGE_DURATION, DODGE_SPEED, EMPTY_DODGE_STATE, startDodge, stepDodge, type DodgeState } from '../game/dodge';
 
 export interface EngineCallbacks {
   onHudUpdate: (hud: HudSnapshot) => void;
