@@ -296,6 +296,9 @@ export default function App() {
     engineRef.current?.attack();
   }, []);
 
+  const handleTouchGrapple = useCallback(() => { engineRef.current?.grapple(); }, []);
+  const handleTouchDodge = useCallback(() => { engineRef.current?.dodge(); }, []);
+
   const handleCraftWeapon = useCallback((weapon: 'storm_sabre' | 'frost_axe') => {
     engineRef.current?.craftWeaponUpgrade(weapon);
   }, []);
@@ -418,6 +421,8 @@ export default function App() {
           onTouchInput={handleTouchInput}
           onCameraDrag={handleCameraDrag}
           onAttack={handleTouchAttack}
+          onGrapple={handleTouchGrapple}
+          onDodge={handleTouchDodge}
           controls={settings.controls}
           rotatedLandscape={isRotatedLandscape}
           stageWidth={stageWidth}
