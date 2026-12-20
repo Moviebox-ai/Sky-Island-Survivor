@@ -426,6 +426,7 @@ export default function App() {
           onPause={handlePause}
           onRestart={handleStart}
           onOpenInventory={() => { engineRef.current?.recordTutorialAction('inventory'); setInventoryOpen(true); }}
+          onUsePotion={() => engineRef.current?.usePotion()}
           onOpenSkills={() => { engineRef.current?.pauseGame(); setSkillsOpen(true); }}
           onOpenSettings={() => {
             engineRef.current?.pauseGame();
