@@ -75,9 +75,14 @@ export const MiniMap: React.FC<MiniMapProps> = ({ snapshot, expanded = false, on
 
     for (const island of snapshot.islands) {
       const center = mapPoint(island.x, island.z);
-      const edge = mapPoint(island.x + island.radius, island.z);
       const radius = Math.max(2, island.radius * worldScale);
-      const explored = expanded || island.id === snapshot.currentIslandId || isMapCellExplored(snapshot.exploredCells, island.x, island.z, bounds);
+      const explored = expanded || island.id === snapshot.currentIslandId || snapshot.exploredCells.some((index) => {
+        const cellX = index % grid;
+        const cellY = Math.floor(index / grid);
+        const worldX = bounds.minX + (cellX + 0.5) * cellWidth;
+        const worldZ = bounds.minZ + (cellY + 0.5) * cellDepth;
+        return Math.hypot(worldX - island.x, worldZ - island.z) <= island.radius;
+      });
       if (!explored) continue;
       context.beginPath();
       context.arc(center.x, center.y, radius, 0, Math.PI * 2);
