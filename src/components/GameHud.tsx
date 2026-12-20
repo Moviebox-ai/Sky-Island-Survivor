@@ -7,9 +7,10 @@ interface GameHudProps{
 }
 function formatTime(seconds:number){const n=Math.max(0,Math.floor(seconds));return `${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`;}
 const GameHudComponent:React.FC<GameHudProps>=({hud,muted,onToggleMute,onPause,onRestart,onOpenInventory,onUsePotion,onOpenSkills,onOpenSettings,onOpenMap,miniMapEnabled,compact=false,hudButtonScale=1,hudScale=1,hudStyle='minimal',miniMapSize='small'})=>{
- const [menuOpen,setMenuOpen]=useState(false),[statsOpen,setStatsOpen]=useState(false),[objectiveExpanded,setObjectiveExpanded]=useState(false),[objectiveFlash,setObjectiveFlash]=useState(false);
- const menuRef=useRef<HTMLDivElement>(null),previousObjective=useRef(hud.objectiveLabel);
+ const [menuOpen,setMenuOpen]=useState(false),[statsOpen,setStatsOpen]=useState(false),[objectiveExpanded,setObjectiveExpanded]=useState(false),[objectiveFlash,setObjectiveFlash]=useState(false),[damageFlash,setDamageFlash]=useState(false);
+ const menuRef=useRef<HTMLDivElement>(null),previousObjective=useRef(hud.objectiveLabel),previousHp=useRef(hud.hp);
  useEffect(()=>{if(previousObjective.current!==hud.objectiveLabel){previousObjective.current=hud.objectiveLabel;setObjectiveFlash(true);const id=window.setTimeout(()=>setObjectiveFlash(false),3000);return()=>window.clearTimeout(id);}},[hud.objectiveLabel]);
+ useEffect(()=>{if(hud.hp<previousHp.current){setDamageFlash(true);const id=window.setTimeout(()=>setDamageFlash(false),520);previousHp.current=hud.hp;return()=>window.clearTimeout(id);}previousHp.current=hud.hp;},[hud.hp]);
  useEffect(()=>{if(!menuOpen)return;const close=(e:PointerEvent)=>{if(!menuRef.current?.contains(e.target as Node))setMenuOpen(false);};document.addEventListener('pointerdown',close);return()=>document.removeEventListener('pointerdown',close);},[menuOpen]);
  const hp=Math.max(0,Math.min(100,hud.hp/Math.max(1,hud.maxHp)*100)),stamina=Math.max(0,Math.min(100,hud.stamina)),xp=Math.max(0,Math.min(100,hud.experience/Math.max(1,hud.experienceToNextLevel)*100));
  const critical=hud.hp>0&&hud.hp<=35;
@@ -17,7 +18,7 @@ const GameHudComponent:React.FC<GameHudProps>=({hud,muted,onToggleMute,onPause,o
  const menuAction=(fn:()=>void)=>()=>{setMenuOpen(false);fn();};
  const objective=hud.portalUnlocked?(hud.level===2?(hud.bossHp>0?'Defeat Sky Warden':'Enter Ancient Gate'):'Reach Summit Gate'):(hud.level===2?'Find Ancient Runes':'Find Sky Crystals');
  return <div data-hud-style={hudStyle} style={{fontSize:`${Math.max(.7,Math.min(1.3,hudScale))}em`}} className="absolute inset-0 z-20 pointer-events-none">
-  {critical&&<div aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{boxShadow:'inset 0 0 72px rgba(225,29,72,.34)'}}/>}
+  {(critical||damageFlash)&&<div aria-hidden="true" className={`absolute inset-0 pointer-events-none ${damageFlash?'hud-damage-flash':''} ${critical?'hud-low-health':''}`} style={{boxShadow:`inset 0 0 72px rgba(225,29,72,${damageFlash?'.42':'.24'})`}}/>}
   <div className="absolute left-0 right-0 top-0 flex items-start justify-between hud-top pointer-events-none">
    <section className="hud-compact pointer-events-auto w-[min(38vw,245px)] px-2.5 py-2 sm:w-[235px]">
     <div className="flex items-center justify-between gap-2 leading-none"><div className="flex min-w-0 items-center gap-1.5"><span className="rounded-md bg-violet-500/25 px-1.5 py-1 text-[10px] font-extrabold text-violet-100">LV {hud.playerLevel}</span><span className="truncate text-[10px] font-semibold text-slate-300">Island {hud.islandId}/{hud.totalIslands}</span></div><span className="font-mono-num text-[11px] font-bold text-white">{hud.hp}<span className="text-slate-400">/{hud.maxHp}</span></span></div>

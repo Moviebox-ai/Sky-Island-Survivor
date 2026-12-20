@@ -36,8 +36,6 @@ A browser-based 3D third-person survival adventure built with **Three.js 0.187**
 | Dodge roll | Ctrl / Alt | Purple Roll button |
 | Grapple | G / Right-click | Yellow Hook button |
 | Sprint | Shift | Sprint toggle |
-| Grapple | G / Right-click | Hook button |
-| Dodge roll | Ctrl / Alt | Roll button |
 | Heal | H | Heart button in HUD |
 | Inventory / skills | HUD backpack / Skills buttons | HUD backpack / Skills buttons |
 | World map | Click mini-map | Tap mini-map |
