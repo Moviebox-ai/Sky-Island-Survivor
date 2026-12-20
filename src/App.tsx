@@ -431,6 +431,8 @@ export default function App() {
             engineRef.current?.pauseGame();
             setSettingsOpen(true);
           }}
+          onOpenMap={() => { engineRef.current?.pauseGame(); setMapOpen(true); }}
+          miniMapEnabled={settings.miniMapEnabled}
           isWideStage={isWideStage}
           compact={isCompactLandscape}
           hudButtonScale={settings.controls.hudButtonScale}
@@ -463,7 +465,7 @@ export default function App() {
       )}
 
       {/* Pause Modal */}
-      {isReady && phase === 'paused' && !settingsOpen && !customizerOpen && !skillsOpen && (
+      {isReady && phase === 'paused' && !settingsOpen && !customizerOpen && !skillsOpen && !mapOpen && (
         <PauseModal
           hud={hud}
           onResume={handleResume}
