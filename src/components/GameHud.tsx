@@ -260,7 +260,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             aria-label={`Use healing potion · ${hud.healingPotions} remaining`}
             title={`Use healing potion · ${hud.healingPotions} remaining (H)`}
             data-tutorial-action="heal"
-            disabled={hud.healingPotions <= 0 || hud.hp >= hud.maxHp}
+            disabled={hud.healingPotions <= 0 || (hud.hp >= hud.maxHp && hud.tutorialStep !== 4)}
             onClick={(e) => { e.currentTarget.blur(); onUsePotion(); }}
             style={{ width: `${hudBtnPx}px`, height: `${hudBtnPx}px` }}
             className="rounded-lg hud-panel hover:bg-emerald-900/80 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center text-emerald-200 transition-colors cursor-pointer relative"
