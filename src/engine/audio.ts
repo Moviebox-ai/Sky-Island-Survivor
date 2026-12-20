@@ -13,6 +13,7 @@ export class AudioManager {
   private weatherSource: AudioBufferSourceNode | null = null;
   private weatherGain: GainNode | null = null;
   private weatherKind = 'clear';
+  private weatherLevel = -1;
 
   constructor(settings: GameSettings) {
     this.settings = { ...settings };
@@ -126,6 +127,7 @@ export class AudioManager {
         this.weatherSource = null;
         this.weatherGain = null;
         this.weatherKind = 'clear';
+        this.weatherLevel = -1;
       }
       return;
     }
@@ -159,7 +161,11 @@ export class AudioManager {
       this.weatherGain = gain;
       this.weatherKind = kind;
     }
-    this.weatherGain.gain.setTargetAtTime(Math.max(0, Math.min(1, intensity)) * 0.11, this.ctx.currentTime, 0.35);
+    const level = Math.max(0, Math.min(1, intensity));
+    if (Math.abs(level - this.weatherLevel) > 0.025) {
+      this.weatherLevel = level;
+      this.weatherGain.gain.setTargetAtTime(level * 0.11, this.ctx.currentTime, 0.35);
+    }
   }
 
   public playThunder(): void {
