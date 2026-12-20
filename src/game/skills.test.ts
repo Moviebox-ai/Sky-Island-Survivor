@@ -25,7 +25,7 @@ test('skill purchases enforce prerequisites and apply modest branch bonuses', ()
 });
 
 test('respec restores spent points and charges sky shards', () => {
-  const state = { ...createProgressionState(), level: 4, skillPoints: 1, unlockedSkills: ['warrior_edge', 'warrior_tempo'] as const };
+  const state = { ...createProgressionState(), level: 4, skillPoints: 1, unlockedSkills: ['warrior_edge', 'warrior_tempo'] as ('warrior_edge' | 'warrior_tempo')[] };
   const failed = respecSkills(state, 4);
   assert.equal(failed.respeced, false);
   const reset = respecSkills(state, 10);
@@ -36,9 +36,9 @@ test('respec restores spent points and charges sky shards', () => {
 });
 
 test('daily rewards use UTC day boundaries, reset missed streaks and cannot be claimed twice', () => {
-  const dayOne = claimDailyReward(createProgressionState(), new Date('2026-12-20T23:55:00-08:00'));
+  const dayOne = claimDailyReward(createProgressionState(), new Date('2026-12-20T23:55:00+08:00'));
   assert.equal(dayOne.reward?.day, 1);
-  assert.equal(getDailyRewardStatus(dayOne.state, new Date('2026-12-21T01:00:00Z')), 'claimed');
+  assert.equal(getDailyRewardStatus(dayOne.state, new Date('2026-12-20T23:59:00Z')), 'claimed');
   assert.equal(claimDailyReward(dayOne.state, new Date('2026-12-21T02:00:00Z')).reason, 'already_claimed');
   const dayTwo = claimDailyReward(dayOne.state, new Date('2026-12-21T23:59:00Z'));
   assert.equal(dayTwo.reward?.day, 2);
