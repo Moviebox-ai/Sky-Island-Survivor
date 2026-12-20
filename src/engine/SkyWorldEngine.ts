@@ -1446,6 +1446,8 @@ export class SkyWorldEngine {
         jumpJustPressed: this.jumpJustPressed,
         jumpHeld,
         sprintHeld,
+        weatherWindX: this.weatherState.windX,
+        weatherWindZ: this.weatherState.windZ,
       },
       dt,
       movingSnaps,
