@@ -10,6 +10,9 @@ export class AudioManager {
   private windNode: AudioBufferSourceNode | null = null;
   private settings: GameSettings;
   private isPaused = false;
+  private weatherSource: AudioBufferSourceNode | null = null;
+  private weatherGain: GainNode | null = null;
+  private weatherKind = 'clear';
 
   constructor(settings: GameSettings) {
     this.settings = { ...settings };
@@ -109,6 +112,83 @@ export class AudioManager {
       osc.start(now);
       osc.stop(now + 2.25);
     }, 1500);
+  }
+
+  public updateWeather(kind: string, intensity: number): void {
+    if (!this.ctx || !this.sfxGain || this.isPaused) return;
+    const supported = kind === 'rain' || kind === 'storm' || kind === 'snow' || kind === 'dust';
+    if (!supported) {
+      this.weatherGain?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.25);
+      if (this.weatherKind !== 'clear') {
+        this.weatherSource?.stop(this.ctx.currentTime + 0.8);
+        this.weatherSource?.disconnect();
+        this.weatherGain?.disconnect();
+        this.weatherSource = null;
+        this.weatherGain = null;
+        this.weatherKind = 'clear';
+      }
+      return;
+    }
+    if (this.weatherKind !== kind || !this.weatherSource || !this.weatherGain) {
+      this.weatherSource?.stop();
+      this.weatherSource?.disconnect();
+      this.weatherGain?.disconnect();
+      const length = Math.floor(this.ctx.sampleRate * 2);
+      const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      let low = 0;
+      for (let i = 0; i < length; i++) {
+        const white = Math.sin((i + 1) * 12.9898) * 43758.5453;
+        const sample = (white - Math.floor(white)) * 2 - 1;
+        low = (low + 0.035 * sample) / 1.035;
+        data[i] = kind === 'rain' || kind === 'storm' ? sample * 0.34 : low * 0.8;
+      }
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = kind === 'storm' ? 900 : kind === 'rain' ? 1500 : 520;
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0.0001;
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.sfxGain);
+      source.start();
+      this.weatherSource = source;
+      this.weatherGain = gain;
+      this.weatherKind = kind;
+    }
+    this.weatherGain.gain.setTargetAtTime(Math.max(0, Math.min(1, intensity)) * 0.11, this.ctx.currentTime, 0.35);
+  }
+
+  public playThunder(): void {
+    if (!this.ctx || !this.sfxGain || this.isPaused) return;
+    const length = Math.floor(this.ctx.sampleRate * 1.4);
+    const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let low = 0;
+    for (let i = 0; i < length; i++) {
+      const white = Math.sin((i + 1) * 91.7) * 12345.678;
+      const sample = (white - Math.floor(white)) * 2 - 1;
+      low = (low + 0.018 * sample) / 1.018;
+      data[i] = low * (1 - i / length) * 2.2;
+    }
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 260;
+    const gain = this.ctx.createGain();
+    const now = this.ctx.currentTime;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.42, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.sfxGain);
+    source.start(now);
+    source.stop(now + 1.4);
   }
 
   public playFootstep(): void {
