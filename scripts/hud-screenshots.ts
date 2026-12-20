@@ -1,4 +1,5 @@
 import {mkdir} from 'node:fs/promises';
+// @ts-ignore Playwright is an optional local-only dependency used by this capture utility.
 import {chromium} from 'playwright';
 const base=process.env.HUD_BASE_URL??'http://127.0.0.1:3000';
 const cases=[{name:'640x360',width:640,height:360,dpr:1},{name:'740x360',width:740,height:360,dpr:1},{name:'844x390',width:844,height:390,dpr:1},{name:'932x430',width:932,height:430,dpr:1},{name:'2412x1084-dpr3',width:2412,height:1084,dpr:3},{name:'tablet-1180x820',width:1180,height:820,dpr:2},{name:'desktop-1920x1080',width:1920,height:1080,dpr:1}];
