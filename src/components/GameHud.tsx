@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Backpack, Pause, RotateCcw, Settings, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { Backpack, Navigation, Pause, RotateCcw, Settings, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import type { HudSnapshot } from '../game/types';
+import { MiniMap } from './MiniMap';
 
 interface GameHudProps {
   hud: HudSnapshot;
@@ -11,6 +12,8 @@ interface GameHudProps {
   onOpenInventory: () => void;
   onOpenSkills: () => void;
   onOpenSettings: () => void;
+  onOpenMap: () => void;
+  miniMapEnabled: boolean;
   isWideStage?: boolean;
   compact?: boolean;
   hudButtonScale?: number;
@@ -45,6 +48,8 @@ export const GameHud: React.FC<GameHudProps> = ({
   onOpenInventory,
   onOpenSkills,
   onOpenSettings,
+  onOpenMap,
+  miniMapEnabled,
   isWideStage = true,
   compact = false,
   hudButtonScale = 1.05,
@@ -207,6 +212,11 @@ export const GameHud: React.FC<GameHudProps> = ({
                 ? (hud.level === 2 ? (hud.bossHp > 0 ? 'Ancient Gate · Defeat the Sky Warden' : 'Sky Warden Defeated · Enter the Ancient Gate') : 'Portal Awakened · Reach the Summit Gate')
                 : (hud.level === 2 ? `Find ${hud.totalCrystals} Ancient Runes to Open the Gate` : `Gather ${hud.totalCrystals} Sky Crystals to Open Portal`)}
             </div>
+            <div className="mt-1 flex items-center justify-center gap-1.5 text-[10px] font-semibold text-cyan-100">
+              <Navigation size={13} style={{ transform: `rotate(${hud.objectiveBearing * 180 / Math.PI}deg)` }} className="shrink-0 text-cyan-300" />
+              <span className="max-w-[150px] truncate">{hud.objectiveLabel}</span>
+              <span className="font-mono-num text-slate-300">{hud.objectiveDistance}m</span>
+            </div>
             {hud.bossActive && (
               <div className="mt-1.5 w-full min-w-[180px]">
                 <div className="mb-0.5 flex justify-between gap-2 text-[10px] font-bold tracking-wider text-violet-200">
@@ -317,6 +327,12 @@ export const GameHud: React.FC<GameHudProps> = ({
           </button>
         </div>
       </div>
+
+      {miniMapEnabled && hud.mapData && (
+        <div className="absolute right-3 top-[5.5rem] sm:right-5 sm:top-24">
+          <MiniMap snapshot={hud.mapData} onOpen={onOpenMap} />
+        </div>
+      )}
 
       {/* Compact Mobile Crystal Row (only when stage width is narrow) */}
       {!isWideStage && (
