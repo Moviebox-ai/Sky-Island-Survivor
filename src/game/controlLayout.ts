@@ -16,19 +16,21 @@ export function hasControlOverlap(rects:Rect[],gap=10):boolean {
   return rects.some((a,i)=>rects.slice(i+1).some(b=>overlaps(a,b,gap)));
 }
 export function resolveControlOverlaps<T extends Rect>(items:T[],width:number,height:number,gap=10):T[] {
-  const out=items.map(v=>({...v}));
-  const pad=8;
-  for(let pass=0;pass<out.length*4;pass++){
-    let changed=false;
-    for(let i=0;i<out.length;i++) for(let j=i+1;j<out.length;j++){
-      const a=out[i],b=out[j]; if(!overlaps(a,b,gap)) continue;
-      const move=Math.min(a.size,b.size)*0.55+gap;
-      const acx=a.x+a.size/2,bcx=b.x+b.size/2,acy=a.y+a.size/2,bcy=b.y+b.size/2;
-      if(Math.abs(acx-bcx)>Math.abs(acy-bcy)) b.x=clamp(b.x+(bcx>=acx?move:-move),pad,width-b.size-pad);
-      else b.y=clamp(b.y+(bcy>=acy?move:-move),pad,height-b.size-pad);
-      changed=true;
+  const out:T[]=[]; const pad=8; const step=8;
+  for(const item of items){
+    const base={...item};
+    const valid=(x:number,y:number)=>x>=pad&&y>=pad&&x+base.size<=width-pad&&y+base.size<=height-pad&&!out.some(other=>overlaps({x,y,size:base.size},other,gap));
+    if(valid(base.x,base.y)){out.push(base);continue;}
+    let placed=false;
+    for(let radius=step;radius<=Math.max(width,height)&&!placed;radius+=step){
+      for(let dx=-radius;dx<=radius&&!placed;dx+=step){
+        for(const dy of [-radius,radius]){const x=clamp(base.x+dx,pad,width-base.size-pad),y=clamp(base.y+dy,pad,height-base.size-pad);if(valid(x,y)){base.x=x;base.y=y;placed=true;break;}}
+      }
+      for(let dy=-radius+step;dy<radius&&!placed;dy+=step){
+        for(const dx of [-radius,radius]){const x=clamp(base.x+dx,pad,width-base.size-pad),y=clamp(base.y+dy,pad,height-base.size-pad);if(valid(x,y)){base.x=x;base.y=y;placed=true;break;}}
+      }
     }
-    if(!changed) break;
+    out.push(base);
   }
   return out;
 }
@@ -40,7 +42,7 @@ export function computeControlLayout(controls:ControlCustomization,stageWidth:nu
   const bs=clamp(controls.buttonScale,.8,1.65),js=clamp(controls.joystickScale,.8,1.55);
   const hs=clamp(controls.hudButtonScale,.7,1.45),opacity=clamp(controls.buttonOpacity,.45,1);
   const joySize=Math.max(96,Math.round(Math.min(w*.19,h*.34)*(compact?1.02:1)*js));
-  const attackSize=Math.max(72,Math.round(Math.min(78,h*.13)*bs));
+  const attackSize=Math.min(80,Math.max(72,Math.round(Math.min(78,h*.13)*bs)));
   const jumpSize=Math.max(64,Math.round(Math.min(68,h*.12)*bs));
   const grappleSize=56,dodgeSize=56,sprintSize=52;
   const margin=Math.max(12,Math.min(24,w*.025));
@@ -52,7 +54,7 @@ export function computeControlLayout(controls:ControlCustomization,stageWidth:nu
     {key:'jump',size:jumpSize,x:w-margin-attackSize-jumpSize-12+(controls.sprintOffset.x),y:h-bottom-jumpSize-controls.sprintOffset.y},
     {key:'grapple',size:grappleSize,x:w-margin-attackSize-grappleSize-12+(controls.grappleOffset.x),y:h-bottom-attackSize-grappleSize-14-controls.grappleOffset.y},
     {key:'dodge',size:dodgeSize,x:w-margin-attackSize-grappleSize-dodgeSize-24+(controls.dodgeOffset.x),y:h-bottom-attackSize-grappleSize-14-controls.dodgeOffset.y},
-    {key:'sprint',size:sprintSize,x:w-margin-jumpSize-sprintSize-18,y:h-bottom-jumpSize-sprintSize-18},
+    {key:'sprint',size:sprintSize,x:w-margin-sprintSize+(controls.sprintOffset.x),y:h-bottom-attackSize-sprintSize-20-controls.sprintOffset.y},
   ];
   const fixed=resolveControlOverlaps(raw,w,h,10);
   const get=(key:string)=>fixed.find(v=>v.key===key)!;
