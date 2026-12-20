@@ -48,6 +48,8 @@ export interface ProgressionState {
   unlockedSkills: SkillId[];
   xpBoosts: number;
   daily: DailyRewardState;
+  tutorialCompleted: boolean;
+  tutorialStep: number;
 }
 
 export const MAX_PLAYER_LEVEL = 30;
@@ -119,6 +121,8 @@ export function createProgressionState(): ProgressionState {
     unlockedSkills: [],
     xpBoosts: 0,
     daily: { lastClaimUtcDate: null, streakDay: 0 },
+    tutorialCompleted: false,
+    tutorialStep: 0,
   };
 }
 
@@ -160,6 +164,12 @@ export function normalizeProgressionState(value: unknown): ProgressionState {
         ? Math.max(0, Math.min(7, Math.floor(daily.streakDay)))
         : 0,
     },
+    tutorialCompleted: raw.tutorialCompleted === true,
+    tutorialStep: raw.tutorialCompleted === true
+      ? 8
+      : typeof raw.tutorialStep === 'number' && Number.isFinite(raw.tutorialStep)
+        ? Math.max(0, Math.min(7, Math.floor(raw.tutorialStep)))
+        : 0,
   };
 }
 
