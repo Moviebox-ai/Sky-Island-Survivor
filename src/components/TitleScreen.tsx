@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { Play, RotateCcw, Settings } from 'lucide-react';
 import type { SavedJourney } from '../game/types';
 import { TOTAL_ISLANDS } from '../game/worldData';
+import { DAILY_REWARDS, getDailyRewardStatus, type ProgressionState } from '../game/skills';
 
 interface TitleScreenProps {
   bestScore: number;
@@ -10,6 +11,8 @@ interface TitleScreenProps {
   onStart: () => void;
   onContinue?: () => void;
   onOpenSettings: () => void;
+  progression: ProgressionState;
+  onClaimDailyReward: () => void;
   compact?: boolean;
 }
 
@@ -20,6 +23,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onStart,
   onContinue,
   onOpenSettings,
+  progression,
+  onClaimDailyReward,
   compact = false,
 }) => {
   useEffect(() => {
@@ -166,6 +171,27 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             <span>Settings</span>
           </button>
         </div>
+
+        <section className={`mt-4 max-w-lg rounded-xl hud-panel border border-amber-300/20 pointer-events-auto ${compact ? 'p-2.5' : 'p-3'}`} aria-label="Daily login rewards">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <div>
+              <h2 className="text-sm font-bold text-amber-200">Daily Skybound Rewards</h2>
+              <p className="text-[10px] text-slate-400">UTC streak · Day {progression.daily.streakDay}/7</p>
+            </div>
+            <button type="button" disabled={getDailyRewardStatus(progression) === 'claimed'} onClick={onClaimDailyReward} className="rounded-lg bg-amber-500 px-3 py-2 text-[11px] font-bold text-slate-950 disabled:bg-emerald-700 disabled:text-emerald-100">
+              {getDailyRewardStatus(progression) === 'claimed' ? 'Claimed today' : 'Claim reward'}
+            </button>
+          </div>
+          <div className="grid grid-cols-7 gap-1">
+            {DAILY_REWARDS.map((reward) => (
+              <div key={reward.day} className={`rounded-md border px-1 py-1.5 text-center ${progression.daily.streakDay === reward.day ? 'border-amber-300/60 bg-amber-400/10' : 'border-white/10 bg-slate-950/50'}`}>
+                <span className="block text-[9px] text-slate-400">Day {reward.day}</span>
+                <strong className="block text-[10px] text-sky-200">{reward.skyShards} shard{reward.skyShards === 1 ? '' : 's'}</strong>
+                <span className="block text-[9px] text-slate-400">{reward.potions > 0 ? `+${reward.potions} potion` : reward.xpBoosts > 0 ? 'XP boost' : `+${reward.xp} XP`}</span>
+              </div>
+            ))}
+          </div>
+        </section>
 
         <div className={`${compact ? 'mt-2.5 text-xs' : 'mt-5 text-sm'} text-sky-100/90 hud-stroke flex flex-wrap items-center gap-2`}>
           <span>Sky Lands Explored</span>
