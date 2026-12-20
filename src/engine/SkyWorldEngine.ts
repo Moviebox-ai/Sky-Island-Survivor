@@ -975,6 +975,7 @@ export class SkyWorldEngine {
     this.audio.setPaused(false);
     respawnAtCheckpoint(this.player, CHECKPOINTS);
     this.player.hp = this.player.maxHp;
+    this.stamina = this.maxStamina;
     this.player.invulnTimer = 2.2;
     this.damageTaken += 50;
     this.bolts = createStormBoltPool(BOLT_POOL_SIZE);
@@ -1037,6 +1038,8 @@ export class SkyWorldEngine {
   private advanceToLevelTwo(): void {
     this.applyLevelEnvironment(2);
     this.player = createInitialPlayerState();
+    this.applyProgressionBonuses(true);
+    this.stamina = this.maxStamina;
     this.enemies = createEnemyStates(this.currentLevel === 2 ? LEVEL_TWO_ENEMY_SPAWNS : ENEMY_SPAWNS);
     this.bolts = createStormBoltPool(BOLT_POOL_SIZE);
     this.crystalsCollected = CRYSTALS.map(() => false);
@@ -1135,6 +1138,8 @@ export class SkyWorldEngine {
     this.currentLevel = 1;
     this.applyLevelEnvironment(1);
     this.player = createInitialPlayerState();
+    this.applyProgressionBonuses(true);
+    this.stamina = this.maxStamina;
     this.enemies = createEnemyStates(this.currentLevel === 2 ? LEVEL_TWO_ENEMY_SPAWNS : ENEMY_SPAWNS);
     this.crystalsCollected = CRYSTALS.map(() => false);
     this.relicsCollected = SKY_RELICS.map(() => false);
