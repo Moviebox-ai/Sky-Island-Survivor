@@ -176,6 +176,8 @@ export class SkyWorldEngine {
   private environmentState: EnvironmentCycleState = sampleEnvironmentCycle(151.2);
   private weatherState: WeatherState = chooseWeather('meadow', 0);
   private weatherParticles!: WeatherParticleField;
+  private wettableMaterials: Array<{ material: THREE.MeshStandardMaterial; roughness: number }> = [];
+  private lastWetWeatherKind = '';
   private moonMesh!: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
   private starField!: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
   private lightningFlashTimer = 0;
@@ -628,6 +630,8 @@ export class SkyWorldEngine {
       this.applyQualitySettings();
       this.renderer.compile(this.scene, this.camera);
     }
+
+    this.collectWeatherMaterials();
 
     // Bind events
     this.bindEvents();
@@ -1842,6 +1846,32 @@ export class SkyWorldEngine {
     });
   }
 
+  private collectWeatherMaterials(): void {
+    const seen = new Set<THREE.MeshStandardMaterial>();
+    this.scene.traverse((object) => {
+      if (!(object as THREE.Mesh).isMesh) return;
+      const mesh = object as THREE.Mesh;
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of materials) {
+        if (!(material instanceof THREE.MeshStandardMaterial) || seen.has(material)) continue;
+        seen.add(material);
+        this.wettableMaterials.push({ material, roughness: material.roughness });
+      }
+    });
+  }
+
+  private applyWeatherSurfaceState(kind: WeatherState['kind']): void {
+    if (kind === this.lastWetWeatherKind) return;
+    this.lastWetWeatherKind = kind;
+    const wet = kind === 'rain' || kind === 'storm';
+    const wetFactor = kind === 'storm' ? 0.42 : 0.3;
+    for (const entry of this.wettableMaterials) {
+      entry.material.roughness = wet
+        ? Math.max(0.08, entry.roughness * (1 - wetFactor))
+        : entry.roughness;
+    }
+  }
+
   private updateEnvironmentCycle(dt: number): void {
     // A 0.28 phase offset starts a new adventure in daylight while preserving a full 9-minute cycle.
     this.environmentState = sampleEnvironmentCycle(151.2 / Math.max(0.05, this.settings.cycleSpeed) + this.worldTime, { cycleDurationSeconds: 540, speed: this.settings.cycleSpeed, fixedTime: this.settings.fixedTimeOfDay });
@@ -1864,6 +1894,8 @@ export class SkyWorldEngine {
     this.starField.material.opacity = state.starVisibility * 0.9;
     this.sunLight.position.copy(sun).multiplyScalar(90).add(this.playerRig.root.position);
     this.sunLight.intensity = palette.sunIntensity;
+    this.sunLight.color.setHex(palette.sunGlow);
+    this.hemiLight.color.setHex(palette.zenith);
     this.hemiLight.intensity = palette.hemisphereIntensity + (this.lightningFlashTimer > 0 ? 2.8 * (this.lightningFlashTimer / 0.18) : 0);
     this.renderer.toneMappingExposure = palette.exposure;
     if (this.scene.fog instanceof THREE.FogExp2) {
@@ -1876,6 +1908,15 @@ export class SkyWorldEngine {
       ? chooseWeather(island.theme, island.id + Math.floor(this.worldTime / 180))
       : sampleWeather('clear');
     this.audio.updateWeather(this.weatherState.kind, this.weatherState.intensity);
+    this.audio.setNightAmbience(state.isNight);
+    this.applyWeatherSurfaceState(this.weatherState.kind);
+    const nightGlow = 1 + state.starVisibility * 1.7;
+    for (const crystal of this.crystalVisuals) {
+      (crystal.gem.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.45 * nightGlow;
+      (crystal.ring.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.25 * nightGlow;
+      (crystal.beam.material as THREE.MeshBasicMaterial).opacity = 0.11 * nightGlow;
+      if (crystal.light) crystal.light.intensity = 1.2 * nightGlow;
+    }
     const lightningBucket = Math.floor(this.worldTime);
     if (this.weatherState.kind === 'storm' && lightningBucket !== this.lightningBucket) {
       this.lightningBucket = lightningBucket;
