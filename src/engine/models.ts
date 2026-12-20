@@ -13,6 +13,7 @@ import type {
 } from '../game/types';
 import { CHECKPOINTS, CRYSTALS, PORTAL_DEF } from '../game/worldData';
 import type { ProceduralTextureSet } from './textures';
+import { createIslandTerrainGeometry } from './terrain/generator';
 
 export interface PlayerRig {
   root: THREE.Group;
@@ -494,7 +495,7 @@ export function buildIslandGroup(
   // Top walkable biome plateau
   const topCapHeight = 1.1;
   const terrainSegments = graphicsQuality === 'high' && !isSoftwareGl ? 64 : 44;
-  const topGeo = new THREE.CylinderGeometry(island.radius, island.radius * 0.985, topCapHeight, terrainSegments, 2);
+  const topGeo = createIslandTerrainGeometry(island, terrainSegments, graphicsQuality === 'high' && !isSoftwareGl ? 52 : 34);
   const useBasaltTex = pal.surface === 'basalt';
   const useGrassTex = pal.surface === 'grass';
   const useSandTex = pal.surface === 'sand';
@@ -532,7 +533,7 @@ export function buildIslandGroup(
     clearcoatRoughness: isSanctum ? 0.34 : 0.72,
   });
   const topMesh = new THREE.Mesh(topGeo, topMat);
-  topMesh.position.set(island.x, island.yTop - topCapHeight * 0.5, island.z);
+  topMesh.position.set(island.x, island.yTop, island.z);
   topMesh.receiveShadow = !isSoftwareGl;
   topMesh.castShadow = !isSoftwareGl;
   topMesh.userData.camCollider = true;
