@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ISLANDS, LEVEL_TWO_ISLANDS, TOTAL_ISLANDS } from './worldData';
+import { sampleIslandTerrainHeight } from '../engine/terrain/generator';
 
 test('Ancient Jungle Realm has ten named islands using the existing traversal layout', () => {
   assert.equal(LEVEL_TWO_ISLANDS.length, TOTAL_ISLANDS);
@@ -13,4 +14,18 @@ test('Ancient Jungle Realm has ten named islands using the existing traversal la
     assert.equal(jungleIsland.yTop, skyIsland.yTop);
     assert.equal(jungleIsland.z, skyIsland.z);
   }
+});
+
+test('procedural island terrain is deterministic, island-seeded, and preserves the central gameplay plateau', () => {
+  for (const island of ISLANDS) {
+    const first = sampleIslandTerrainHeight(island, island.x + island.radius * 0.9, island.z);
+    const second = sampleIslandTerrainHeight(island, island.x + island.radius * 0.9, island.z);
+    assert.equal(first, second, `Island ${island.id} terrain must be deterministic`);
+    assert.ok(Number.isFinite(first));
+    assert.ok(Math.abs(sampleIslandTerrainHeight(island, island.x, island.z) - island.yTop) < 0.1);
+  }
+  const edgeHeights = ISLANDS.map((island) =>
+    sampleIslandTerrainHeight(island, island.x + island.radius * 0.9, island.z),
+  );
+  assert.ok(new Set(edgeHeights).size > 5, 'Island-specific seeds should create visibly distinct silhouettes');
 });
